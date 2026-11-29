@@ -58,6 +58,7 @@ var defaultManifest = []string{
 	"scripts/application-before-host-users.js",
 	"scripts/host-users.js",
 	"scripts/host-rollback.js",
+	"scripts/mcp.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }

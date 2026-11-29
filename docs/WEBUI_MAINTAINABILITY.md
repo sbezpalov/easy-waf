@@ -129,6 +129,7 @@ internal/webui/src/
     application-before-host-users.js
     host-users.js
     host-rollback.js
+    mcp.js
     application.js
   document-after-script.html
 ```
@@ -147,7 +148,8 @@ management TLS certificate installation, the Security screen list editors
 wiring and its save handler, the host local-users table with its SSH key
 editor dialog, the host safety-window rollback machinery (capability
 persistence, countdown banner, status polling with retry, keep-changes
-confirm), and
+confirm), the MCP Gateway panel (approved connections, consent flow, network
+restrictions, service status), and
 the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
@@ -254,7 +256,10 @@ critical-units constants and the rollback capability state. The host rollback
 module owns the safety-window machinery: the capability persisted in session
 storage, the countdown banner with expiry transition, pending-change polling
 with 503 retry and single connectivity warning, the keep-changes commit and the
-apply-with-rollback flow behind the review confirm. The TOTP module owns the self-setup handlers
+apply-with-rollback flow behind the review confirm. The MCP panel module owns
+the approved-connections list with revoke and duration changes, the OAuth
+consent approve/deny flow, the local-only network restriction toggle and the
+service status refresh. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
