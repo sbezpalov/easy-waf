@@ -36,9 +36,10 @@
 | `cmd/easy-wafd/` | Legacy-энтрипойнт → тот же код, что `easy-waf-api`. **В `.deb` не входит** — второй включаемый экземпляр control plane на одном state-каталоге не нужен |
 | `cmd/easy-waf-admin/` | Emergency CLI: сброс доступа к панели, factory reset, apply edge |
 | `cmd/easy-waf-hostd/` | Host-management daemon (network, nftables, apt) |
+| `cmd/easy-waf-mcpd/` | MCP server daemon for operator tooling |
 | `internal/` | store (PostgreSQL), haproxy, acme, api, ipbl, admin, webui и др. |
 | `internal/store/migrations/` | SQL-схема БД |
-| `internal/webui/dist/` | Встроенная статика UI |
+| `internal/webui/src/` & `dist/` | Исходники UI (`src/`) и сгенерированная статика (`dist/index.html`, обновлять через `go generate ./internal/webui`; см. `docs/WEBUI_MAINTAINABILITY.md`) |
 | `configs/` | Дефолты и примеры (haproxy, dns-*.env, grafana) |
 | `scripts/` | install, install-interactive, upgrade, backup/restore, check-linux-artifacts |
 | `packaging/` | `.deb` (nfpm) и maintainer-скрипты, systemd-юниты (api, acmed, hostd), правило polkit, OVF |
@@ -53,9 +54,9 @@
 - Статус реализации требований и критериев приёмки AC-01 … AC-10 — `docs/IMPLEMENTATION_STATUS.md`.
 
 ## 5. Как вносить изменения (агент)
-- Работай через план: декомпозируй задачу и покажи шаги ДО исполнения.
-- Human-in-the-loop: для необратимых операций и правок прод-данных — остановись и спроси.
-- Формируй артефакты (diff, список изменённых файлов, план отката) до применения.
+- Работай через план: в интерактивном режиме декомпозируй задачу и покажи шаги ДО исполнения; в автономном режиме (`/goal`) сохрани план и план отката в артефакт и иди до зелёных проверок без промежуточных остановок (см. `GEMINI.md`).
+- Human-in-the-loop: для необратимых операций, правок прод-данных, расширения root-операций `easy-waf-hostd` и ослабления security/CSP-политик — остановись и спроси.
+- Формируй артефакты (план, список изменённых файлов, план отката) до применения.
 - Изменения атомарные; объясняй ЧТО и ПОЧЕМУ.
 - Новый код — с тестами; задача не «done» при падающих тестах/линте.
 - После проверки автоматически коммить готовые изменения задачи локально, без отдельного подтверждения. Включай в коммит только изменения этой задачи.
@@ -65,7 +66,7 @@
   // Copyright 2026 Sergey Bezpalov
   // SPDX-License-Identifier: Apache-2.0
   ```
-  CI это не проверяет, поэтому ответственность на авторе. Проверка: `git grep -L 'SPDX-License-Identifier' -- '*.go'`.
+  Проверяется автоматически в `repopolicy_test.go` (через `go test ./...`) и вручную через `git grep -L 'SPDX-License-Identifier' -- '*.go'`.
 
 ## 6. Безопасность (NEVER)
 - Прод (appliance-VM) не редактируется напрямую: доставка через git → сборка (`make build`) → установка или обновление скриптами на проверенной версии Ubuntu.

@@ -7,6 +7,13 @@ dist/
 build/
 *.egg-info/
 
+# Локальные AI-артефакты и кэши тулчейнов
+.ai/artifacts/
+.antigravity/artifacts/
+.claude/artifacts/
+.cursor/artifacts/
+.perplexity/artifacts/
+
 # Окружения и кэши
 .venv/
 venv/
