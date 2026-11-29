@@ -126,6 +126,8 @@ internal/webui/src/
     management-tls.js
     security-lists.js
     applications.js
+    application-before-host-users.js
+    host-users.js
     application.js
   document-after-script.html
 ```
@@ -141,7 +143,8 @@ the edge revisions table with rollback, the GeoIP settings handlers, the
 CrowdSec status table and decision actions around the Fail2Ban overview, the
 management TLS certificate installation, the Security screen list editors
 (blacklist, allowlist, blocked User-Agent), the application publication form
-wiring and its save handler, and
+wiring and its save handler, the host local-users table with its SSH key
+editor dialog, and
 the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
@@ -239,7 +242,12 @@ with its protective-rule confirm flow. The applications module owns the
 publication form wiring (listen-mode, certificate and security-mode listeners,
 certificate create panel, draft review) and the save handler with the
 reverse-proxy-only danger confirm, conflict reload and API-unavailable
-fallback. The TOTP module owns the self-setup handlers
+fallback. The host users module owns the local users table (sorting, protected
+accounts without a delete button), the SSH key editor dialog with comment and
+blank-line filtering, and the user create/delete flows with username validation
+and the destructive delete confirm, behind the transitional
+`application-before-host-users.js` fragment that still carries the host
+critical-units constants and the rollback capability state. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
