@@ -125,6 +125,7 @@ internal/webui/src/
     crowdsec-actions.js
     management-tls.js
     security-lists.js
+    applications.js
     application.js
   document-after-script.html
 ```
@@ -139,7 +140,8 @@ publication form helpers, the panel users table and its user-creation handler,
 the edge revisions table with rollback, the GeoIP settings handlers, the
 CrowdSec status table and decision actions around the Fail2Ban overview, the
 management TLS certificate installation, the Security screen list editors
-(blacklist, allowlist, blocked User-Agent), and
+(blacklist, allowlist, blocked User-Agent), the application publication form
+wiring and its save handler, and
 the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
@@ -233,7 +235,11 @@ reconnect notice, plus the form reset that also clears the system identity
 section. The security lists module owns the three Security screen list editors:
 the IP blacklist (fetch CIDRs, local table with delegated delete, sync, add),
 the IP allowlist (table, add, enable toggle) and the blocked User-Agent table
-with its protective-rule confirm flow. The TOTP module owns the self-setup handlers
+with its protective-rule confirm flow. The applications module owns the
+publication form wiring (listen-mode, certificate and security-mode listeners,
+certificate create panel, draft review) and the save handler with the
+reverse-proxy-only danger confirm, conflict reload and API-unavailable
+fallback. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
