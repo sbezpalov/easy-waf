@@ -1,0 +1,145 @@
+// Copyright 2026 Sergey Bezpalov
+// SPDX-License-Identifier: Apache-2.0
+
+package webui
+
+import (
+	"bytes"
+	"context"
+	"os/exec"
+	"testing"
+	"time"
+)
+
+func TestRevisionsControl(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js is required to execute revisions regression tests")
+	}
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, "-e", revisionsControlTest)
+	cmd.Stdin = bytes.NewReader(page)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("revisions control: %v\n%s", err, output)
+	}
+}
+
+const revisionsControlTest = `
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+const start = page.indexOf('  function shortSha(full) {');
+const end = page.indexOf('  let cachedSettings = null;', start);
+assert.ok(start >= 0 && end > start, 'revisions region is missing');
+const rows = [
+  {id: 'r2', sha: 'abcdef1234567890', is_current: true, created_at: '2026-11-29',
+    config_snippet_preview: 'current <cfg>'},
+  {id: 'r1', sha: '0123456789abcdef', is_current: false, created_at: '2026-11-28',
+    config_snippet_preview: 'previous cfg'},
+];
+const groups = {'.btn-rollback': []};
+const msg = {textContent: '', className: ''};
+const box = {innerHTML: '', querySelectorAll: s => groups[s] || []};
+const refreshBtn = {};
+const states = [], notices = [], requests = [], refreshed = [];
+let confirmResult = true;
+let responder = async () => ({ok: true, status: 200, json: async () => rows});
+const context = {
+  tableState: (b, state, opts) => states.push([state, opts && opts.message]),
+  refreshSession: () => refreshed.push('session'),
+  apiMessage: async r => 'api-error-' + r.status,
+  formatHostTime: v => 'T(' + v + ')',
+  copyBtn: sha => '[copy:' + sha + ']',
+  markPendingApply: v => notices.push(['pending', v]),
+  refreshEdgeStatus: async () => refreshed.push('edge'),
+  confirmDialog: async (m, o) => confirmResult,
+  toast: (...a) => notices.push(a),
+  hdr: () => ({'X-Test': '1'}),
+  fetch: (url, opts = {}) => {
+    requests.push({url, method: opts.method || 'GET'});
+    return responder(url, opts.method || 'GET');
+  },
+  document: {getElementById: id => {
+    if (id === 'revisions-msg') return msg;
+    if (id === 'revisions-table') return box;
+    if (id === 'btn-revisions-refresh') return refreshBtn;
+    return null;
+  }},
+};
+vm.createContext(context);
+vm.runInContext(page.slice(start, end), context);
+
+async function run() {
+  assert.equal(context.shortSha('abcdef1234567890'), 'abcdef123456');
+  assert.equal(context.shortSha('short'), 'short');
+  assert.equal(context.shortSha(null), '');
+
+  await context.loadRevisions();
+  assert.deepEqual(states[0], ['loading', undefined]);
+  assert.ok(box.innerHTML.includes('[copy:abcdef1234567890]'), 'copy button per row');
+  assert.ok(box.innerHTML.includes('>current<'), 'current revision marked');
+  assert.ok(box.innerHTML.includes('btn-rollback'), 'previous revision has rollback');
+  assert.ok(box.innerHTML.includes('T(2026-11-29)'), 'creation time formatted');
+  assert.ok(!box.innerHTML.includes('current cfg<'), 'previews are escaped');
+  assert.ok(box.innerHTML.includes('current &lt;cfg>'), 'preview escapes the opening bracket');
+
+  states.length = 0;
+  responder = async () => ({ok: false, status: 403, json: async () => null});
+  await context.loadRevisions();
+  assert.deepEqual(refreshed, ['session'], '403 refreshes the session');
+  assert.ok(!states.some(s => s[0] === 'error'));
+
+  states.length = 0;
+  responder = async () => ({ok: false, status: 500, json: async () => null});
+  await context.loadRevisions();
+  assert.deepEqual(states[1], ['error', 'api-error-500']);
+
+  states.length = 0;
+  responder = async () => ({ok: true, status: 200, json: async () => []});
+  await context.loadRevisions();
+  assert.deepEqual(states[1], ['empty', 'No revisions yet. Run Apply after adding an application.']);
+
+  const btn = {getAttribute: n => n === 'data-id' ? 'r1' : '0123456789abcdef'};
+  groups['.btn-rollback'] = [btn];
+  responder = async () => ({ok: true, status: 200, json: async () => rows});
+  requests.length = 0; notices.length = 0; refreshed.length = 0;
+  await context.loadRevisions();
+  requests.length = 0; notices.length = 0; refreshed.length = 0;
+  await btn.onclick();
+  assert.equal(requests.length, 2, 'rollback posts then reloads');
+  assert.equal(requests[0].url, '/api/v1/revisions/r1/rollback');
+  assert.equal(requests[0].method, 'POST');
+  assert.deepEqual(notices[0], ['Previous edge configuration restored.', 'ok']);
+  assert.deepEqual(notices[1], ['pending', null]);
+  assert.ok(refreshed.includes('edge'), 'edge status refreshes');
+  assert.equal(msg.className, 'warn');
+  assert.ok(msg.textContent.includes('Previous edge configuration restored.'));
+
+  requests.length = 0; notices.length = 0;
+  confirmResult = false;
+  await btn.onclick();
+  assert.equal(requests.length, 0, 'cancelled rollback sends no request');
+
+  confirmResult = true;
+  responder = async (url, method) => method === 'POST'
+    ? {ok: false, status: 409, json: async () => null}
+    : {ok: true, status: 200, json: async () => rows};
+  requests.length = 0; notices.length = 0; msg.textContent = '';
+  await btn.onclick();
+  assert.deepEqual(notices[0], ['api-error-409', 'err']);
+  assert.equal(msg.textContent, 'api-error-409');
+  assert.equal(msg.className, 'warn');
+
+  responder = async () => ({ok: true, status: 200, json: async () => rows});
+  requests.length = 0;
+  await context.document.getElementById('btn-revisions-refresh').onclick();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/v1/revisions?limit=50');
+}
+run().catch(error => {console.error(error); process.exitCode = 1});
+`
