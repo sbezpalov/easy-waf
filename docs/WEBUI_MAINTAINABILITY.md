@@ -128,6 +128,7 @@ internal/webui/src/
     applications.js
     application-before-host-users.js
     host-users.js
+    host-rollback.js
     application.js
   document-after-script.html
 ```
@@ -144,7 +145,9 @@ CrowdSec status table and decision actions around the Fail2Ban overview, the
 management TLS certificate installation, the Security screen list editors
 (blacklist, allowlist, blocked User-Agent), the application publication form
 wiring and its save handler, the host local-users table with its SSH key
-editor dialog, and
+editor dialog, the host safety-window rollback machinery (capability
+persistence, countdown banner, status polling with retry, keep-changes
+confirm), and
 the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
@@ -247,7 +250,11 @@ accounts without a delete button), the SSH key editor dialog with comment and
 blank-line filtering, and the user create/delete flows with username validation
 and the destructive delete confirm, behind the transitional
 `application-before-host-users.js` fragment that still carries the host
-critical-units constants and the rollback capability state. The TOTP module owns the self-setup handlers
+critical-units constants and the rollback capability state. The host rollback
+module owns the safety-window machinery: the capability persisted in session
+storage, the countdown banner with expiry transition, pending-change polling
+with 503 retry and single connectivity warning, the keep-changes commit and the
+apply-with-rollback flow behind the review confirm. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
