@@ -41,6 +41,8 @@ var defaultManifest = []string{
 	"scripts/clipboard.js",
 	"scripts/publication-form.js",
 	"scripts/users.js",
+	"scripts/application-before-totp.js",
+	"scripts/totp.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }
