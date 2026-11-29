@@ -107,6 +107,7 @@ internal/webui/src/
   scripts/
     application-before-renderers.js
     renderers.js
+    edge-status.js
     application.js
   document-after-script.html
 ```
@@ -115,9 +116,10 @@ internal/webui/src/
 `go generate ./internal/webui`. The manifest is explicit, source newlines are
 normalized to LF, and `generator_test.go` requires the assembled bytes to equal
 the committed `dist/index.html`. Phase 3a separates the JavaScript from the
-document wrapper. Phase 3b extracts the first responsibility-owned region,
-shared leaf renderers, between temporary before/after application fragments;
-later Phase 3 commits retire those transitional fragments as more regions move.
+document wrapper. Phase 3b extracts responsibility-owned regions, starting with
+shared leaf renderers and persistent edge status, between temporary
+before/after application fragments; later Phase 3 commits retire those
+transitional fragments as more regions move.
 The generator continues to emit one inline script. The remaining application's
 narrow `whitespace=-trailing-space` Git attribute preserves six
 pre-existing end-of-line spaces for byte identity; remove that exception when
@@ -182,9 +184,10 @@ each small group. Do not combine this phase with navigation redesign.
 
 **In progress:** Phase 3a extracts the unchanged monolithic JavaScript source
 from its document wrapper. Phase 3b isolates `statusBadge`, `alertView`,
-`stateView`, and `tableState` as the first leaf-renderer module. Generation
-still produces exactly one plain inline script; further responsibility-owned
-regions follow in small commits.
+`stateView`, and `tableState` as the first leaf-renderer module, then separates
+persistent edge status into `markPendingApply`, `renderPersistentEdgeStatus`,
+and `refreshEdgeStatus`. Generation still produces exactly one plain inline
+script; further responsibility-owned regions follow in small commits.
 
 Concatenate source modules into the existing single script in a fixed order.
 First isolate leaf renderers, then screen loaders, then shared state/API code.

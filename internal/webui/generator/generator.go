@@ -36,6 +36,7 @@ var defaultManifest = []string{
 	"document-before-script.html",
 	"scripts/application-before-renderers.js",
 	"scripts/renderers.js",
+	"scripts/edge-status.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }
