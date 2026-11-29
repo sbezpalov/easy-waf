@@ -117,6 +117,8 @@ internal/webui/src/
     users-admin.js
     application-before-revisions.js
     revisions.js
+    application-before-geoip.js
+    geoip-settings.js
     application.js
   document-after-script.html
 ```
@@ -128,7 +130,8 @@ the committed `dist/index.html`. Phase 3a separates the JavaScript from the
 document wrapper. Phase 3b extracts responsibility-owned regions, starting with
 shared leaf renderers, persistent edge status, clipboard controls, the
 publication form helpers, the panel users table and its user-creation handler,
-the edge revisions table with rollback, and the TOTP self-setup
+the edge revisions table with rollback, the GeoIP settings handlers, and the
+TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
 those transitional fragments as more regions move.
@@ -208,7 +211,9 @@ user-creation handler with the one-time temporary password dialog. The
 revisions module owns `shortSha`, `esc`, `loadRevisions` and the rollback
 confirm flow with pending-apply status refresh, behind the transitional
 `application-before-revisions.js` fragment carrying the apps-refresh and apply
-handlers. The TOTP module owns the self-setup handlers
+handlers. The GeoIP settings module owns the save, provider-change, MMDB
+validate, upload and lookup handlers behind `application-before-geoip.js`,
+which still carries the shared settings state and GeoIP helpers. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.

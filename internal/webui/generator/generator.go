@@ -46,6 +46,8 @@ var defaultManifest = []string{
 	"scripts/users-admin.js",
 	"scripts/application-before-revisions.js",
 	"scripts/revisions.js",
+	"scripts/application-before-geoip.js",
+	"scripts/geoip-settings.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }
