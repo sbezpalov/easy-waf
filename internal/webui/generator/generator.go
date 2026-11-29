@@ -52,6 +52,7 @@ var defaultManifest = []string{
 	"scripts/crowdsec-status.js",
 	"scripts/fail2ban.js",
 	"scripts/crowdsec-actions.js",
+	"scripts/management-tls.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }

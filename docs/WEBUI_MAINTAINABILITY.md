@@ -123,6 +123,7 @@ internal/webui/src/
     crowdsec-status.js
     fail2ban.js
     crowdsec-actions.js
+    management-tls.js
     application.js
   document-after-script.html
 ```
@@ -135,7 +136,8 @@ document wrapper. Phase 3b extracts responsibility-owned regions, starting with
 shared leaf renderers, persistent edge status, clipboard controls, the
 publication form helpers, the panel users table and its user-creation handler,
 the edge revisions table with rollback, the GeoIP settings handlers, the
-CrowdSec status table and decision actions around the Fail2Ban overview, and
+CrowdSec status table and decision actions around the Fail2Ban overview, the
+management TLS certificate installation, and
 the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
@@ -223,7 +225,10 @@ module owns the jail overview, the delegated unban flow and the manual unban
 form. CrowdSec is split by bundle position into `crowdsec-status.js` (decisions
 table) and `crowdsec-actions.js` (ping, allow, ban and the delegated remove),
 sandwiching the Fail2Ban module; `application-before-crowdsec.js` carries the
-certs button until that dashboard moves. The TOTP module owns the self-setup handlers
+certs button until that dashboard moves. The management TLS module owns the
+certificate installation handler with its generation guard, field clearing and
+reconnect notice, plus the form reset that also clears the system identity
+section. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
