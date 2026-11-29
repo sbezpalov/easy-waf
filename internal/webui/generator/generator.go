@@ -43,6 +43,7 @@ var defaultManifest = []string{
 	"scripts/users.js",
 	"scripts/application-before-totp.js",
 	"scripts/totp.js",
+	"scripts/users-admin.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }
