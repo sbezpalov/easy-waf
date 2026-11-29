@@ -111,6 +111,7 @@ internal/webui/src/
     application-before-clipboard.js
     clipboard.js
     publication-form.js
+    users.js
     application.js
   document-after-script.html
 ```
@@ -120,8 +121,8 @@ internal/webui/src/
 normalized to LF, and `generator_test.go` requires the assembled bytes to equal
 the committed `dist/index.html`. Phase 3a separates the JavaScript from the
 document wrapper. Phase 3b extracts responsibility-owned regions, starting with
-shared leaf renderers, persistent edge status, clipboard controls and the
-publication form helpers, between
+shared leaf renderers, persistent edge status, clipboard controls, the
+publication form helpers and the panel users table, between
 temporary before/after application fragments; later Phase 3 commits retire
 those transitional fragments as more regions move.
 The generator continues to emit one inline script. The remaining application's
@@ -194,6 +195,8 @@ and `refreshEdgeStatus`. The clipboard module owns `copyBtn` and the delegated
 copy handler, with behavior coverage for escaping and clipboard outcomes. The
 publication form module owns the form collapse/title helpers and the body-policy
 and backend-server serialization pair, also covered by a Node regression test.
+The users module owns `loadPanelUsers` with the role-change, password-reset,
+2FA-reset and delete handlers.
 Generation still produces exactly one plain inline script; further
 responsibility-owned regions follow in small commits.
 

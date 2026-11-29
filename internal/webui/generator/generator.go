@@ -40,6 +40,7 @@ var defaultManifest = []string{
 	"scripts/application-before-clipboard.js",
 	"scripts/clipboard.js",
 	"scripts/publication-form.js",
+	"scripts/users.js",
 	"scripts/application.js",
 	"document-after-script.html",
 }
