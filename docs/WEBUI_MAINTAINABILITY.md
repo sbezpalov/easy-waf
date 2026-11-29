@@ -119,8 +119,10 @@ internal/webui/src/
     revisions.js
     application-before-geoip.js
     geoip-settings.js
-    application-before-fail2ban.js
+    application-before-crowdsec.js
+    crowdsec-status.js
     fail2ban.js
+    crowdsec-actions.js
     application.js
   document-after-script.html
 ```
@@ -133,7 +135,8 @@ document wrapper. Phase 3b extracts responsibility-owned regions, starting with
 shared leaf renderers, persistent edge status, clipboard controls, the
 publication form helpers, the panel users table and its user-creation handler,
 the edge revisions table with rollback, the GeoIP settings handlers, the
-Fail2Ban overview with unban flows, and the TOTP self-setup
+CrowdSec status table and decision actions around the Fail2Ban overview, and
+the TOTP self-setup
 handlers, between
 temporary before/after application fragments; later Phase 3 commits retire
 those transitional fragments as more regions move.
@@ -217,8 +220,10 @@ handlers. The GeoIP settings module owns the save, provider-change, MMDB
 validate, upload and lookup handlers behind `application-before-geoip.js`,
 which still carries the shared settings state and GeoIP helpers. The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
-form behind `application-before-fail2ban.js`, which carries the certs button
-and the CrowdSec loaders. The TOTP module owns the self-setup handlers
+form. CrowdSec is split by bundle position into `crowdsec-status.js` (decisions
+table) and `crowdsec-actions.js` (ping, allow, ban and the delegated remove),
+sandwiching the Fail2Ban module; `application-before-crowdsec.js` carries the
+certs button until that dashboard moves. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
