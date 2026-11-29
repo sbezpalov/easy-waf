@@ -230,11 +230,17 @@ func TestRuntime_PicksUpDatabaseReplacedOnDisk(t *testing.T) {
 		t.Fatalf("before: %q %v", cc, err)
 	}
 	// Replace the file the way install(1) and rename-based installers do.
+	// ReFS can reuse the file ID and all timestamps during a fast rename. Set
+	// distinct modification times rather than sleeping until the clock advances.
+	replacementTime := time.Now().Add(time.Second)
 	tmp := path + ".new"
 	if err := os.WriteFile(tmp, mustBuildMMDB(t, "8.8.8.8", "DE"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, replacementTime, replacementTime); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,6 +254,10 @@ func TestRuntime_PicksUpDatabaseReplacedOnDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
+	}
+	replacementTime = replacementTime.Add(time.Second)
+	if err := os.Chtimes(path, replacementTime, replacementTime); err != nil {
 		t.Fatal(err)
 	}
 	res, release, err := rt.Resolver(g)
