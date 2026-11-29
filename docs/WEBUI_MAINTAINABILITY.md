@@ -108,6 +108,8 @@ internal/webui/src/
     application-before-renderers.js
     renderers.js
     edge-status.js
+    application-before-clipboard.js
+    clipboard.js
     application.js
   document-after-script.html
 ```
@@ -117,9 +119,9 @@ internal/webui/src/
 normalized to LF, and `generator_test.go` requires the assembled bytes to equal
 the committed `dist/index.html`. Phase 3a separates the JavaScript from the
 document wrapper. Phase 3b extracts responsibility-owned regions, starting with
-shared leaf renderers and persistent edge status, between temporary
-before/after application fragments; later Phase 3 commits retire those
-transitional fragments as more regions move.
+shared leaf renderers, persistent edge status and clipboard controls, between
+temporary before/after application fragments; later Phase 3 commits retire
+those transitional fragments as more regions move.
 The generator continues to emit one inline script. The remaining application's
 narrow `whitespace=-trailing-space` Git attribute preserves six
 pre-existing end-of-line spaces for byte identity; remove that exception when
@@ -186,8 +188,10 @@ each small group. Do not combine this phase with navigation redesign.
 from its document wrapper. Phase 3b isolates `statusBadge`, `alertView`,
 `stateView`, and `tableState` as the first leaf-renderer module, then separates
 persistent edge status into `markPendingApply`, `renderPersistentEdgeStatus`,
-and `refreshEdgeStatus`. Generation still produces exactly one plain inline
-script; further responsibility-owned regions follow in small commits.
+and `refreshEdgeStatus`. The clipboard module owns `copyBtn` and the delegated
+copy handler, with behavior coverage for escaping and clipboard outcomes.
+Generation still produces exactly one plain inline script; further
+responsibility-owned regions follow in small commits.
 
 Concatenate source modules into the existing single script in a fixed order.
 First isolate leaf renderers, then screen loaders, then shared state/API code.
