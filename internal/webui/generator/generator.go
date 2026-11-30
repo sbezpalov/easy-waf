@@ -34,7 +34,6 @@ var defaultManifest = []string{
 	"screens/events-audit.html",
 	"screens/about.html",
 	"document-before-script.html",
-	"scripts/application-before-renderers.js",
 	"scripts/renderers.js",
 	"scripts/edge-status.js",
 	"scripts/clipboard.js",

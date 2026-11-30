@@ -105,7 +105,6 @@ internal/webui/src/
     events-audit.html
   document-before-script.html
   scripts/
-    application-before-renderers.js
     renderers.js
     edge-status.js
     clipboard.js
