@@ -247,7 +247,9 @@
     .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
     .form-field { display: grid; gap: var(--space-1); min-width: 0; }
     .form-field > label, .field-label { font-weight: 600; font-size: var(--text-sm); }
-    .form-field input, .form-field select, .form-field textarea { width: 100%; min-width: 0; }
+    .form-field input:not([type="checkbox"]):not([type="radio"]), .form-field select, .form-field textarea { width: 100%; min-width: 0; }
+    .mono-input { font-family: var(--font-mono); font-size: var(--text-xs); }
+    .tls-pem-field { max-width: 42rem; }
     .field-hint { color: var(--color-text-muted); font-size: var(--text-xs); line-height: 1.4; }
     .field-error { color: var(--color-danger); font-size: var(--text-xs); min-height: 1rem; }
     .form-field.has-error input, .form-field.has-error select { border-color: var(--color-danger); }

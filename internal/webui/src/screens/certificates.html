@@ -12,11 +12,22 @@
 
         <div class="panel" style="max-width:100%">
           <h3>ACME (Let's Encrypt)</h3>
-          <button type="button" class="secondary" id="btn-certs-settings-load">Load saved settings</button>
-          <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:center">
-            <label>ACME email <input id="acme-email" type="email" placeholder="you@example.com" style="min-width:16rem" /></label>
-            <label><input id="acme-staging" type="checkbox" checked /> Staging LE</label>
-            <button type="button" id="btn-acme-settings-save">Save ACME</button>
+          <div class="form-stack">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="acme-email">ACME email</label>
+                <input id="acme-email" type="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false" aria-describedby="acme-email-hint certs-settings-msg" />
+                <span class="field-hint" id="acme-email-hint">Email registered with the ACME account.</span>
+              </div>
+              <div class="form-field">
+                <label for="acme-staging"><input id="acme-staging" type="checkbox" checked aria-describedby="acme-staging-hint" /> Use Let's Encrypt staging</label>
+                <span class="field-hint" id="acme-staging-hint">Use staging to test issuance without production rate limits.</span>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="btn-certs-settings-load">Load saved settings</button>
+              <button type="button" id="btn-acme-settings-save">Save ACME</button>
+            </div>
           </div>
           <p id="acme-configuration-status" class="msg dash-note" aria-live="polite">Saved ACME configuration has not loaded. Automatic renewal readiness is unknown.</p>
           <p id="certs-settings-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
@@ -26,9 +37,19 @@
           <h3>Management TLS (UI on port 8443)</h3>
           <p>To generate a certificate for a LAN or VPN hostname, open <a href="#system">System → Host and management identity</a>.</p>
           <p><small>Paste PEM full chain + private key to replace the bootstrap self-signed cert (hot-applied).</small></p>
-          <label>Certificate PEM<br /><textarea id="tls-cert" rows="8" style="width:100%;max-width:42rem;font-family:monospace;font-size:11px" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
-          <label>Private key PEM<br /><textarea id="tls-key" rows="5" autocomplete="off" spellcheck="false" style="width:100%;max-width:42rem;font-family:monospace;font-size:11px" placeholder="-----BEGIN PRIVATE KEY-----"></textarea></label>
-          <div class="row" style="margin-top:0.5rem"><button type="button" id="btn-tls-save">Install management TLS</button></div>
+          <div class="form-stack">
+            <div class="form-field tls-pem-field">
+              <label for="tls-cert">Certificate PEM</label>
+              <textarea id="tls-cert" class="mono-input" rows="8" autocomplete="off" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" aria-describedby="tls-cert-hint tls-msg"></textarea>
+              <span class="field-hint" id="tls-cert-hint">PEM full chain for the management hostname.</span>
+            </div>
+            <div class="form-field tls-pem-field">
+              <label for="tls-key">Private key PEM</label>
+              <textarea id="tls-key" class="mono-input" rows="5" autocomplete="off" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----" aria-describedby="tls-key-hint tls-msg"></textarea>
+              <span class="field-hint" id="tls-key-hint">Matching private key; it is cleared after a successful installation.</span>
+            </div>
+            <div class="form-actions"><button type="button" id="btn-tls-save">Install management TLS</button></div>
+          </div>
           <p id="tls-msg" class="msg" role="status"></p>
         </div>
 
