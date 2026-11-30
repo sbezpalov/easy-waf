@@ -172,6 +172,7 @@
     .dash-stat { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
     .dash-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
     .dash-note--flush { margin-top: 0; }
+    .dash-note--value { color: var(--color-text); }
     .section-heading { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
     .attention-list { display: grid; gap: var(--space-2); }
     .alert { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); background: var(--panel); }
@@ -571,8 +572,8 @@
         <div id="dash-sec-overview-wrap" class="panel panel--wide panel--spaced">
           <h3>Saved application policy</h3>
           <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
-          <p id="dash-sec-line" class="dash-note" style="color:#e6edf3">Unknown</p>
-          <p id="dash-http-line" class="dash-note" style="color:#e6edf3;margin-top:0.35rem">Unknown</p>
+          <p id="dash-sec-line" class="dash-note dash-note--value">Unknown</p>
+          <p id="dash-http-line" class="dash-note dash-note--value" style="margin-top:0.35rem">Unknown</p>
         </div>
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
@@ -580,13 +581,13 @@
         <div class="panel panel--wide panel--spaced">
           <h3>Edge configuration state</h3>
           <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
-          <p id="dash-edge-state" class="dash-note" style="color:#e6edf3">Unknown</p>
+          <p id="dash-edge-state" class="dash-note dash-note--value">Unknown</p>
           <p id="dash-edge-generation" class="dash-note">Saved and applied generations are unknown.</p>
           <p id="dash-edge-runtime" class="dash-note">Managed runtime artifact is unknown.</p>
           <h3 style="margin-top:1rem">Last edge operation</h3>
-          <p id="dash-last-apply" class="dash-note" style="color:#e6edf3">Unknown</p>
+          <p id="dash-last-apply" class="dash-note dash-note--value">Unknown</p>
           <h3 style="margin-top:1rem">Recorded revision evidence</h3>
-          <p id="dash-revision-line" class="dash-note" style="color:#e6edf3">Unknown</p>
+          <p id="dash-revision-line" class="dash-note dash-note--value">Unknown</p>
         </div>
         <div class="panel panel--wide panel--spaced">
           <h3>Core services (systemd)</h3>

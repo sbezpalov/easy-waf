@@ -380,6 +380,27 @@ func TestStageAScrollingPanelsUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageADashboardValuesUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	required := []string{
+		`.dash-note--value { color: var(--color-text); }`,
+		`id="dash-sec-line" class="dash-note dash-note--value"`,
+		`id="dash-http-line" class="dash-note dash-note--value"`,
+		`id="dash-edge-state" class="dash-note dash-note--value"`,
+		`id="dash-last-apply" class="dash-note dash-note--value"`,
+		`id="dash-revision-line" class="dash-note dash-note--value"`,
+	}
+	for _, want := range required {
+		if !strings.Contains(html, want) {
+			t.Errorf("dashboard value styling missing %q", want)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
