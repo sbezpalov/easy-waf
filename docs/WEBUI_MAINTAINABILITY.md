@@ -150,11 +150,10 @@ restrictions, service status), the system panel (backup
 status, time zone editor, disk usage), the package updates stream with the
 services table and the power controls, the network overview with the
 netplan and firewall editors behind the rollback guard, the system identity
-and hostname editors with the certificate download, and
-the TOTP self-setup
-handlers, between
-temporary before/after application fragments; later Phase 3 commits retire
-those transitional fragments as more regions move.
+and hostname editors with the certificate download, and the TOTP self-setup
+handlers. The transitional before/after application fragments are retired:
+shared state and helpers now live in their owner modules (`renderers.js`,
+`geoip-settings.js`, `totp.js`), so every module owns its region outright.
 The generator continues to emit one inline script. The remaining application's
 narrow `whitespace=-trailing-space` Git attribute preserves six
 pre-existing end-of-line spaces for byte identity; remove that exception when
@@ -229,8 +228,8 @@ The users module owns `loadPanelUsers` with the role-change, password-reset,
 2FA-reset and delete handlers; the companion `users-admin.js` owns the
 user-creation handler with the one-time temporary password dialog. The
 revisions module owns `shortSha`, `esc`, `loadRevisions` and the rollback
-confirm flow with pending-apply status refresh; the fragment's apps-refresh
-and apply handlers move with it. The GeoIP settings module owns the save, provider-change, MMDB
+confirm flow with pending-apply status refresh, with the apps-refresh
+and apply handlers moving with it. The GeoIP settings module owns the save, provider-change, MMDB
 validate, upload and lookup handlers together with the shared settings state
 and GeoIP helpers. The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
