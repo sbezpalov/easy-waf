@@ -43,7 +43,6 @@ var defaultManifest = []string{
 	"scripts/totp.js",
 	"scripts/users-admin.js",
 	"scripts/revisions.js",
-	"scripts/application-before-geoip.js",
 	"scripts/geoip-settings.js",
 	"scripts/crowdsec-status.js",
 	"scripts/fail2ban.js",

@@ -114,7 +114,6 @@ internal/webui/src/
     totp.js
     users-admin.js
     revisions.js
-    application-before-geoip.js
     geoip-settings.js
     crowdsec-status.js
     fail2ban.js
@@ -233,8 +232,8 @@ user-creation handler with the one-time temporary password dialog. The
 revisions module owns `shortSha`, `esc`, `loadRevisions` and the rollback
 confirm flow with pending-apply status refresh; the fragment's apps-refresh
 and apply handlers move with it. The GeoIP settings module owns the save, provider-change, MMDB
-validate, upload and lookup handlers behind `application-before-geoip.js`,
-which still carries the shared settings state and GeoIP helpers. The Fail2Ban
+validate, upload and lookup handlers together with the shared settings state
+and GeoIP helpers. The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
 form. CrowdSec is split by bundle position into `crowdsec-status.js` (decisions
 table and the certs dashboard button) and `crowdsec-actions.js` (ping, allow,
