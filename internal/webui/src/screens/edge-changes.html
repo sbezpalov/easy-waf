@@ -1,5 +1,14 @@
       <div id="tab-config" class="tab-panel">
-        <h2><span aria-hidden="true">⚙ </span>Edge changes</h2>
+        <div class="page-header">
+          <div>
+            <h2>Edge changes</h2>
+            <p>Apply the saved configuration, inspect its relationship to HAProxy and manage revisions.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="edge-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-edge-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <p id="config-edge-state" role="status" class="msg" data-state="info">Checking the applied configuration…</p>
         <p><small>Apply renders from the database, validates with <code>haproxy -c</code>, writes the live config, and records a revision.</small></p>
         <div class="row">

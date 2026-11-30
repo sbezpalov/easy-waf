@@ -28,19 +28,29 @@
   async function loadRevisions(preserveMessage = false) {
     const msg = document.getElementById('revisions-msg');
     const box = document.getElementById('revisions-table');
-    if (!msg || !box) return;
+    if (!msg || !box) return false;
     if (!preserveMessage) setStatusMessage(msg, '');
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/revisions?limit=50', { headers: hdr() });
-    if (r.status === 403) { refreshSession(); return; }
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, rows;
+    try {
+      r = await fetch('/api/v1/revisions?limit=50', { headers: hdr() });
+      if (r.status === 403) { refreshSession(); return false; }
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      rows = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load revisions. Use Refresh to retry.' });
+      return false;
     }
-    const rows = await r.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!Array.isArray(rows)) {
+      tableState(box, 'error', { message: 'The revisions API returned an invalid response.' });
+      return false;
+    }
+    if (rows.length === 0) {
       tableState(box, 'empty', { message: 'No revisions yet. Run Apply after adding an application.' });
-      return;
+      return true;
     }
     const head = '<thead><tr><th>SHA</th><th>Created</th><th>Status</th><th>Preview</th><th></th></tr></thead>';
     const body = rows.map((row) => {
@@ -71,7 +81,18 @@
         await loadRevisions(true);
       };
     });
+    return true;
   }
 
+  async function loadEdgeChanges() {
+    const freshness = document.getElementById('edge-loaded-at');
+    freshness.textContent = 'Loading…';
+    const [revisions, edge] = await Promise.all([loadRevisions(), refreshEdgeStatus()]);
+    const loaded = Number(revisions === true) + Number(Boolean(edge));
+    freshness.textContent = loaded === 2 ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded === 1 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+  }
+
+  document.getElementById('btn-edge-refresh').onclick = () => loadEdgeChanges();
   document.getElementById('btn-revisions-refresh').onclick = () => loadRevisions();
 

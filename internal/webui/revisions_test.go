@@ -46,9 +46,10 @@ const groups = {'.btn-rollback': []};
 const msg = {textContent: '', className: '',
   setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
 const box = {innerHTML: '', querySelectorAll: s => groups[s] || []};
-const refreshBtn = {};
+const refreshBtn = {}, edgeRefreshBtn = {}, freshness = {textContent: ''};
 const states = [], notices = [], requests = [], refreshed = [];
 let confirmResult = true;
+let edgeStatusResult = {};
 let responder = async () => ({ok: true, status: 200, json: async () => rows});
 const context = {
   tableState: (b, state, opts) => states.push([state, opts && opts.message]),
@@ -57,7 +58,7 @@ const context = {
   formatHostTime: v => 'T(' + v + ')',
   copyBtn: sha => '[copy:' + sha + ']',
   markPendingApply: v => notices.push(['pending', v]),
-  refreshEdgeStatus: async () => refreshed.push('edge'),
+  refreshEdgeStatus: async () => { refreshed.push('edge'); return edgeStatusResult; },
   confirmDialog: async (m, o) => confirmResult,
   toast: (...a) => notices.push(a),
   hdr: () => ({'X-Test': '1'}),
@@ -69,6 +70,8 @@ const context = {
     if (id === 'revisions-msg') return msg;
     if (id === 'revisions-table') return box;
     if (id === 'btn-revisions-refresh') return refreshBtn;
+    if (id === 'btn-edge-refresh') return edgeRefreshBtn;
+    if (id === 'edge-loaded-at') return freshness;
     return null;
   }},
 };
@@ -146,6 +149,29 @@ async function run() {
   await context.document.getElementById('btn-revisions-refresh').onclick();
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, '/api/v1/revisions?limit=50');
+
+  freshness.textContent = 'Not loaded';
+  edgeStatusResult = {};
+  const completeRefresh = context.document.getElementById('btn-edge-refresh').onclick();
+  assert.equal(freshness.textContent, 'Loading…', 'combined refresh exposes its pending state');
+  await completeRefresh;
+  assert.match(freshness.textContent, /^Loaded at T\(/, 'both loaders succeeded');
+
+  edgeStatusResult = null;
+  await context.loadEdgeChanges();
+  assert.match(freshness.textContent, /^Partial data at T\(/, 'only revisions loaded');
+
+  states.length = 0;
+  responder = async () => {throw Error('offline')};
+  await context.loadEdgeChanges();
+  assert.equal(freshness.textContent, 'Not loaded', 'neither loader succeeded');
+  assert.deepEqual(states.at(-1), ['error', 'Could not load revisions. Use Refresh to retry.']);
+
+  states.length = 0;
+  edgeStatusResult = {};
+  responder = async () => ({ok: true, status: 200, json: async () => ({invalid: true})});
+  assert.equal(await context.loadRevisions(), false);
+  assert.deepEqual(states.at(-1), ['error', 'The revisions API returned an invalid response.']);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

@@ -1332,7 +1332,16 @@
       </div>
 
       <div id="tab-config" class="tab-panel">
-        <h2><span aria-hidden="true">⚙ </span>Edge changes</h2>
+        <div class="page-header">
+          <div>
+            <h2>Edge changes</h2>
+            <p>Apply the saved configuration, inspect its relationship to HAProxy and manage revisions.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="edge-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-edge-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <p id="config-edge-state" role="status" class="msg" data-state="info">Checking the applied configuration…</p>
         <p><small>Apply renders from the database, validates with <code>haproxy -c</code>, writes the live config, and records a revision.</small></p>
         <div class="row">
@@ -2556,8 +2565,7 @@
         loadUsersTab();
         break;
       case 'config':
-        loadRevisions();
-        void refreshEdgeStatus();
+        void loadEdgeChanges();
         break;
       case 'settings':
         void loadSettingsTab();
@@ -2706,7 +2714,7 @@
 
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
-    'btn-network-refresh', 'btn-about-refresh',
+    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
@@ -4069,19 +4077,29 @@
   async function loadRevisions(preserveMessage = false) {
     const msg = document.getElementById('revisions-msg');
     const box = document.getElementById('revisions-table');
-    if (!msg || !box) return;
+    if (!msg || !box) return false;
     if (!preserveMessage) setStatusMessage(msg, '');
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/revisions?limit=50', { headers: hdr() });
-    if (r.status === 403) { refreshSession(); return; }
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, rows;
+    try {
+      r = await fetch('/api/v1/revisions?limit=50', { headers: hdr() });
+      if (r.status === 403) { refreshSession(); return false; }
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      rows = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load revisions. Use Refresh to retry.' });
+      return false;
     }
-    const rows = await r.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!Array.isArray(rows)) {
+      tableState(box, 'error', { message: 'The revisions API returned an invalid response.' });
+      return false;
+    }
+    if (rows.length === 0) {
       tableState(box, 'empty', { message: 'No revisions yet. Run Apply after adding an application.' });
-      return;
+      return true;
     }
     const head = '<thead><tr><th>SHA</th><th>Created</th><th>Status</th><th>Preview</th><th></th></tr></thead>';
     const body = rows.map((row) => {
@@ -4112,8 +4130,19 @@
         await loadRevisions(true);
       };
     });
+    return true;
   }
 
+  async function loadEdgeChanges() {
+    const freshness = document.getElementById('edge-loaded-at');
+    freshness.textContent = 'Loading…';
+    const [revisions, edge] = await Promise.all([loadRevisions(), refreshEdgeStatus()]);
+    const loaded = Number(revisions === true) + Number(Boolean(edge));
+    freshness.textContent = loaded === 2 ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded === 1 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+  }
+
+  document.getElementById('btn-edge-refresh').onclick = () => loadEdgeChanges();
   document.getElementById('btn-revisions-refresh').onclick = () => loadRevisions();
 
   let cachedSettings = null;
