@@ -4636,12 +4636,15 @@
     const ruleRows = document.getElementById('blocked-rules');
     const ipRows = document.getElementById('blocked-ips');
     const hostRows = document.getElementById('blocked-hosts');
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
+    };
     setStatusMessage(errEl, '');
     total.textContent = '';
     ruleRows.replaceChildren();
     ipRows.replaceChildren();
     hostRows.replaceChildren();
-    tbody.innerHTML = '<tr><td colspan="6" class="dash-note">Loading…</td></tr>';
+    showState('loading', 'Loading blocked requests…');
     const period = document.getElementById('blocked-period').value;
     let data;
     try {
@@ -4651,18 +4654,24 @@
       if (!r.ok) {
         const message = await apiMessage(r);
         if (gen !== blockedGen) return;
-        tbody.replaceChildren();
+        showState('error', message);
         setStatusMessage(errEl, message, 'error');
         return;
       }
       data = await r.json();
     } catch (e) {
       if (gen !== blockedGen) return;
-      tbody.innerHTML = '';
-      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
+      const message = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      showState('error', message);
+      setStatusMessage(errEl, message, 'error');
       return;
     }
     if (gen !== blockedGen) return;
+    if (!data || typeof data !== 'object') {
+      showState('error', 'Unexpected response from the server');
+      setStatusMessage(errEl, 'Unexpected response from the server', 'error');
+      return;
+    }
     const sum = data.summary || {};
     const events = Array.isArray(data.events) ? data.events : [];
     total.textContent = (sum.total || 0) + ' blocked' +
@@ -4680,8 +4689,8 @@
     tbody.innerHTML = events.map((ev) =>
       '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
       esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td>' +
-      ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('') ||
-      '<tr><td colspan="6" class="dash-note">' + empty + '</td></tr>';
+      ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
+    if (!events.length) showState('empty', empty);
   }
 
   function policyMatchesHost() {
@@ -4730,6 +4739,9 @@
     if (!tbody || !errEl) return;
     if (document.getElementById('view-app').classList.contains('hidden')) return;
     if (panelFromHash() !== 'logs') return;
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="5">' + stateView(state, message) + '</td></tr>';
+    };
 
     const sel = document.getElementById('audit-filter-action');
     const actionVal = sel && sel.value !== 'all' ? sel.value : '';
@@ -4739,7 +4751,7 @@
     if (reset) {
       auditShown = 0;
       auditBeforeId = 0;
-      tbody.innerHTML = '<tr><td colspan="5" class="dash-note">Loading…</td></tr>';
+      showState('loading', 'Loading audit entries…');
     }
 
     setStatusMessage(errEl, '');
@@ -4755,9 +4767,10 @@
     } catch (e) {
       // Network failure: report it and leave Load more usable for a retry.
       if (gen !== auditGen) return;
-      if (reset) tbody.innerHTML = '';
+      const message = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      if (reset) showState('error', message);
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
-      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
+      setStatusMessage(errEl, message, 'error');
       return;
     }
     if (gen !== auditGen) return; // superseded by a reset
@@ -4769,7 +4782,7 @@
     if (!r.ok) {
       const msg = await apiMessage(r);
       if (gen !== auditGen) return;
-      if (reset) tbody.innerHTML = '';
+      if (reset) showState('error', msg);
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0; // allow a retry
       setStatusMessage(errEl, msg, 'error');
       return;
@@ -4778,7 +4791,7 @@
     if (gen !== auditGen) return;
     if (!data || typeof data !== 'object') {
       // Unreadable reply: keep the list and cursor, allow a retry.
-      if (reset) tbody.innerHTML = '';
+      if (reset) showState('error', 'Unexpected response from the server');
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
       setStatusMessage(errEl, 'Unexpected response from the server', 'error');
       return;
@@ -4787,7 +4800,7 @@
     const hasMore = data.has_more === true;
 
     if (reset && entries.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="dash-note">No audit entries yet.</td></tr>';
+      showState('empty', 'No audit entries yet.');
       auditShown = 0;
       if (shownEl) shownEl.textContent = 'Showing 0';
       if (moreBtn) moreBtn.disabled = true;

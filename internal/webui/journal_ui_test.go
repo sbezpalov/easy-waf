@@ -118,6 +118,9 @@ const context = vm.createContext({
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
 assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
 vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 const blocked = {
@@ -130,7 +133,9 @@ const httpError = text => ({ok: false, status: 503, text});
 
 async function run() {
   context.fetch = async () => success(blocked);
-  await context.loadBlocked();
+  const initial = context.loadBlocked();
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="loading">Loading blocked requests/);
+  await initial;
   assert.match(elements['blocked-ips'].innerHTML, /Blacklist/);
   assert.match(elements['blocked-total'].textContent, /2 blocked/);
   assert.match(elements['blocked-total'].textContent, /showing the latest 1/i);
@@ -144,6 +149,7 @@ async function run() {
   const superseded = context.loadBlocked();
   await errorRead;
   assert.equal(elements['blocked-total'].textContent, '');
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="loading"/);
   for (const id of ['blocked-rules', 'blocked-ips', 'blocked-hosts']) {
     assert.equal(elements[id].innerHTML, '');
   }
@@ -152,7 +158,7 @@ async function run() {
   finishError('superseded error');
   await superseded;
   assert.equal(elements['blocked-err'].textContent, '');
-  assert.match(elements['blocked-tbody'].innerHTML, /Nothing blocked in this period/);
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="empty">Nothing blocked in this period/);
 
   context.fetch = async () => success(blocked);
   await context.loadBlocked();
@@ -163,7 +169,14 @@ async function run() {
   assert.equal(elements['blocked-err'].getAttribute('role'), 'alert');
   assert.equal(elements['blocked-total'].textContent, '');
   assert.equal(elements['blocked-ips'].innerHTML, '');
-  assert.equal(elements['blocked-tbody'].innerHTML, '');
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="error">Journal unavailable/);
+
+  context.fetch = async () => success(null);
+  await context.loadBlocked();
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="error">Unexpected response/);
+  context.fetch = async () => {throw Error('network unavailable')};
+  await context.loadBlocked();
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="error">Request failed: network unavailable/);
 
   context.fetch = async () => success({truncated: true, summary: {total: 0}, events: []});
   await context.loadBlocked();
@@ -327,7 +340,7 @@ const elements = {
 let responder;
 const context = {
   document: {getElementById: id => elements[id]}, panelFromHash: () => 'logs',
-  hdr: () => ({}), URLSearchParams, AUDIT_PAGE: 50,
+  hdr: () => ({}), URLSearchParams, AUDIT_PAGE: 50, esc: String,
   auditGen: 0, auditShown: 0, auditBeforeId: 0,
   apiMessage: response => response.text(), fetch: () => responder()
 };
@@ -335,24 +348,32 @@ vm.createContext(context);
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
 assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
 vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
   responder = async () => ({ok: false, status: 503, text: async () => 'Audit unavailable.'});
-  await context.loadAuditPage(true);
+  const loading = context.loadAuditPage(true);
+  assert.match(elements['audit-tbody'].innerHTML, /data-state="loading">Loading audit entries/);
+  await loading;
   assert.equal(errorElement.textContent, 'Audit unavailable.');
   assert.equal(errorElement.getAttribute('data-state'), 'error');
   assert.equal(errorElement.getAttribute('role'), 'alert');
+  assert.match(elements['audit-tbody'].innerHTML, /data-state="error">Audit unavailable/);
 
   responder = async () => ({ok: true, status: 200, json: async () => null});
   await context.loadAuditPage(true);
   assert.equal(errorElement.textContent, 'Unexpected response from the server');
   assert.equal(errorElement.getAttribute('data-state'), 'error');
+  assert.match(elements['audit-tbody'].innerHTML, /data-state="error">Unexpected response/);
 
   responder = async () => {throw Error('network unavailable')};
   await context.loadAuditPage(true);
   assert.equal(errorElement.textContent, 'Request failed: network unavailable');
   assert.equal(errorElement.getAttribute('data-state'), 'error');
+  assert.match(elements['audit-tbody'].innerHTML, /data-state="error">Request failed: network unavailable/);
 
   responder = async () => ({ok: true, status: 200,
     json: async () => ({entries: [], has_more: false})});
@@ -360,6 +381,7 @@ async function run() {
   assert.equal(errorElement.textContent, '');
   assert.equal(errorElement.getAttribute('data-state'), undefined);
   assert.equal(elements['audit-shown'].textContent, 'Showing 0');
+  assert.match(elements['audit-tbody'].innerHTML, /data-state="empty">No audit entries yet/);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
