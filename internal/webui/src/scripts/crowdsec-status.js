@@ -1,3 +1,5 @@
+  document.getElementById('btn-certs').onclick = () => { loadCertDashboard(); };
+
   function csOut(obj) {
     document.getElementById('crowdsec-out').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
   }

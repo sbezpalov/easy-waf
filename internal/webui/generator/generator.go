@@ -48,7 +48,6 @@ var defaultManifest = []string{
 	"scripts/revisions.js",
 	"scripts/application-before-geoip.js",
 	"scripts/geoip-settings.js",
-	"scripts/application-before-crowdsec.js",
 	"scripts/crowdsec-status.js",
 	"scripts/fail2ban.js",
 	"scripts/crowdsec-actions.js",

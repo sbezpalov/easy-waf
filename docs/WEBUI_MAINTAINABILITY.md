@@ -119,7 +119,6 @@ internal/webui/src/
     revisions.js
     application-before-geoip.js
     geoip-settings.js
-    application-before-crowdsec.js
     crowdsec-status.js
     fail2ban.js
     crowdsec-actions.js
@@ -243,9 +242,8 @@ validate, upload and lookup handlers behind `application-before-geoip.js`,
 which still carries the shared settings state and GeoIP helpers. The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
 form. CrowdSec is split by bundle position into `crowdsec-status.js` (decisions
-table) and `crowdsec-actions.js` (ping, allow, ban and the delegated remove),
-sandwiching the Fail2Ban module; `application-before-crowdsec.js` carries the
-certs button until that dashboard moves. The management TLS module owns the
+table and the certs dashboard button) and `crowdsec-actions.js` (ping, allow,
+ban and the delegated remove), sandwiching the Fail2Ban module. The management TLS module owns the
 certificate installation handler with its generation guard, field clearing and
 reconnect notice, plus the form reset that also clears the system identity
 section. The security lists module owns the three Security screen list editors:
