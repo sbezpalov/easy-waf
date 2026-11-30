@@ -8,10 +8,7 @@
     const wrap = document.getElementById('cs-decisions-table-wrap');
     const msg = document.getElementById('cs-decisions-msg');
     if (!wrap) return;
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     tableState(wrap, 'loading');
     const r = await fetch('/api/v1/integrations/crowdsec/decisions', { headers: hdr() });
     if (r.status === 401 || r.status === 403) {

@@ -134,10 +134,7 @@
       cm.textContent = '';
       cm.className = 'warn';
     }
-    if (csm) {
-      csm.textContent = '';
-      csm.className = 'warn';
-    }
+    setStatusMessage(csm, '');
     renderACMEConfigurationStatus(null);
     cachedSettings = null;
     try {
@@ -150,9 +147,10 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
-      [sm, cm, csm, security].forEach((message) => {
+      [sm, cm, security].forEach((message) => {
         if (message) message.textContent = 'Could not load settings. Use the load button on this page to retry.';
       });
+      setStatusMessage(csm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       return;
     }
     const drafts = Array.from(editedSettingsFields, field => {
@@ -1333,13 +1331,13 @@
         const response = await fetch('/api/v1/settings', {method: 'PATCH', headers: hdr(), body: JSON.stringify(patch)});
         if (!response.ok) {
           const detail = await apiMessage(response);
-          if (session === sessionGeneration) message.textContent = detail;
+          if (session === sessionGeneration) setStatusMessage(message, detail, 'error');
           return;
         }
         saved = await response.json();
         if (typeof saved?.acme_staging !== 'boolean') throw new Error('Invalid settings response');
       } catch (_) {
-        if (session === sessionGeneration) message.textContent = 'Save outcome unknown. Load saved settings before retrying.';
+        if (session === sessionGeneration) setStatusMessage(message, 'Save outcome unknown. Load saved settings before retrying.', 'error');
         return;
       }
       if (session !== sessionGeneration) return;
@@ -1419,12 +1417,9 @@
 
   document.getElementById('btn-cs-settings-save').onclick = async () => {
     const msg = document.getElementById('cs-settings-msg');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     if (!cachedSettings) {
-      if (msg) msg.textContent = 'Load saved settings on this page before saving.';
+      setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning');
       return;
     }
     const patch = {
@@ -1441,10 +1436,7 @@
       keyField.placeholder = saved.crowdsec_lapi_key_set
         ? '•••• key stored — enter new key to replace'
         : 'Machine bouncer key (cscli bouncers add -o raw)';
-      if (msg) {
-        msg.textContent = hasNewDraft ? 'CrowdSec settings saved. The key entered during save is still a draft.' : 'CrowdSec settings saved.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, hasNewDraft ? 'CrowdSec settings saved. The key entered during save is still a draft.' : 'CrowdSec settings saved.', 'success');
     });
   };
 

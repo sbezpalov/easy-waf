@@ -45,6 +45,9 @@ function fixture() {
   loadIpwlToggleFromSettings(){},loadBotProtectionFromSettings(){},loadEdgeNetworkFromSettings(){},
   loadGeoIPFromSettings(){},loadIpblFetchCIDRsFromSettings(){}};
  vm.createContext(context);
+ const statusHelperStart = page.indexOf('  function setStatusMessage(');
+ assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+ vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
  include(context, '  function renderACMEConfigurationStatus(', '  async function loadSettingsPanel(');
  include(context, '  async function loadSettingsPanel(', '  function loadIpwlToggleFromSettings(');
  include(context, "  document.getElementById('btn-acme-settings-save').onclick", "  document.getElementById('btn-cs-settings-save').onclick");
@@ -82,6 +85,10 @@ async function run() {
    if(mode==='session-ended'){assert.equal(c.cachedSettings,null);assert.equal(feedback,'');}
    if(mode==='offline')assert.match(feedback,/unknown/);
    if(mode==='edited')assert.match(feedback,/draft/);
+   if(message==='cs-settings-msg' && mode!=='session-ended') {
+    assert.equal(get(message)['data-state'],mode==='offline'?'error':'success');
+    assert.equal(get(message).role,mode==='offline'?'alert':'status');
+   }
    assert.equal(get(button).getAttribute('aria-busy'),undefined);
   }
  }
@@ -137,6 +144,8 @@ async function run() {
    assert.equal(status.className,'warn');
    assert.match(get('certs-settings-msg').textContent,/could not load settings/i);
    assert.match(get('settings-msg').textContent,/could not load settings/i);
+   assert.equal(get('cs-settings-msg')['data-state'],'error');
+   assert.equal(get('cs-settings-msg').role,'alert');
    continue;
   }
   assert.equal(get('acme-email').value,settings.acme_email);

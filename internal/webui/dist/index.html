@@ -1038,12 +1038,12 @@
             <label>SPOE engine name <input id="cs-engine-name" type="text" style="min-width:10rem" placeholder="crowdsec" autocomplete="off" /></label>
             <button type="button" id="btn-cs-settings-save">Save CrowdSec</button>
           </div>
-          <p id="cs-settings-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-settings-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Active decisions</h3>
-          <p id="cs-decisions-msg" class="warn" style="min-height:1rem"></p>
+          <p id="cs-decisions-msg" class="msg" style="min-height:1rem"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Allow IP (LAPI whitelist)</h3>
           <p class="dash-note" style="margin-top:0">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
@@ -1052,7 +1052,7 @@
             <label style="flex:1;min-width:14rem">Reason<br /><textarea id="cs-allow-reason" rows="2" style="width:100%;min-width:14rem" placeholder="manual allowlist from UI"></textarea></label>
             <button type="button" id="btn-cs-allow">Allow IP</button>
           </div>
-          <p id="cs-allow-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-allow-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
           <h3 style="margin-top:1.25rem">Manual ban</h3>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-top:0.35rem">
             <label>IP <input id="cs-ban-ip" type="text" placeholder="203.0.113.10" autocomplete="off" style="min-width:10rem" /></label>
@@ -1068,7 +1068,7 @@
             <label style="flex:1;min-width:14rem">Reason<br /><textarea id="cs-ban-reason" rows="2" style="width:100%;min-width:14rem" placeholder="manual ban from UI"></textarea></label>
             <button type="button" id="btn-cs-ban">Ban IP</button>
           </div>
-          <p id="cs-ban-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-ban-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
         <div class="panel" style="max-width:100%">
@@ -4144,10 +4144,7 @@
       cm.textContent = '';
       cm.className = 'warn';
     }
-    if (csm) {
-      csm.textContent = '';
-      csm.className = 'warn';
-    }
+    setStatusMessage(csm, '');
     renderACMEConfigurationStatus(null);
     cachedSettings = null;
     try {
@@ -4160,9 +4157,10 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
-      [sm, cm, csm, security].forEach((message) => {
+      [sm, cm, security].forEach((message) => {
         if (message) message.textContent = 'Could not load settings. Use the load button on this page to retry.';
       });
+      setStatusMessage(csm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       return;
     }
     const drafts = Array.from(editedSettingsFields, field => {
@@ -5343,13 +5341,13 @@
         const response = await fetch('/api/v1/settings', {method: 'PATCH', headers: hdr(), body: JSON.stringify(patch)});
         if (!response.ok) {
           const detail = await apiMessage(response);
-          if (session === sessionGeneration) message.textContent = detail;
+          if (session === sessionGeneration) setStatusMessage(message, detail, 'error');
           return;
         }
         saved = await response.json();
         if (typeof saved?.acme_staging !== 'boolean') throw new Error('Invalid settings response');
       } catch (_) {
-        if (session === sessionGeneration) message.textContent = 'Save outcome unknown. Load saved settings before retrying.';
+        if (session === sessionGeneration) setStatusMessage(message, 'Save outcome unknown. Load saved settings before retrying.', 'error');
         return;
       }
       if (session !== sessionGeneration) return;
@@ -5429,12 +5427,9 @@
 
   document.getElementById('btn-cs-settings-save').onclick = async () => {
     const msg = document.getElementById('cs-settings-msg');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     if (!cachedSettings) {
-      if (msg) msg.textContent = 'Load saved settings on this page before saving.';
+      setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning');
       return;
     }
     const patch = {
@@ -5451,10 +5446,7 @@
       keyField.placeholder = saved.crowdsec_lapi_key_set
         ? '•••• key stored — enter new key to replace'
         : 'Machine bouncer key (cscli bouncers add -o raw)';
-      if (msg) {
-        msg.textContent = hasNewDraft ? 'CrowdSec settings saved. The key entered during save is still a draft.' : 'CrowdSec settings saved.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, hasNewDraft ? 'CrowdSec settings saved. The key entered during save is still a draft.' : 'CrowdSec settings saved.', 'success');
     });
   };
 
@@ -5621,10 +5613,7 @@
     const wrap = document.getElementById('cs-decisions-table-wrap');
     const msg = document.getElementById('cs-decisions-msg');
     if (!wrap) return;
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     tableState(wrap, 'loading');
     const r = await fetch('/api/v1/integrations/crowdsec/decisions', { headers: hdr() });
     if (r.status === 401 || r.status === 403) {
@@ -5834,17 +5823,14 @@
       const okRm = await confirmDialog('Remove ' + verb + ' for ' + ip + '? Decision ID: ' + id, { danger: true, okLabel: 'Remove' });
       if (!okRm) return;
       const msg = document.getElementById('cs-decisions-msg');
-      if (msg) {
-        msg.textContent = '';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, '');
       await withBusy(btn, async () => {
         const r = await fetch('/api/v1/integrations/crowdsec/decisions/' + encodeURIComponent(id), {
           method: 'DELETE',
           headers: hdr()
         });
         if (!r.ok) {
-          { const __m = await apiMessage(r); toast(__m, 'err'); if (msg) msg.textContent = __m; }
+          { const __m = await apiMessage(r); toast(__m, 'err'); setStatusMessage(msg, __m, 'error'); }
           return;
         }
         toast('Decision removed.', 'ok');
@@ -5857,13 +5843,10 @@
     const msg = document.getElementById('cs-allow-msg');
     const ipEl = document.getElementById('cs-allow-ip');
     const reasonEl = document.getElementById('cs-allow-reason');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     const ip = ipEl && ipEl.value ? ipEl.value.trim() : '';
     if (!ip) {
-      if (msg) msg.textContent = 'Enter an IP address.';
+      setStatusMessage(msg, 'Enter an IP address.', 'warning');
       return;
     }
     const reason = reasonEl && reasonEl.value.trim() ? reasonEl.value.trim() : 'manual allowlist from UI';
@@ -5874,13 +5857,10 @@
       body: JSON.stringify(body)
     });
     if (!r.ok) {
-      if (msg) msg.textContent = await apiMessage(r);
+      setStatusMessage(msg, await apiMessage(r), 'error');
       return;
     }
-    if (msg) {
-      msg.textContent = 'Whitelist submitted.';
-      msg.className = 'ok';
-    }
+    setStatusMessage(msg, 'Whitelist submitted.', 'success');
     if (ipEl) ipEl.value = '';
     if (reasonEl) reasonEl.value = '';
     await loadCrowdsecDecisionsTable();
@@ -5893,13 +5873,10 @@
       const ipEl = document.getElementById('cs-ban-ip');
       const durEl = document.getElementById('cs-ban-duration');
       const reasonEl = document.getElementById('cs-ban-reason');
-      if (msg) {
-        msg.textContent = '';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, '');
       const ip = ipEl && ipEl.value ? ipEl.value.trim() : '';
       if (!ip) {
-        if (msg) msg.textContent = 'Enter an IP address.';
+        setStatusMessage(msg, 'Enter an IP address.', 'warning');
         return;
       }
       const duration = durEl ? durEl.value : '24h';
@@ -5911,20 +5888,16 @@
         body: JSON.stringify(body)
       });
       if (!r.ok) {
-        { const __m = await apiMessage(r); toast(__m, 'err'); if (msg) msg.textContent = __m; }
+        { const __m = await apiMessage(r); toast(__m, 'err'); setStatusMessage(msg, __m, 'error'); }
         return;
       }
       toast('Ban submitted.', 'ok');
-      if (msg) {
-        msg.textContent = 'Ban submitted.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, 'Ban submitted.', 'success');
       if (ipEl) ipEl.value = '';
       if (reasonEl) reasonEl.value = '';
       await loadCrowdsecDecisionsTable();
     });
   };
-
   let managementTLSGeneration = 0;
   function clearManagementTLSForm() {
     managementTLSGeneration++;

@@ -20,17 +20,14 @@
       const okRm = await confirmDialog('Remove ' + verb + ' for ' + ip + '? Decision ID: ' + id, { danger: true, okLabel: 'Remove' });
       if (!okRm) return;
       const msg = document.getElementById('cs-decisions-msg');
-      if (msg) {
-        msg.textContent = '';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, '');
       await withBusy(btn, async () => {
         const r = await fetch('/api/v1/integrations/crowdsec/decisions/' + encodeURIComponent(id), {
           method: 'DELETE',
           headers: hdr()
         });
         if (!r.ok) {
-          { const __m = await apiMessage(r); toast(__m, 'err'); if (msg) msg.textContent = __m; }
+          { const __m = await apiMessage(r); toast(__m, 'err'); setStatusMessage(msg, __m, 'error'); }
           return;
         }
         toast('Decision removed.', 'ok');
@@ -43,13 +40,10 @@
     const msg = document.getElementById('cs-allow-msg');
     const ipEl = document.getElementById('cs-allow-ip');
     const reasonEl = document.getElementById('cs-allow-reason');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     const ip = ipEl && ipEl.value ? ipEl.value.trim() : '';
     if (!ip) {
-      if (msg) msg.textContent = 'Enter an IP address.';
+      setStatusMessage(msg, 'Enter an IP address.', 'warning');
       return;
     }
     const reason = reasonEl && reasonEl.value.trim() ? reasonEl.value.trim() : 'manual allowlist from UI';
@@ -60,13 +54,10 @@
       body: JSON.stringify(body)
     });
     if (!r.ok) {
-      if (msg) msg.textContent = await apiMessage(r);
+      setStatusMessage(msg, await apiMessage(r), 'error');
       return;
     }
-    if (msg) {
-      msg.textContent = 'Whitelist submitted.';
-      msg.className = 'ok';
-    }
+    setStatusMessage(msg, 'Whitelist submitted.', 'success');
     if (ipEl) ipEl.value = '';
     if (reasonEl) reasonEl.value = '';
     await loadCrowdsecDecisionsTable();
@@ -79,13 +70,10 @@
       const ipEl = document.getElementById('cs-ban-ip');
       const durEl = document.getElementById('cs-ban-duration');
       const reasonEl = document.getElementById('cs-ban-reason');
-      if (msg) {
-        msg.textContent = '';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, '');
       const ip = ipEl && ipEl.value ? ipEl.value.trim() : '';
       if (!ip) {
-        if (msg) msg.textContent = 'Enter an IP address.';
+        setStatusMessage(msg, 'Enter an IP address.', 'warning');
         return;
       }
       const duration = durEl ? durEl.value : '24h';
@@ -97,17 +85,13 @@
         body: JSON.stringify(body)
       });
       if (!r.ok) {
-        { const __m = await apiMessage(r); toast(__m, 'err'); if (msg) msg.textContent = __m; }
+        { const __m = await apiMessage(r); toast(__m, 'err'); setStatusMessage(msg, __m, 'error'); }
         return;
       }
       toast('Ban submitted.', 'ok');
-      if (msg) {
-        msg.textContent = 'Ban submitted.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, 'Ban submitted.', 'success');
       if (ipEl) ipEl.value = '';
       if (reasonEl) reasonEl.value = '';
       await loadCrowdsecDecisionsTable();
     });
   };
-

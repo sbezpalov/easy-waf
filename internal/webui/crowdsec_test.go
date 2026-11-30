@@ -42,6 +42,7 @@ const states = [], notices = [], requests = [], confirms = [], sessions = [];
 let confirmResult = true;
 let responder = async () => ({ok: true, status: 200, text: async () => '[]', json: async () => ({})});
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   addEventListener: (n, fn) => {wrapListeners[n] = fn}};
 const context = {
   esc,
@@ -64,6 +65,9 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 const statusStart = page.indexOf('  function csOut(obj) {');
 const statusEnd = page.indexOf('  let fail2banGeneration = 0;', statusStart);
 assert.ok(statusStart >= 0 && statusEnd > statusStart, 'crowdsec status region is missing');
@@ -149,10 +153,14 @@ async function run() {
   await wrapListeners.click({target: {closest: s => s === 'button.cs-unban' ? wlBtn : null}});
   assert.deepEqual(notices[0], ['api-error-404', 'err']);
   assert.equal(el('cs-decisions-msg').textContent, 'api-error-404');
+  assert.equal(el('cs-decisions-msg')['data-state'], 'error');
+  assert.equal(el('cs-decisions-msg').role, 'alert');
 
   requests.length = 0;
   await el('btn-cs-allow').onclick();
   assert.equal(el('cs-allow-msg').textContent, 'Enter an IP address.');
+  assert.equal(el('cs-allow-msg')['data-state'], 'warning');
+  assert.equal(el('cs-allow-msg').role, 'status');
   el('cs-allow-ip').value = ' 3.3.3.3 ';
   el('cs-allow-reason').value = '';
   responder = async (url, method) => method === 'POST'
@@ -163,6 +171,7 @@ async function run() {
   assert.equal(allow.body, '{"ip":"3.3.3.3","type":"whitelist","duration":"permanent",' +
     '"reason":"manual allowlist from UI"}');
   assert.equal(el('cs-allow-msg').textContent, 'Whitelist submitted.');
+  assert.equal(el('cs-allow-msg')['data-state'], 'success');
   assert.equal(el('cs-allow-ip').value, '', 'allow form resets');
 
   requests.length = 0; notices.length = 0;
@@ -174,6 +183,8 @@ async function run() {
   assert.equal(ban.body, '{"ip":"4.4.4.4","type":"ban","duration":"48h","reason":"scanner"}');
   assert.deepEqual(notices[0], ['Ban submitted.', 'ok']);
   assert.equal(el('cs-ban-msg').textContent, 'Ban submitted.');
+  assert.equal(el('cs-ban-msg')['data-state'], 'success');
+  assert.equal(el('cs-ban-msg').role, 'status');
   assert.equal(el('cs-ban-ip').value, '', 'ban form resets');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});

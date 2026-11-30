@@ -14,12 +14,12 @@
             <label>SPOE engine name <input id="cs-engine-name" type="text" style="min-width:10rem" placeholder="crowdsec" autocomplete="off" /></label>
             <button type="button" id="btn-cs-settings-save">Save CrowdSec</button>
           </div>
-          <p id="cs-settings-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-settings-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Active decisions</h3>
-          <p id="cs-decisions-msg" class="warn" style="min-height:1rem"></p>
+          <p id="cs-decisions-msg" class="msg" style="min-height:1rem"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Allow IP (LAPI whitelist)</h3>
           <p class="dash-note" style="margin-top:0">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
@@ -28,7 +28,7 @@
             <label style="flex:1;min-width:14rem">Reason<br /><textarea id="cs-allow-reason" rows="2" style="width:100%;min-width:14rem" placeholder="manual allowlist from UI"></textarea></label>
             <button type="button" id="btn-cs-allow">Allow IP</button>
           </div>
-          <p id="cs-allow-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-allow-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
           <h3 style="margin-top:1.25rem">Manual ban</h3>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-top:0.35rem">
             <label>IP <input id="cs-ban-ip" type="text" placeholder="203.0.113.10" autocomplete="off" style="min-width:10rem" /></label>
@@ -44,7 +44,7 @@
             <label style="flex:1;min-width:14rem">Reason<br /><textarea id="cs-ban-reason" rows="2" style="width:100%;min-width:14rem" placeholder="manual ban from UI"></textarea></label>
             <button type="button" id="btn-cs-ban">Ban IP</button>
           </div>
-          <p id="cs-ban-msg" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
+          <p id="cs-ban-msg" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
         <div class="panel" style="max-width:100%">
