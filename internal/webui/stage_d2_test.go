@@ -47,7 +47,8 @@ func TestStageD2MobilePrimaryTargetsAndErrorsRemainActionable(t *testing.T) {
 	}
 	html := string(page)
 	for _, want := range []string{
-		`.nav-toggle, .header-logout, .modal-actions button, .app-content button:not(.secondary) { min-height: var(--touch-target); }`,
+		`.nav-toggle, .header-logout, .modal-actions button, .app-content button { min-height: var(--touch-target); }`,
+		`.app-content input:not([type="checkbox"]):not([type="radio"]), .app-content select { min-height: var(--touch-target); }`,
 		`const ms = k === 'err' ? 0 : (timeoutMs == null ? 5000 : timeoutMs);`,
 	} {
 		if !strings.Contains(html, want) {

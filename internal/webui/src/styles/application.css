@@ -181,7 +181,8 @@
       .page-header { align-items: stretch; flex-direction: column; }
       .page-header-actions { justify-content: space-between; }
       .page-header-actions button { min-height: var(--touch-target); }
-      .nav-toggle, .header-logout, .modal-actions button, .app-content button:not(.secondary) { min-height: var(--touch-target); }
+      .nav-toggle, .header-logout, .modal-actions button, .app-content button { min-height: var(--touch-target); }
+      .app-content input:not([type="checkbox"]):not([type="radio"]), .app-content select { min-height: var(--touch-target); }
       .nav-link { min-height: var(--touch-target); }
       #header-version { display: none; }
     }
