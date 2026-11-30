@@ -310,6 +310,7 @@
     .modal-message { margin: 0 0 1rem; white-space: pre-wrap; line-height: 1.4; }
     .modal-actions { justify-content: flex-end; gap: 0.5rem; }
     button.modal-ok-danger { background: #da3633; }
+    button.danger { background: #da3633; }
     .credential-box { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
     .credential-value {
       display: block; min-height: 2.5rem; padding: var(--space-2); border: 1px solid var(--border);
