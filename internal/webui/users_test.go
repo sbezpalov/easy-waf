@@ -44,7 +44,8 @@ const users = [
   {username: 'a"<', role: 'viewer', must_change_password: true},
 ];
 const groups = {'.pu-role': [], '.pu-reset': [], '.pu-2fa': [], '.pu-del': []};
-const box = {innerHTML: '', textContent: '',
+const box = {innerHTML: '', textContent: '', attrs: {},
+  setAttribute(name, value) {this.attrs[name] = value;},
   querySelectorAll: selector => groups[selector] || []};
 const notices = [], otpCalls = [], focused = [], requests = [];
 let confirmResult = true;
@@ -68,11 +69,18 @@ const context = {
   }},
 };
 vm.createContext(context);
+const stateViewStart = page.indexOf('  function stateView(');
+const tableStateEnd = page.indexOf('  // Semantic inline feedback', stateViewStart);
+assert.ok(stateViewStart >= 0 && tableStateEnd > stateViewStart, 'state helpers are missing');
+vm.runInContext(page.slice(stateViewStart, tableStateEnd), context);
 vm.runInContext(page.slice(start, end), context);
 const lastRequest = () => requests[requests.length - 1];
 
 async function run() {
-  await context.loadPanelUsers();
+  const loading = context.loadPanelUsers();
+  assert.match(box.innerHTML, /data-state="loading">Loading panel users/);
+  assert.equal(box.attrs.role, 'status');
+  await loading;
   assert.equal(requests.length, 1);
   assert.deepEqual([lastRequest().url, lastRequest().method],
     ['/api/v1/panel-users', 'GET']);
@@ -84,7 +92,23 @@ async function run() {
 
   responder = async () => ({ok: false, status: 403, json: async () => null});
   await context.loadPanelUsers();
-  assert.equal(box.textContent, 'api-error-403', 'API error is shown');
+  assert.match(box.innerHTML, /data-state="error">api-error-403/);
+  assert.equal(box.attrs.role, 'alert');
+
+  responder = async () => ({ok: true, status: 200, json: async () => []});
+  await context.loadPanelUsers();
+  assert.match(box.innerHTML, /data-state="empty">No panel users found/);
+  assert.equal(box.attrs.role, 'status');
+
+  responder = async () => ({ok: true, status: 200, json: async () => ({})});
+  await context.loadPanelUsers();
+  assert.match(box.innerHTML, /data-state="error">The panel users API returned an invalid response/);
+  assert.equal(box.attrs.role, 'alert');
+
+  responder = async () => {throw Error('offline')};
+  await context.loadPanelUsers();
+  assert.match(box.innerHTML, /data-state="error">Could not load panel users/);
+  assert.equal(box.attrs.role, 'alert');
   responder = async () => ({ok: true, status: 200, json: async () => users});
 
   const sel = {dataset: {user: 'admin'}, value: 'viewer'};

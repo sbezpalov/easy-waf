@@ -1,10 +1,28 @@
   async function loadPanelUsers() {
     const box = document.getElementById('pu-table');
     if (!box) return;
-    const r = await fetch('/api/v1/panel-users', { headers: hdr() });
-    if (!r.ok) { box.textContent = await apiMessage(r); return; }
-    const raw = await r.json();
-    const list = Array.isArray(raw) ? raw : [];
+    tableState(box, 'loading', {message: 'Loading panel users…'});
+    let r;
+    try {
+      r = await fetch('/api/v1/panel-users', { headers: hdr() });
+    } catch (_) {
+      tableState(box, 'error', {message: 'Could not load panel users. Try again.'});
+      return;
+    }
+    if (!r.ok) {
+      tableState(box, 'error', {message: await apiMessage(r)});
+      return;
+    }
+    const raw = await r.json().catch(() => null);
+    if (!Array.isArray(raw)) {
+      tableState(box, 'error', {message: 'The panel users API returned an invalid response.'});
+      return;
+    }
+    const list = raw;
+    if (!list.length) {
+      tableState(box, 'empty', {message: 'No panel users found.'});
+      return;
+    }
     box.innerHTML = '<table><thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map((u) => '<tr><td>' + esc(u.username) + '</td><td><select name="panel_user_role" class="pu-role" aria-label="Role for ' + esc(u.username) + '" data-user="' + esc(u.username) + '">' +
         '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>admin</option>' +
