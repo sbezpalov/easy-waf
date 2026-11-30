@@ -131,6 +131,7 @@ internal/webui/src/
     host-rollback.js
     mcp.js
     application.js
+    apt-updates.js
     network-tab.js
     system-identity.js
   document-after-script.html
@@ -151,7 +152,8 @@ wiring and its save handler, the host local-users table with its SSH key
 editor dialog, the host safety-window rollback machinery (capability
 persistence, countdown banner, status polling with retry, keep-changes
 confirm), the MCP Gateway panel (approved connections, consent flow, network
-restrictions, service status), the network overview with the
+restrictions, service status), the package updates stream with the
+services table and the power controls, the network overview with the
 netplan and firewall editors behind the rollback guard, the system identity
 and hostname editors with the certificate download, and
 the TOTP self-setup
@@ -269,7 +271,11 @@ confirm, certificate generate/renew/remove with the SHA-256 precondition
 header, PEM download) behind the TLS-generation session guard. The network
 module owns the host overview renderer, the managed netplan and firewall
 editor loads with changed-on-host detection, and the apply buttons routed
-through the rollback machinery. The TOTP module owns the self-setup handlers
+through the rollback machinery. The apt updates module owns the single
+interaction guard around the package streams (check, upgrade, autoremove
+preview and clean), the ndjson log consumption with size limits, the
+reconnect-to-running-upgrade attach, the services table with the
+critical-unit danger confirm, and the reboot/shutdown power controls. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
