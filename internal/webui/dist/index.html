@@ -871,8 +871,16 @@
       </div>
 
       <div id="tab-security" class="tab-panel">
-        <h2><span aria-hidden="true">◎ </span>Security</h2>
-        <button type="button" class="secondary" id="btn-security-settings-load">Load saved settings</button>
+        <div class="page-header">
+          <div>
+            <h2>Security</h2>
+            <p>WAF, GeoIP, IP lists and request-filtering defaults for published applications.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="security-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-security-settings-load">Load saved settings</button>
+          </div>
+        </div>
         <span id="security-settings-status" class="msg dash-note" role="status"></span>
 
         <div class="panel" style="max-width:100%">
@@ -1034,12 +1042,20 @@
       </div>
 
       <div id="tab-crowdsec" class="tab-panel">
-        <h2><span aria-hidden="true">⚑ </span>CrowdSec</h2>
+        <div class="page-header">
+          <div>
+            <h2>CrowdSec</h2>
+            <p>LAPI connection, active decisions and manual allow or ban controls.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="crowdsec-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-cs-settings-load">Load saved settings</button>
+          </div>
+        </div>
         <p class="dash-note" style="margin-top:0">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
 
         <div class="panel" style="max-width:100%">
           <h3>Connection &amp; SPOE</h3>
-          <button type="button" class="secondary" id="btn-cs-settings-load">Load saved settings</button>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem">
             <label>LAPI base URL <input id="cs-lapi-url" type="url" placeholder="http://127.0.0.1:8080/" style="min-width:20rem" autocomplete="off" /></label>
             <label>LAPI key <input id="cs-lapi-key" type="password" autocomplete="new-password" placeholder="(empty = keep current)" style="min-width:16rem" /></label>
@@ -1326,7 +1342,16 @@
       </div>
 
       <div id="tab-settings" class="tab-panel">
-        <h2><span aria-hidden="true">✎ </span>Settings</h2>
+        <div class="page-header">
+          <div>
+            <h2>Settings</h2>
+            <p>Account security, monitoring, notifications and shared appliance preferences.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="settings-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-settings-load">Load from server</button>
+          </div>
+        </div>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
@@ -1340,9 +1365,6 @@
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
         <p class="dash-note" style="margin-top:0">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
-        <div class="row">
-          <button type="button" id="btn-settings-load">Load from server</button>
-        </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Monitoring</h3>
           <p class="dash-note" style="margin-top:0">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</p>
@@ -4198,6 +4220,9 @@
     const cm = document.getElementById('certs-settings-msg');
     const csm = document.getElementById('cs-settings-msg');
     const security = document.getElementById('security-settings-status');
+    for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+      document.getElementById(id).textContent = 'Loading…';
+    }
     setStatusMessage(security, 'Loading saved settings…', 'info');
     setStatusMessage(sm, '');
     setStatusMessage(cm, '');
@@ -4214,6 +4239,9 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
+      for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+        document.getElementById(id).textContent = 'Not loaded';
+      }
       setStatusMessage(sm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(security, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(cm, 'Could not load settings. Use the load button on this page to retry.', 'error');
@@ -4263,6 +4291,9 @@
       field[property] = value;
       editedSettingsFields.add(field);
       if (field.id === 'geoip-provider') syncGeoIPMaxMindRow();
+    }
+    for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+      document.getElementById(id).textContent = 'Loaded at ' + formatHostTime(Date.now());
     }
     setStatusMessage(security, '');
     setStatusMessage(sm, 'Loaded from server.', 'success');

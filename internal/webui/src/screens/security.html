@@ -1,6 +1,14 @@
       <div id="tab-security" class="tab-panel">
-        <h2><span aria-hidden="true">◎ </span>Security</h2>
-        <button type="button" class="secondary" id="btn-security-settings-load">Load saved settings</button>
+        <div class="page-header">
+          <div>
+            <h2>Security</h2>
+            <p>WAF, GeoIP, IP lists and request-filtering defaults for published applications.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="security-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-security-settings-load">Load saved settings</button>
+          </div>
+        </div>
         <span id="security-settings-status" class="msg dash-note" role="status"></span>
 
         <div class="panel" style="max-width:100%">

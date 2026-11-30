@@ -41,7 +41,7 @@ function fixture() {
  const elements = {};
  const get = id => elements[id] ||= {textContent:'',className:'',value:'',checked:false,checkValidity:()=>true,
    getAttribute(key){return this[key];},setAttribute(key,value){this[key]=value;},removeAttribute(key){delete this[key];}};
- const context = {document:{getElementById:get,addEventListener(name,fn){this[name]=fn;}},sessionGeneration:1,cachedSettings:null,hdr:()=>({}),
+ const context = {document:{getElementById:get,addEventListener(name,fn){this[name]=fn;}},sessionGeneration:1,cachedSettings:null,hdr:()=>({}),formatHostTime:()=> '2026-11-30 12:00:00 UTC',
   loadIpwlToggleFromSettings(){},loadBotProtectionFromSettings(){},loadEdgeNetworkFromSettings(){},
   loadGeoIPFromSettings(){},loadIpblFetchCIDRsFromSettings(){}};
  vm.createContext(context);
@@ -158,6 +158,7 @@ async function run() {
   const loading=c.loadSettingsPanel();
   assert.match(get('acme-configuration-status').textContent,/unknown|not loaded/i);
   assert.equal(get('security-settings-status')['data-state'],'info');
+  for(const id of ['settings-loaded-at','security-loaded-at','crowdsec-loaded-at'])assert.equal(get(id).textContent,'Loading…');
   resolve();await loading;
   const status=get('acme-configuration-status');
   if(['offline','rejected','malformed','incomplete'].includes(scenario)) {
@@ -174,8 +175,10 @@ async function run() {
    assert.equal(get('cs-settings-msg').role,'alert');
    assert.equal(get('security-settings-status')['data-state'],'error');
    assert.equal(get('security-settings-status').role,'alert');
+   for(const id of ['settings-loaded-at','security-loaded-at','crowdsec-loaded-at'])assert.equal(get(id).textContent,'Not loaded');
    continue;
   }
+  for(const id of ['settings-loaded-at','security-loaded-at','crowdsec-loaded-at'])assert.equal(get(id).textContent,'Loaded at 2026-11-30 12:00:00 UTC');
   assert.equal(get('settings-msg')['data-state'],'success');
   assert.equal(get('settings-msg').role,'status');
   assert.equal(get('security-settings-status')['data-state'],undefined);

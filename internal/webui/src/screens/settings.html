@@ -1,5 +1,14 @@
       <div id="tab-settings" class="tab-panel">
-        <h2><span aria-hidden="true">✎ </span>Settings</h2>
+        <div class="page-header">
+          <div>
+            <h2>Settings</h2>
+            <p>Account security, monitoring, notifications and shared appliance preferences.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="settings-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-settings-load">Load from server</button>
+          </div>
+        </div>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
@@ -13,9 +22,6 @@
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
         <p class="dash-note" style="margin-top:0">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
-        <div class="row">
-          <button type="button" id="btn-settings-load">Load from server</button>
-        </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Monitoring</h3>
           <p class="dash-note" style="margin-top:0">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</p>

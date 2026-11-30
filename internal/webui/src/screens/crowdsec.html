@@ -1,10 +1,18 @@
       <div id="tab-crowdsec" class="tab-panel">
-        <h2><span aria-hidden="true">⚑ </span>CrowdSec</h2>
+        <div class="page-header">
+          <div>
+            <h2>CrowdSec</h2>
+            <p>LAPI connection, active decisions and manual allow or ban controls.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="crowdsec-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-cs-settings-load">Load saved settings</button>
+          </div>
+        </div>
         <p class="dash-note" style="margin-top:0">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
 
         <div class="panel" style="max-width:100%">
           <h3>Connection &amp; SPOE</h3>
-          <button type="button" class="secondary" id="btn-cs-settings-load">Load saved settings</button>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem">
             <label>LAPI base URL <input id="cs-lapi-url" type="url" placeholder="http://127.0.0.1:8080/" style="min-width:20rem" autocomplete="off" /></label>
             <label>LAPI key <input id="cs-lapi-key" type="password" autocomplete="new-password" placeholder="(empty = keep current)" style="min-width:16rem" /></label>

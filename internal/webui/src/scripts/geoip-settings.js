@@ -127,6 +127,9 @@
     const cm = document.getElementById('certs-settings-msg');
     const csm = document.getElementById('cs-settings-msg');
     const security = document.getElementById('security-settings-status');
+    for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+      document.getElementById(id).textContent = 'Loading…';
+    }
     setStatusMessage(security, 'Loading saved settings…', 'info');
     setStatusMessage(sm, '');
     setStatusMessage(cm, '');
@@ -143,6 +146,9 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
+      for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+        document.getElementById(id).textContent = 'Not loaded';
+      }
       setStatusMessage(sm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(security, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(cm, 'Could not load settings. Use the load button on this page to retry.', 'error');
@@ -192,6 +198,9 @@
       field[property] = value;
       editedSettingsFields.add(field);
       if (field.id === 'geoip-provider') syncGeoIPMaxMindRow();
+    }
+    for (const id of ['settings-loaded-at', 'security-loaded-at', 'crowdsec-loaded-at']) {
+      document.getElementById(id).textContent = 'Loaded at ' + formatHostTime(Date.now());
     }
     setStatusMessage(security, '');
     setStatusMessage(sm, 'Loaded from server.', 'success');
