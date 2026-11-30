@@ -77,6 +77,8 @@
     .subsection-heading { margin-top: 1.25rem; }
     .section-gap { margin-top: var(--space-3); }
     .section-gap-sm { margin-top: var(--space-2); }
+    .section-gap-lg { margin-top: var(--space-4); }
+    .section-gap-xl { margin-top: var(--space-6); }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -575,7 +577,7 @@
             <div class="state-view" data-state="loading">Checking current data…</div>
           </div>
         </section>
-        <section aria-labelledby="dash-overview-title" style="margin-top:1.5rem">
+        <section aria-labelledby="dash-overview-title" class="section-gap-xl">
           <h3 class="section-heading" id="dash-overview-title">Overview</h3>
         <div class="dash-grid">
           <div class="dash-card"><h3>Configured applications</h3><div class="dash-stat" id="dash-apps-stat">Unknown</div><div class="dash-note">enabled / total · saved configuration</div></div>
@@ -602,9 +604,9 @@
           <p id="dash-edge-state" class="dash-note dash-note--value">Unknown</p>
           <p id="dash-edge-generation" class="dash-note">Saved and applied generations are unknown.</p>
           <p id="dash-edge-runtime" class="dash-note">Managed runtime artifact is unknown.</p>
-          <h3 style="margin-top:1rem">Last edge operation</h3>
+          <h3 class="section-gap-lg">Last edge operation</h3>
           <p id="dash-last-apply" class="dash-note dash-note--value">Unknown</p>
-          <h3 style="margin-top:1rem">Recorded revision evidence</h3>
+          <h3 class="section-gap-lg">Recorded revision evidence</h3>
           <p id="dash-revision-line" class="dash-note dash-note--value">Unknown</p>
         </div>
         <div class="panel panel--wide panel--spaced">
@@ -649,7 +651,7 @@
         </div>
         <div id="apps" class="app-cards" role="status"><div class="state-view" data-state="loading">Loading applications…</div></div>
         <p id="apps-msg" class="msg msg--reserved section-gap-sm"></p>
-        <div class="row" style="margin-top:1rem">
+        <div class="row section-gap-lg">
           <button type="button" id="btn-new-app">+ New application</button>
         </div>
         <div id="app-form-panel" class="hidden section-gap">

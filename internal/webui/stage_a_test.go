@@ -523,6 +523,27 @@ func TestStageASmallSectionGapReplacesInlineMargin(t *testing.T) {
 	}
 }
 
+func TestStageALargeSectionGapsReplaceInlineMargins(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.section-gap-lg { margin-top: var(--space-4); }`,
+		`.section-gap-xl { margin-top: var(--space-6); }`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("large section-gap class missing %q", want)
+		}
+	}
+	for _, inline := range []string{`style="margin-top:1rem"`, `style="margin-top:1.5rem"`} {
+		if strings.Contains(html, inline) {
+			t.Errorf("section still uses inline margin %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

@@ -203,6 +203,7 @@ consistent with the audit log.
 | UX-2ab Row layout classes — **done** | F9 extracts repeated action/table row gaps and alignment into `row--compact`, `row--tight` and `row--start`; redundant declarations are removed from 11 rows | row-layout contract, dynamic-row behavior tests, webui tests, `go vet` — all green |
 | UX-2ac Section gap class — **done** | F9 replaces six repeated 0.75rem inline margins with `section-gap` across panels, the application form, a table and audit actions | section-gap contract, journal/audit behavior tests, webui tests, `go vet` — all green |
 | UX-2ad Small section gap class — **done** | F9 replaces five inline 0.5rem top margins with `section-gap-sm`; shorthand margins that reset other sides remain unchanged | small-section-gap contract, application/System behavior tests, webui tests, `go vet` — all green |
+| UX-2ae Large section gap classes — **done** | F9 replaces three 1rem margins and the 1.5rem Dashboard overview margin with `section-gap-lg` and `section-gap-xl`, using existing spacing tokens | large-section-gap contract, webui tests, `go vet` — all green |
 | UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
