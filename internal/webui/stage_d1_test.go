@@ -16,9 +16,9 @@ func TestStageD1CrossScreenAccessibilityContracts(t *testing.T) {
 	html := string(page)
 	for _, want := range []string{
 		`<label for="edge-tcp-services"`,
-		`aria-describedby="edge-tcp-services-hint"`,
+		`aria-describedby="edge-tcp-services-hint edge-network-msg"`,
 		`<label for="edge-tls-passthrough"`,
-		`aria-describedby="edge-tls-passthrough-hint"`,
+		`aria-describedby="edge-tls-passthrough-hint edge-network-msg"`,
 		`<label class="field-label" for="net-netplan-yaml">`,
 		`<label class="field-label" for="net-firewall-rules">`,
 		`aria-label="Role for ' + esc(u.username)`,
