@@ -495,6 +495,20 @@ func TestStageARowModifiersReplaceInlineLayout(t *testing.T) {
 	}
 }
 
+func TestStageASectionGapReplacesInlineMargin(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.section-gap { margin-top: var(--space-3); }`) {
+		t.Error("section-gap class is missing")
+	}
+	if strings.Contains(html, `style="margin-top:0.75rem"`) {
+		t.Error("section still uses an inline 0.75rem top margin")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

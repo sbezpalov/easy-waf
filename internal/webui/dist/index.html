@@ -75,6 +75,7 @@
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
+    .section-gap { margin-top: var(--space-3); }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -650,7 +651,7 @@
         <div class="row" style="margin-top:1rem">
           <button type="button" id="btn-new-app">+ New application</button>
         </div>
-        <div id="app-form-panel" class="hidden" style="margin-top:0.75rem">
+        <div id="app-form-panel" class="hidden section-gap">
         <h3 id="app-form-title">Add or update application</h3>
         <input type="hidden" id="app-edit-id" value="" />
         <p id="apps-edit-hint" class="dash-note dash-note--flush hidden">Editing existing app — <button type="button" class="secondary" id="btn-cancel-edit">Cancel edit</button></p>
@@ -1662,7 +1663,7 @@
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
         <p class="dash-note dash-note--flush">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
-        <div class="panel panel--narrow" style="margin-top:0.75rem">
+        <div class="panel panel--narrow section-gap">
           <h3>Monitoring</h3>
           <div class="form-stack">
             <div class="form-field">
@@ -1681,7 +1682,7 @@
           </div>
           <p class="dash-note">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
         </div>
-        <div class="panel panel--narrow" style="margin-top:0.75rem">
+        <div class="panel panel--narrow section-gap">
           <h3>Notifications</h3>
           <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
           <div class="form-stack">
@@ -1747,7 +1748,7 @@
             <div><h4 style="margin:0.3rem 0">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
             <div><h4 style="margin:0.3rem 0">Top hosts</h4><table><tbody id="blocked-hosts"></tbody></table></div>
           </div>
-          <table style="margin-top:0.75rem">
+          <table class="section-gap">
             <thead>
               <tr><th>Time</th><th>Client</th><th>Host</th><th>Request</th><th>Status</th><th>Rule</th></tr>
             </thead>
@@ -1784,7 +1785,7 @@
             <tbody id="policy-matches-tbody"></tbody>
           </table>
         </section>
-        <section class="panel panel--wide admin-only" id="host-journal-panel" style="margin-top:0.75rem" aria-labelledby="host-journal-title">
+        <section class="panel panel--wide section-gap admin-only" id="host-journal-panel" aria-labelledby="host-journal-title">
           <h3 id="host-journal-title">Service journal</h3>
           <p class="dash-note dash-note--flush" id="host-journal-help">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
@@ -1879,7 +1880,7 @@
             </thead>
             <tbody id="audit-tbody"></tbody>
           </table>
-          <div class="row" style="margin-top:0.75rem">
+          <div class="row section-gap">
             <button type="button" class="secondary" id="btn-audit-more">Load more</button>
             <span id="audit-shown" class="dash-note"></span>
           </div>

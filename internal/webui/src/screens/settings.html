@@ -29,7 +29,7 @@
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
         <p class="dash-note dash-note--flush">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
-        <div class="panel panel--narrow" style="margin-top:0.75rem">
+        <div class="panel panel--narrow section-gap">
           <h3>Monitoring</h3>
           <div class="form-stack">
             <div class="form-field">
@@ -48,7 +48,7 @@
           </div>
           <p class="dash-note">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
         </div>
-        <div class="panel panel--narrow" style="margin-top:0.75rem">
+        <div class="panel panel--narrow section-gap">
           <h3>Notifications</h3>
           <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
           <div class="form-stack">

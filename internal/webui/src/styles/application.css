@@ -27,6 +27,7 @@
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
+    .section-gap { margin-top: var(--space-3); }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
