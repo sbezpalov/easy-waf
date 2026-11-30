@@ -16,9 +16,9 @@ import (
 func TestRepoPolicyNoWindowsBinaries(t *testing.T) {
 	if _, err := os.Stat(".git"); err == nil {
 		// #nosec G204 -- fixed git command with no user input
-		out, err := exec.Command("git", "ls-files").Output()
+		out, err := exec.Command("git", "ls-files").CombinedOutput()
 		if err != nil {
-			t.Fatalf("git ls-files: %v", err)
+			t.Fatalf("git ls-files: %v\n%s", err, strings.TrimSpace(string(out)))
 		}
 		for _, line := range strings.Split(string(out), "\n") {
 			p := strings.TrimSpace(line)

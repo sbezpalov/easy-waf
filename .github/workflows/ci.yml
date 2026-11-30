@@ -56,6 +56,11 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Trust the mounted checkout for repository policy checks
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git ls-files >/dev/null
+
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
@@ -111,7 +116,10 @@ jobs:
 
       # Keep this aligned with the local verification contract in Makefile.
       - name: Repository verification gates
-        run: make verify
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git ls-files >/dev/null
+          make verify
 
       - name: Installer scripts syntax (bash -n)
         run: |
