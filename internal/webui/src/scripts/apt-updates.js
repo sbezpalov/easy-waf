@@ -122,7 +122,7 @@
       <td>${esc(s.enabled_state || '—')}</td>
       <td class="row row--tight">${actionBtns(s.unit)}</td>
     </tr>`).join('');
-    box.innerHTML = `<table><thead><tr><th>Unit</th><th>Active</th><th>Enabled</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+    box.innerHTML = `<div class="table-scroll"><table class="host-services-table"><thead><tr><th>Unit</th><th>Active</th><th>Enabled</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     box.querySelectorAll('.sys-svc-act').forEach((btn) => {
       btn.onclick = () => withBusy(btn, () => runHostServiceAction(btn.getAttribute('data-unit'), btn.getAttribute('data-action')));
     });

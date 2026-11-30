@@ -1,9 +1,10 @@
 # Web UI UX audit
 
-Static source audit of the management panel: all 13 screens in
+Initial static source audit of the management panel: all 13 screens in
 `internal/webui/src/screens/`, the document shell, `styles/tokens.css`,
 `styles/application.css`, and the behavior modules in `src/scripts/`.
-No runtime rendering was used; every finding cites the source it comes from.
+Every original finding cites its source. Completed fixes were subsequently
+reviewed in a browser at 390 px and 1440 px against a read-only mock API.
 The sign-in / enrollment / password screens were already redesigned in commit
 `6ec9ea2` and are excluded except where they share global patterns.
 
@@ -216,9 +217,10 @@ consistent with the audit log.
 | UX-3d Progressive disclosure — **done** | F13 moves GeoIP provider setup and four Advanced policy explanations into native `<details>` blocks with concise leads; the Home Assistant API warning remains explicit and `<summary>` has a visible keyboard focus outline | progressive-disclosure contract, application and security behavior tests, full webui tests, `go vet` — all green |
 | UX-3e-a Numeric table alignment — **done** | F14 right-aligns certificate days, blocked-request counts and statuses, publication HTTP statuses, HAProxy sessions, Fail2Ban counts, CrowdSec IDs and local-user UID/key counts with tabular numerals | numeric-cell contract and full webui behavior tests, `go vet` — all green |
 | UX-3e-b Blocked request pagination — **done** | F14 loads 50 blocked requests per page with a timestamp/sequence keyset cursor; equal timestamps do not skip events, summaries cover the full journal sample, and failed append requests preserve loaded rows for retry | API pagination and invalid-cursor tests, Node interaction tests, full webui/API tests, `go vet` — all green |
-| UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
+| UX-3 screen restructure — **done** | F10 Dashboard/Security/Events grouping, F13 progressive disclosure and F14 table readability are complete | browser review at 390/1440 px confirmed responsive grids, internal table scrolling, numeric alignment and no page overflow or JavaScript/CSP errors |
 | UX-4a Inline-style removal — **done** | Phase 4 reaches zero inline style attributes and direct assignments: disk usage now uses a native accessible `<progress>` with a clamped `value`, while WebKit and Firefox styling remains in generated CSS | disk behavior and zero-inline-style contracts, full webui tests, `go vet` — all green |
 | UX-4b CSP style hardening — **done** | `style-src 'unsafe-inline'` is removed; the single generated style block has an exact SHA-256 allowlist derived from embedded assets, with the same CRLF/LF normalization as scripts | hash/normalization and security-policy tests, full webui/API tests, `go vet` — all green |
+| UX-4c Service table reflow — **done** | System services use an internal horizontal scroll container with a readable minimum table width; unit names stay on one line and all six 44 px actions remain reachable on narrow screens | APT behavior tests, webui tests, `go vet`, and 390 px browser review of scrolling, unit wrapping and disk progress |
 
 Completed earlier: sign-in/enrollment/password redesign (`6ec9ea2`), the
 module split and transitional-fragment retirement documented in

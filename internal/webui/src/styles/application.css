@@ -202,6 +202,8 @@
     .state-view { margin: var(--space-2) 0; padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
     .state-view[data-state="error"], .state-view[data-state="offline"] { color: var(--color-warning); border-color: #9e6a03; }
     .table-scroll { max-width: 100%; overflow-x: auto; }
+    .host-services-table { min-width: 38rem; }
+    .host-services-table td:first-child { white-space: nowrap; }
     .journal-output {
       max-height: 32rem; overflow: auto; margin: var(--space-2) 0 0; padding: var(--space-3);
       border: 1px solid var(--border); border-radius: var(--radius-md); background: #090d12;

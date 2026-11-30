@@ -250,6 +250,8 @@
     .state-view { margin: var(--space-2) 0; padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
     .state-view[data-state="error"], .state-view[data-state="offline"] { color: var(--color-warning); border-color: #9e6a03; }
     .table-scroll { max-width: 100%; overflow-x: auto; }
+    .host-services-table { min-width: 38rem; }
+    .host-services-table td:first-child { white-space: nowrap; }
     .journal-output {
       max-height: 32rem; overflow: auto; margin: var(--space-2) 0 0; padding: var(--space-3);
       border: 1px solid var(--border); border-radius: var(--radius-md); background: #090d12;
@@ -7939,7 +7941,7 @@
       <td>${esc(s.enabled_state || '—')}</td>
       <td class="row row--tight">${actionBtns(s.unit)}</td>
     </tr>`).join('');
-    box.innerHTML = `<table><thead><tr><th>Unit</th><th>Active</th><th>Enabled</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+    box.innerHTML = `<div class="table-scroll"><table class="host-services-table"><thead><tr><th>Unit</th><th>Active</th><th>Enabled</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     box.querySelectorAll('.sys-svc-act').forEach((btn) => {
       btn.onclick = () => withBusy(btn, () => runHostServiceAction(btn.getAttribute('data-unit'), btn.getAttribute('data-action')));
     });

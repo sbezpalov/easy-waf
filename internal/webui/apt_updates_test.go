@@ -110,7 +110,8 @@ async function run() {
   assert.equal(await context.loadSystemServicesTable(), true);
   assert.deepEqual(states[states.length - 1], [true, 'loading', undefined], 'services table enters loading');
   const box = el('sys-services-table');
-  assert.ok(box.innerHTML.includes('<table>'), 'services render as a table');
+  assert.ok(box.innerHTML.includes('<div class="table-scroll"><table class="host-services-table">'),
+    'services table keeps unit names and actions readable in a narrow scroll container');
   assert.ok(box.innerHTML.includes('haproxy.service'), 'unit row renders');
   assert.ok(box.innerHTML.includes('data-action="restart"'), 'action buttons render');
   api.failServices = true;
