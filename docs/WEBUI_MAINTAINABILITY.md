@@ -110,7 +110,6 @@ internal/webui/src/
     clipboard.js
     publication-form.js
     users.js
-    application-before-totp.js
     totp.js
     users-admin.js
     revisions.js
@@ -271,9 +270,8 @@ that drive the apt clean button. The apt updates module owns the single
 interaction guard around the package streams (check, upgrade, autoremove
 preview and clean), the ndjson log consumption with size limits, the
 reconnect-to-running-upgrade attach, the services table with the
-critical-unit danger confirm, and the reboot/shutdown power controls. The TOTP module owns the self-setup handlers
-(setup, enable, dismiss, disable) behind the transitional
-`application-before-totp.js` fragment that still carries the shared
+critical-unit danger confirm, and the reboot/shutdown power controls. The TOTP module owns the self-setup
+handlers (setup, enable, dismiss, disable) together with the shared
 `totpGeneration` state and status helpers.
 Generation still produces exactly one plain inline script; further
 responsibility-owned regions follow in small commits.
