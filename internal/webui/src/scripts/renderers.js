@@ -529,13 +529,8 @@
     if (!box) return;
     const o = opts || {};
     const msg = o.message || (state === 'loading' ? 'Loading…' : state === 'empty' ? 'No data.' : 'Failed to load.');
-    if (state === 'loading') {
-      box.innerHTML = '<p class="table-state">' + esc(msg) + '</p>';
-    } else if (state === 'empty') {
-      box.innerHTML = '<p class="table-state dash-note">' + esc(msg) + '</p>';
-    } else if (state === 'error') {
-      box.innerHTML = '<p class="table-state warn">' + esc(msg) + '</p>';
-    }
+    box.innerHTML = stateView(state, msg);
+    box.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
   }
 
   // Semantic inline feedback: data-state drives the color (see .msg rules),

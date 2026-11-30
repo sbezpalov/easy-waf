@@ -1433,8 +1433,14 @@
     const box = document.getElementById('apps');
     setStatusMessage(msg, '');
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/applications', { headers: hdr() });
-    const txt = await r.text();
+    let r, txt;
+    try {
+      r = await fetch('/api/v1/applications', { headers: hdr() });
+      txt = await r.text();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load applications. Use Refresh to retry.' });
+      return;
+    }
     let j = [];
     try { j = JSON.parse(txt); } catch (_) { j = {}; }
     if (r.status === 403 && j.must_change_password) { refreshSession(); return; }
@@ -1443,8 +1449,17 @@
       tableState(box, 'error', { message: errMsg });
       return;
     }
-    if (!cachedSettings) await loadSettingsPanel();
-    appsListCache = Array.isArray(j) ? j : [];
+    if (!cachedSettings) {
+      try { await loadSettingsPanel(); } catch (_) {
+        tableState(box, 'error', { message: 'Could not load application settings. Use Refresh to retry.' });
+        return;
+      }
+    }
+    if (!Array.isArray(j)) {
+      tableState(box, 'error', { message: 'The applications API returned an invalid response.' });
+      return;
+    }
+    appsListCache = j;
     if (!appsListCache.length) {
       tableState(box, 'empty', { message: 'No applications yet. Use "New application" below.' });
       return;

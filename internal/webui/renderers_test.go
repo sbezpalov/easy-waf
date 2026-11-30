@@ -51,12 +51,15 @@ assert.equal(context.alertView('warning', '<Title>', 'A & B'),
 assert.equal(context.stateView('', ''),
   '<div class="state-view" data-state="unknown">Unavailable</div>');
 
-const box = {};
+const box = {attrs: {}, setAttribute(name, value) {this.attrs[name] = value;}};
 context.tableState(box, 'loading', {message: '<Wait>'});
-assert.equal(box.innerHTML, '<p class="table-state">&lt;Wait&gt;</p>');
+assert.equal(box.innerHTML, '<div class="state-view" data-state="loading">&lt;Wait&gt;</div>');
+assert.equal(box.attrs.role, 'status');
 context.tableState(box, 'empty');
-assert.equal(box.innerHTML, '<p class="table-state dash-note">No data.</p>');
+assert.equal(box.innerHTML, '<div class="state-view" data-state="empty">No data.</div>');
+assert.equal(box.attrs.role, 'status');
 context.tableState(box, 'error', {message: 'A & B'});
-assert.equal(box.innerHTML, '<p class="table-state warn">A &amp; B</p>');
+assert.equal(box.innerHTML, '<div class="state-view" data-state="error">A &amp; B</div>');
+assert.equal(box.attrs.role, 'alert');
 assert.doesNotThrow(() => context.tableState(null, 'loading'));
 `
