@@ -61,11 +61,15 @@ func TestManagementTLSFormSessionBoundary(t *testing.T) {
 	runVersionUI(t, `
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
-const cert = {value:'test certificate'}, key = {value:'test key'}, msg = {}, button = {};
+const cert = {value:'test certificate'}, key = {value:'test key'}, button = {};
+const msg = {setAttribute(key, value){this[key]=value;}, removeAttribute(key){delete this[key];}};
 const elements = {'tls-cert':cert, 'tls-key':key, 'tls-msg':msg, 'btn-tls-save':button};
 const ctx = vm.createContext({document:{getElementById:id=>elements[id]}, hdr:()=>({}),
   clearNetworkEditors(){},clearSettingsDrafts(){}, clearSystemIdentity(){}, clearTOTPSecrets(){}, mcpConnectionsGeneration:0, sessionStorage:{removeItem(){}},
   apiMessage: async r=>r.message, fetch:async()=>({ok:false,message:'Invalid key pair'})});
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), ctx);
 function include(start,end) {
   const a=page.indexOf(start), b=page.indexOf(end,a);
   assert.ok(a>=0 && b>a);

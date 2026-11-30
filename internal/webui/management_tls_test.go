@@ -40,7 +40,8 @@ const elements = {};
 const requests = [];
 let identities = 0;
 let responder = async () => ({ok: true, status: 200});
-const el = id => elements[id] ||= {textContent: '', value: '', disabled: false};
+const el = id => elements[id] ||= {textContent: '', value: '', disabled: false,
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
 const context = {
   clearSystemIdentity: () => {identities++},
   hdr: () => ({'X-Test': '1'}),
@@ -52,6 +53,9 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 const saveBtn = el('btn-tls-save');
 const click = () => saveBtn.onclick({currentTarget: saveBtn});
@@ -68,6 +72,8 @@ async function run() {
   assert.equal(el('tls-key').value, '', 'matching key field is cleared');
   assert.equal(el('tls-msg').textContent,
     'Management certificate installed. Reconnect over HTTPS to verify it.');
+  assert.equal(el('tls-msg')['data-state'], 'success');
+  assert.equal(el('tls-msg').role, 'status');
   assert.equal(saveBtn.disabled, false, 'button re-enabled in finally');
 
   requests.length = 0;
@@ -85,6 +91,8 @@ async function run() {
   el('tls-cert').value = 'CERT-PEM';
   await click();
   assert.equal(el('tls-msg').textContent, 'rejected: 400');
+  assert.equal(el('tls-msg')['data-state'], 'error');
+  assert.equal(el('tls-msg').role, 'alert');
   assert.equal(el('tls-cert').value, 'CERT-PEM', 'rejected install keeps the fields');
   assert.equal(saveBtn.disabled, false);
 
@@ -93,6 +101,8 @@ async function run() {
   await click();
   assert.equal(el('tls-msg').textContent,
     'Could not confirm installation. Check the certificate over HTTPS before retrying.');
+  assert.equal(el('tls-msg')['data-state'], 'error');
+  assert.equal(el('tls-msg').role, 'alert');
   assert.equal(saveBtn.disabled, false, 'button re-enabled after network failure');
 
   el('tls-cert').value = 'CERT-PEM';
@@ -104,6 +114,8 @@ async function run() {
   assert.equal(el('tls-cert').value, '');
   assert.equal(el('tls-key').value, '');
   assert.equal(el('tls-msg').textContent, '');
+  assert.equal(el('tls-msg')['data-state'], undefined);
+  assert.equal(el('tls-msg').role, 'status');
   assert.equal(saveBtn.disabled, false);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
