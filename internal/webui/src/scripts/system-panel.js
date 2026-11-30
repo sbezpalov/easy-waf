@@ -106,43 +106,59 @@
     return '';
   }
 
+  function setDiskPanelState(mountsEl, state, message) {
+    mountsEl.innerHTML = stateView(state, message);
+    mountsEl.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
+  }
+
   async function loadHostDiskPanel() {
     const mountsEl = document.getElementById('sys-disk-mounts');
     const reclaimEl = document.getElementById('sys-disk-reclaim');
     const cleanBtn = document.getElementById('btn-sys-apt-clean');
     if (!mountsEl) return;
-    const r = await fetch('/api/v1/host/disk', { headers: hdr() });
-    if (!r.ok) {
-      mountsEl.innerHTML = '<p class="warn">Disk info unavailable.</p>';
-      return;
-    }
-    const j = await r.json().catch(() => ({}));
-    const mounts = Array.isArray(j.mounts) ? j.mounts : [];
-    mountsEl.innerHTML = mounts.map((m) => {
-      const pct = typeof m.used_percent === 'number' ? m.used_percent : 0;
-      const used = formatBytes(m.used_bytes);
-      const total = formatBytes(m.total_bytes);
-      const free = formatBytes(m.free_bytes);
-      const barCls = diskBarClass(pct);
-      const path = esc(m.path || '/');
-      return `<div style="margin-bottom:0.5rem">
-        <div style="font-size:13px">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
-        <div class="disk-bar-track"><div class="disk-bar-fill ${barCls}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
-      </div>`;
-    }).join('');
-    const hints = [];
-    const cache = Number(j.cache_bytes);
-    if (Number.isFinite(cache) && cache > 0) {
-      hints.push('Package cache: ' + formatBytes(cache));
-    }
-    const rem = j.removable_count;
-    if (typeof rem === 'number' && rem > 0) {
-      hints.push('Removable packages: ' + rem);
-    }
-    if (reclaimEl) reclaimEl.textContent = hints.join(' · ');
+    aptCacheSmall = true;
+    if (reclaimEl) reclaimEl.textContent = '';
     if (cleanBtn) {
-      aptCacheSmall = !Number.isFinite(cache) || cache < 1024 * 1024;
-      cleanBtn.disabled = !!aptInteraction || aptCacheSmall;
-      cleanBtn.title = aptCacheSmall ? 'Package cache is already small' : 'Remove downloaded .deb files from /var/cache/apt/archives';
+      cleanBtn.disabled = true;
+      cleanBtn.title = 'Checking package cache…';
+    }
+    setDiskPanelState(mountsEl, 'loading', 'Loading disk information…');
+    try {
+      const r = await fetch('/api/v1/host/disk', { headers: hdr() });
+      if (!r.ok) throw new Error('Disk request failed');
+      const j = await r.json().catch(() => null);
+      if (!j || !Array.isArray(j.mounts)) throw new Error('Invalid disk response');
+      const mounts = j.mounts;
+      mountsEl.setAttribute('role', 'status');
+      mountsEl.innerHTML = mounts.length ? mounts.map((m) => {
+        const pct = typeof m.used_percent === 'number' ? m.used_percent : 0;
+        const used = formatBytes(m.used_bytes);
+        const total = formatBytes(m.total_bytes);
+        const free = formatBytes(m.free_bytes);
+        const barCls = diskBarClass(pct);
+        const path = esc(m.path || '/');
+        return `<div style="margin-bottom:0.5rem">
+          <div style="font-size:13px">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
+          <div class="disk-bar-track"><div class="disk-bar-fill ${barCls}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
+        </div>`;
+      }).join('') : stateView('empty', 'No disk mount information was returned.');
+      const hints = [];
+      const cache = Number(j.cache_bytes);
+      if (Number.isFinite(cache) && cache > 0) {
+        hints.push('Package cache: ' + formatBytes(cache));
+      }
+      const rem = j.removable_count;
+      if (typeof rem === 'number' && rem > 0) {
+        hints.push('Removable packages: ' + rem);
+      }
+      if (reclaimEl) reclaimEl.textContent = hints.join(' · ');
+      if (cleanBtn) {
+        aptCacheSmall = !Number.isFinite(cache) || cache < 1024 * 1024;
+        cleanBtn.disabled = !!aptInteraction || aptCacheSmall;
+        cleanBtn.title = aptCacheSmall ? 'Package cache is already small' : 'Remove downloaded .deb files from /var/cache/apt/archives';
+      }
+    } catch (_) {
+      setDiskPanelState(mountsEl, 'error', 'Disk info unavailable. Reopen System to retry.');
+      if (cleanBtn) cleanBtn.title = 'Disk information is unavailable';
     }
   }

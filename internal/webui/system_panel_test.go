@@ -82,6 +82,9 @@ vm.createContext(context);
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
 assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
 vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), context);
 vm.runInContext(page.slice(start, regionEnd), context);
 
 async function run() {
@@ -150,26 +153,48 @@ async function run() {
   assert.equal(el('system-timezone-status').attrs['data-state'], 'success');
   assert.equal(journals.length, 1, 'journal snapshot cleared after the change');
 
-  // Disk panel renders mounts, reclaim hints and the clean-cache button state.
-  await context.loadHostDiskPanel();
+  // Disk panel exposes loading, mount, empty and error states without stale cleanup facts.
+  const diskLoading = context.loadHostDiskPanel();
+  assert.match(el('sys-disk-mounts').innerHTML, /data-state="loading">Loading disk information/);
+  assert.equal(el('sys-disk-mounts').attrs.role, 'status');
+  assert.equal(el('btn-sys-apt-clean').disabled, true, 'cleanup stays disabled while disk facts load');
+  await diskLoading;
   const mounts = el('sys-disk-mounts').innerHTML;
   assert.ok(mounts.includes('Disk /: 1.0 GB used of 2.0 GB (50%) · 1.0 GB free'),
     'mount usage line renders');
   assert.ok(mounts.includes('disk-bar-fill'), 'usage bar renders');
+  assert.equal(el('sys-disk-mounts').attrs.role, 'status');
   assert.equal(el('sys-disk-reclaim').textContent,
     'Package cache: 512.0 MB · Removable packages: 3');
   assert.equal(el('btn-sys-apt-clean').disabled, false);
   assert.equal(el('btn-sys-apt-clean').title,
     'Remove downloaded .deb files from /var/cache/apt/archives');
+
+  api.disk = {mounts: [], cache_bytes: 0};
+  await context.loadHostDiskPanel();
+  assert.match(el('sys-disk-mounts').innerHTML, /data-state="empty">No disk mount information/);
+  assert.equal(el('sys-disk-mounts').attrs.role, 'status');
+  assert.equal(el('btn-sys-apt-clean').disabled, true);
+
   api.disk = Object.assign({}, disk, {cache_bytes: 1024});
   await context.loadHostDiskPanel();
   assert.equal(el('btn-sys-apt-clean').disabled, true, 'small cache disables the clean button');
   assert.equal(el('btn-sys-apt-clean').title, 'Package cache is already small');
   api.disk = disk;
+  await context.loadHostDiskPanel();
 
   api.failDisk = true;
   await context.loadHostDiskPanel();
-  assert.ok(el('sys-disk-mounts').innerHTML.includes('Disk info unavailable.'));
+  assert.match(el('sys-disk-mounts').innerHTML, /data-state="error">Disk info unavailable/);
+  assert.equal(el('sys-disk-mounts').attrs.role, 'alert');
+  assert.equal(el('sys-disk-reclaim').textContent, '', 'failed reload clears stale reclaim hints');
+  assert.equal(el('btn-sys-apt-clean').disabled, true, 'unknown cache state cannot enable cleanup');
+  assert.equal(el('btn-sys-apt-clean').title, 'Disk information is unavailable');
+
+  api.failDisk = false;
+  api.disk = null;
+  await context.loadHostDiskPanel();
+  assert.match(el('sys-disk-mounts').innerHTML, /data-state="error">Disk info unavailable/);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
