@@ -46,6 +46,7 @@ const sshButtons = [makeBtn('users-ssh')];
 const delButtons = [makeBtn('users-del')];
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
   disabled: false,
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   querySelectorAll: sel => sel === '.users-ssh' ? sshButtons
     : sel === '.users-del' ? delButtons : []};
 const makeNode = tag => ({tagName: tag, style: {}, children: [], textContent: '',
@@ -73,6 +74,9 @@ const context = {
   confirmDialog: async (m, o) => {confirms.push([m, o]); return confirmResult},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
@@ -119,6 +123,8 @@ async function run() {
     'empty lines and comments are stripped');
   assert.deepEqual(toasts[toasts.length - 1], ['SSH keys updated for sergey', 'ok']);
   assert.equal(el('users-msg').textContent, 'SSH keys saved for sergey.');
+  assert.equal(el('users-msg')['data-state'], 'success');
+  assert.equal(el('users-msg').role, 'status');
 
   requests.length = 0;
   const cancelPromise = context.editUserSSHKeys('sergey');
@@ -145,12 +151,15 @@ async function run() {
   assert.equal(requests[0].method, 'DELETE');
   assert.equal(requests[0].url, '/api/v1/host/users/sergey');
   assert.equal(el('users-msg').textContent, 'User sergey deleted.');
+  assert.equal(el('users-msg')['data-state'], 'success');
 
   requests.length = 0;
   el('users-new-name').value = 'Bad Name!';
   await el('btn-users-create').onclick();
   assert.equal(requests.length, 0, 'invalid username posts nothing');
   assert.equal(el('users-msg').textContent, 'Invalid username.');
+  assert.equal(el('users-msg')['data-state'], 'warning');
+  assert.equal(el('users-msg').role, 'status');
   assert.deepEqual(toasts[toasts.length - 1],
     ['Invalid username (use lowercase letters, digits, _ - ; start with letter or _)', 'err']);
 
@@ -173,6 +182,17 @@ async function run() {
   assert.equal(requests[0].body, '{"username":"deploy_user"}', 'name is trimmed and lowercased');
   assert.equal(el('users-new-name').value, '', 'input resets after create');
   assert.equal(el('users-msg').textContent, 'User deploy_user created.');
+  assert.equal(el('users-msg')['data-state'], 'success');
+
+  requests.length = 0;
+  el('users-new-name').value = 'taken';
+  responder = async (url, method) => method === 'POST'
+    ? {ok: false, status: 409, json: async () => null, text: async () => ''}
+    : {ok: true, status: 200, json: async () => users, text: async () => ''};
+  await el('btn-users-create').onclick();
+  assert.equal(el('users-msg').textContent, 'api-msg:409');
+  assert.equal(el('users-msg')['data-state'], 'error');
+  assert.equal(el('users-msg').role, 'alert');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

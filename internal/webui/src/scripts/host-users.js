@@ -114,17 +114,11 @@
     if (!put.ok) {
       const err = await apiMessage(put);
       toast(err, 'err');
-      if (msg) {
-        msg.textContent = err;
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, err, 'error');
       return;
     }
     toast('SSH keys updated for ' + username, 'ok');
-    if (msg) {
-      msg.textContent = 'SSH keys saved for ' + username + '.';
-      msg.className = 'ok';
-    }
+    setStatusMessage(msg, 'SSH keys saved for ' + username + '.', 'success');
     await loadUsersTable();
   }
 
@@ -143,17 +137,11 @@
     if (!r.ok) {
       const err = await apiMessage(r);
       toast(err, 'err');
-      if (msg) {
-        msg.textContent = err;
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, err, 'error');
       return;
     }
     toast('User ' + username + ' deleted', 'ok');
-    if (msg) {
-      msg.textContent = 'User ' + username + ' deleted.';
-      msg.className = 'ok';
-    }
+    setStatusMessage(msg, 'User ' + username + ' deleted.', 'success');
     await loadUsersTable();
   }
 
@@ -169,10 +157,7 @@
     const name = (input && input.value ? input.value : '').trim().toLowerCase();
     if (!HOST_USERNAME_RE.test(name)) {
       toast('Invalid username (use lowercase letters, digits, _ - ; start with letter or _)', 'err');
-      if (msg) {
-        msg.textContent = 'Invalid username.';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, 'Invalid username.', 'warning');
       return;
     }
     if (HOST_PROTECTED_USERNAMES.includes(name)) {
@@ -190,18 +175,12 @@
       if (!r.ok) {
         const err = await apiMessage(r);
         toast(err, 'err');
-        if (msg) {
-          msg.textContent = err;
-          msg.className = 'warn';
-        }
+        setStatusMessage(msg, err, 'error');
         return;
       }
       if (input) input.value = '';
       toast('User ' + name + ' created', 'ok');
-      if (msg) {
-        msg.textContent = 'User ' + name + ' created.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, 'User ' + name + ' created.', 'success');
       await loadUsersTable();
     });
   };
