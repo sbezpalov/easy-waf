@@ -201,16 +201,16 @@
     mcpNetworkBusy = true;
     mcpSavedLocalOnly = undefined;
     updateMCPNetworkControls();
-    mcpNetworkStatus.textContent = 'Checking network access…';
+    setStatusMessage(mcpNetworkStatus, 'Checking network access…', 'info');
     try {
       const response = await fetch('/api/v1/settings', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error();
       const {mcp_allow_remote} = await response.json();
       if (typeof mcp_allow_remote !== 'boolean') throw new Error();
       mcpLocalOnly.checked = mcpSavedLocalOnly = !mcp_allow_remote;
-      mcpNetworkStatus.textContent = '';
+      setStatusMessage(mcpNetworkStatus, '');
     } catch (_) {
-      mcpNetworkStatus.textContent = 'Could not load network access. Reopen MCP to retry.';
+      setStatusMessage(mcpNetworkStatus, 'Could not load network access. Reopen MCP to retry.', 'error');
     } finally {
       mcpNetworkBusy = false;
       updateMCPNetworkControls();
@@ -222,7 +222,7 @@
     if (mcpSaveNetwork.disabled) return;
     mcpNetworkBusy = true;
     updateMCPNetworkControls();
-    mcpNetworkStatus.textContent = 'Saving network access…';
+    setStatusMessage(mcpNetworkStatus, 'Saving network access…', 'info');
     try {
       const response = await fetch('/api/v1/settings', {
         method: 'PATCH', headers: hdr(), body: JSON.stringify({mcp_allow_remote: !mcpLocalOnly.checked})
@@ -231,9 +231,9 @@
       const {mcp_allow_remote} = await response.json();
       if (typeof mcp_allow_remote !== 'boolean') throw new Error();
       mcpLocalOnly.checked = mcpSavedLocalOnly = !mcp_allow_remote;
-      mcpNetworkStatus.textContent = 'Network access saved.';
+      setStatusMessage(mcpNetworkStatus, 'Network access saved.', 'success');
     } catch (err) {
-      mcpNetworkStatus.textContent = 'Could not confirm the change. ' + (err.message || 'Reopen MCP to check the saved setting.');
+      setStatusMessage(mcpNetworkStatus, 'Could not confirm the change. ' + (err.message || 'Reopen MCP to check the saved setting.'), 'error');
     } finally {
       mcpNetworkBusy = false;
       updateMCPNetworkControls();
@@ -245,7 +245,7 @@
     const refresh = document.getElementById('mcp-refresh');
     if (refresh.disabled) return;
     refresh.disabled = true;
-    status.textContent = 'Checking service…';
+    setStatusMessage(status, 'Checking service…', 'info');
     try {
       const response = await fetch('/api/v1/integrations/mcp/status', { headers: hdr(), cache: 'no-store' });
       if (!response.ok) throw new Error();
@@ -254,9 +254,13 @@
         ['active', 'Running'], ['inactive', 'Stopped'], ['failed', 'Failed'],
         ['activating', 'Starting…'], ['deactivating', 'Stopping…'], ['reloading', 'Reloading…']
       ]);
-      status.textContent = labels.get(active_state) || 'Service state unavailable';
+      const kinds = new Map([
+        ['active', 'success'], ['inactive', 'warning'], ['failed', 'error'],
+        ['activating', 'info'], ['deactivating', 'info'], ['reloading', 'info']
+      ]);
+      setStatusMessage(status, labels.get(active_state) || 'Service state unavailable', kinds.get(active_state) || 'warning');
     } catch (_) {
-      status.textContent = 'Could not check the service. Try refreshing.';
+      setStatusMessage(status, 'Could not check the service. Try refreshing.', 'error');
     } finally {
       refresh.disabled = false;
     }

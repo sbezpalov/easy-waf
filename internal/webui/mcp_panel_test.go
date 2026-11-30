@@ -51,6 +51,7 @@ const makeNode = tag => {
     textContent: '', value: '', checked: false, disabled: false, hidden: false,
     className: '', type: '', onclick: null, onchange: null,
     setAttribute(n, v) {this.attrs[n] = v}, removeAttribute(n) {delete this.attrs[n]},
+    getAttribute(n) {return this.attrs[n]},
     appendChild(c) {this.children.push(c); return c},
     append(...items) {for (const i of items) this.children.push(i)},
     prepend(...items) {this.children.unshift(...items)},
@@ -98,6 +99,9 @@ const context = {
   document: {getElementById: id => el(id), createElement: makeNode},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
@@ -161,6 +165,8 @@ async function run() {
   await context.loadMCPNetwork();
   assert.equal(el('mcp-local-only').checked, false, 'remote allowed leaves local-only unchecked');
   assert.equal(el('mcp-save-network').disabled, true, 'save stays disabled while unchanged');
+  assert.equal(el('mcp-network-status').attrs['data-state'], undefined);
+  assert.equal(el('mcp-network-status').attrs.role, 'status');
   el('mcp-local-only').checked = true;
   el('mcp-local-only').onchange();
   assert.equal(el('mcp-save-network').disabled, false, 'toggling enables save');
@@ -171,17 +177,24 @@ async function run() {
   assert.equal(requests[0].body, '{"mcp_allow_remote":false}');
   assert.equal(el('mcp-local-only').checked, true, 'saved local-only sticks');
   assert.equal(el('mcp-network-status').textContent, 'Network access saved.');
+  assert.equal(el('mcp-network-status').attrs['data-state'], 'success');
 
   api.settings = null;
   await context.loadMCPNetwork();
   assert.equal(el('mcp-network-status').textContent, 'Could not load network access. Reopen MCP to retry.');
+  assert.equal(el('mcp-network-status').attrs['data-state'], 'error');
+  assert.equal(el('mcp-network-status').attrs.role, 'alert');
 
   api.status = {active_state: 'active'};
   await context.loadMCPStatus();
   assert.equal(el('mcp-service-status').textContent, 'Running');
+  assert.equal(el('mcp-service-status').attrs['data-state'], 'success');
+  assert.equal(el('mcp-service-status').attrs.role, 'status');
   api.status = null;
   await context.loadMCPStatus();
   assert.equal(el('mcp-service-status').textContent, 'Could not check the service. Try refreshing.');
+  assert.equal(el('mcp-service-status').attrs['data-state'], 'error');
+  assert.equal(el('mcp-service-status').attrs.role, 'alert');
   el('mcp-service-status').textContent = 'sentinel';
   el('mcp-refresh').disabled = true;
   await context.loadMCPStatus();

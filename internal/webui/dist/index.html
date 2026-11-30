@@ -1112,7 +1112,7 @@
             <label>Ubuntu hostname <input id="host-name" maxlength="64" required autocapitalize="none" spellcheck="false"></label>
             <button id="host-name-save" type="submit" disabled>Rename host</button>
           </form>
-          <p id="host-name-status" role="status"></p>
+          <p id="host-name-status" role="status" class="msg"></p>
           <form id="mgmt-name-form" class="row">
             <label>Management DNS name <input id="mgmt-name" maxlength="253" required autocapitalize="none" spellcheck="false" placeholder="waf.home.arpa"></label>
             <button id="mgmt-name-save" type="submit" disabled>Generate certificate</button>
@@ -1126,7 +1126,7 @@
               <button type="button" class="secondary" id="mgmt-identity-renew">Renew certificate</button>
               <button type="button" class="danger" id="mgmt-identity-remove">Remove DNS identity</button></div>
           </div>
-          <p id="mgmt-name-status" role="status"></p>
+          <p id="mgmt-name-status" role="status" class="msg"></p>
         </section>
         <section class="panel" aria-labelledby="system-timezone-title" style="max-width:100%">
           <h3 id="system-timezone-title">Date and time</h3>
@@ -1138,7 +1138,7 @@
             </div>
           </form>
           <p class="dash-note">Used for host journals and dates in the panel.</p>
-          <p id="system-timezone-status" role="status" aria-live="polite"></p>
+          <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
         <div class="panel" style="max-width:100%">
           <h3>Services</h3>
@@ -1169,7 +1169,7 @@
         </div>
         <section class="panel" id="system-backup-restore" aria-labelledby="system-backup-restore-title" style="max-width:100%">
           <h3 id="system-backup-restore-title">Backup and restore</h3>
-          <p id="system-backup-status" role="status">Checking the backup service…</p>
+          <p id="system-backup-status" role="status" class="msg">Checking the backup service…</p>
           <p>Backup and restore are not available in the web panel. Run the packaged commands from the appliance console or an SSH session with <code>sudo</code>.</p>
           <p><code>sudo easy-waf-backup --dir /var/backups/easy-waf --keep 7</code></p>
           <p><code>sudo easy-waf-restore /path/to/easy-waf-backup-YYYYMMDD-HHMMSS.tar.gz</code></p>
@@ -1192,7 +1192,7 @@
         <section class="panel" aria-labelledby="mcp-service-title">
           <h3 id="mcp-service-title">Appliance service</h3>
           <div class="row">
-            <span id="mcp-service-status" role="status">Checking service…</span>
+            <span id="mcp-service-status" role="status" class="msg">Checking service…</span>
             <button id="mcp-refresh" type="button" class="secondary">Refresh status</button>
           </div>
           <p><a href="https://github.com/sbezpalov/easy-waf/blob/main/docs/MCP.md#enable-the-packaged-service">Configure and enable the service</a></p>
@@ -1202,7 +1202,7 @@
           <label><input type="checkbox" id="mcp-local-only" checked disabled aria-describedby="mcp-network-help"> Allow MCP only from local networks</label>
           <p id="mcp-network-help">Allows loopback, private IPv4 and IPv6 unique local addresses. The management network allowlist and OAuth apply in both modes.</p>
           <button type="button" id="mcp-save-network" disabled>Save network access</button>
-          <p id="mcp-network-status" role="status"></p>
+          <p id="mcp-network-status" role="status" class="msg"></p>
         </section>
         <section class="panel" aria-labelledby="mcp-connect-title">
           <h3 id="mcp-connect-title">Connect a client</h3>
@@ -1506,7 +1506,7 @@
 
       <section id="tab-about" class="tab-panel" aria-labelledby="about-title">
         <h2 id="about-title">About Easy Home WAF</h2>
-        <p id="about-status" class="dash-note" role="status"></p>
+        <p id="about-status" class="dash-note msg" role="status"></p>
         <section class="panel" style="max-width:100%;overflow-wrap:anywhere" aria-labelledby="about-build-title">
           <h3 id="about-build-title">Product and build</h3>
           <dl>
@@ -2587,7 +2587,7 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
-    status.textContent = 'Loading product information…';
+    setStatusMessage(status, 'Loading product information…', 'info');
     try {
       const response = await fetch('/api/v1/about', { headers: hdr() });
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -2616,9 +2616,9 @@
       }
       document.getElementById('about-license').textContent = data.license_text || 'License text unavailable.';
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
-      status.textContent = '';
+      setStatusMessage(status, '');
     } catch (_) {
-      if (gen === aboutGeneration) status.textContent = 'Could not load product information.';
+      if (gen === aboutGeneration) setStatusMessage(status, 'Could not load product information.', 'error');
     }
   }
 
@@ -6844,16 +6844,16 @@
     mcpNetworkBusy = true;
     mcpSavedLocalOnly = undefined;
     updateMCPNetworkControls();
-    mcpNetworkStatus.textContent = 'Checking network access…';
+    setStatusMessage(mcpNetworkStatus, 'Checking network access…', 'info');
     try {
       const response = await fetch('/api/v1/settings', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error();
       const {mcp_allow_remote} = await response.json();
       if (typeof mcp_allow_remote !== 'boolean') throw new Error();
       mcpLocalOnly.checked = mcpSavedLocalOnly = !mcp_allow_remote;
-      mcpNetworkStatus.textContent = '';
+      setStatusMessage(mcpNetworkStatus, '');
     } catch (_) {
-      mcpNetworkStatus.textContent = 'Could not load network access. Reopen MCP to retry.';
+      setStatusMessage(mcpNetworkStatus, 'Could not load network access. Reopen MCP to retry.', 'error');
     } finally {
       mcpNetworkBusy = false;
       updateMCPNetworkControls();
@@ -6865,7 +6865,7 @@
     if (mcpSaveNetwork.disabled) return;
     mcpNetworkBusy = true;
     updateMCPNetworkControls();
-    mcpNetworkStatus.textContent = 'Saving network access…';
+    setStatusMessage(mcpNetworkStatus, 'Saving network access…', 'info');
     try {
       const response = await fetch('/api/v1/settings', {
         method: 'PATCH', headers: hdr(), body: JSON.stringify({mcp_allow_remote: !mcpLocalOnly.checked})
@@ -6874,9 +6874,9 @@
       const {mcp_allow_remote} = await response.json();
       if (typeof mcp_allow_remote !== 'boolean') throw new Error();
       mcpLocalOnly.checked = mcpSavedLocalOnly = !mcp_allow_remote;
-      mcpNetworkStatus.textContent = 'Network access saved.';
+      setStatusMessage(mcpNetworkStatus, 'Network access saved.', 'success');
     } catch (err) {
-      mcpNetworkStatus.textContent = 'Could not confirm the change. ' + (err.message || 'Reopen MCP to check the saved setting.');
+      setStatusMessage(mcpNetworkStatus, 'Could not confirm the change. ' + (err.message || 'Reopen MCP to check the saved setting.'), 'error');
     } finally {
       mcpNetworkBusy = false;
       updateMCPNetworkControls();
@@ -6888,7 +6888,7 @@
     const refresh = document.getElementById('mcp-refresh');
     if (refresh.disabled) return;
     refresh.disabled = true;
-    status.textContent = 'Checking service…';
+    setStatusMessage(status, 'Checking service…', 'info');
     try {
       const response = await fetch('/api/v1/integrations/mcp/status', { headers: hdr(), cache: 'no-store' });
       if (!response.ok) throw new Error();
@@ -6897,9 +6897,13 @@
         ['active', 'Running'], ['inactive', 'Stopped'], ['failed', 'Failed'],
         ['activating', 'Starting…'], ['deactivating', 'Stopping…'], ['reloading', 'Reloading…']
       ]);
-      status.textContent = labels.get(active_state) || 'Service state unavailable';
+      const kinds = new Map([
+        ['active', 'success'], ['inactive', 'warning'], ['failed', 'error'],
+        ['activating', 'info'], ['deactivating', 'info'], ['reloading', 'info']
+      ]);
+      setStatusMessage(status, labels.get(active_state) || 'Service state unavailable', kinds.get(active_state) || 'warning');
     } catch (_) {
-      status.textContent = 'Could not check the service. Try refreshing.';
+      setStatusMessage(status, 'Could not check the service. Try refreshing.', 'error');
     } finally {
       refresh.disabled = false;
     }
@@ -6928,10 +6932,10 @@
     if (!label || !status) return;
     const when = status.finished_at ? ' at ' + formatHostTime(status.finished_at) : '';
     switch (status.state) {
-      case 'running': label.textContent = 'Backup service is running.'; break;
-      case 'succeeded': label.textContent = 'Last backup service run succeeded' + when + '.'; break;
-      case 'failed': label.textContent = 'Last backup service run failed' + when + '. Check the appliance journal.'; break;
-      default: label.textContent = 'Backup service result unavailable. Check the appliance journal for earlier runs.';
+      case 'running': setStatusMessage(label, 'Backup service is running.', 'info'); break;
+      case 'succeeded': setStatusMessage(label, 'Last backup service run succeeded' + when + '.', 'success'); break;
+      case 'failed': setStatusMessage(label, 'Last backup service run failed' + when + '. Check the appliance journal.', 'error'); break;
+      default: setStatusMessage(label, 'Backup service result unavailable. Check the appliance journal for earlier runs.', 'warning');
     }
   }
 
@@ -6939,7 +6943,7 @@
     const generation = ++backupStatusGeneration;
     const label = document.getElementById('system-backup-status');
     lastBackupStatus = null;
-    label.textContent = 'Checking the backup service…';
+    setStatusMessage(label, 'Checking the backup service…', 'info');
     let result;
     try {
       const response = await fetch('/api/v1/host/backup/status', {headers: hdr(), cache: 'no-store'});
@@ -6957,7 +6961,7 @@
     if (save.getAttribute('aria-busy') === 'true') return;
     const generation = ++hostTimezoneLoadGeneration;
     select.disabled = save.disabled = true;
-    status.textContent = 'Loading host time zone…';
+    setStatusMessage(status, 'Loading host time zone…', 'info');
     try {
       const response = await fetch('/api/v1/host/timezone', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error(await apiMessage(response));
@@ -6969,10 +6973,10 @@
       const supported = setHostTimezone(data.timezone);
       renderBackupStatus();
       select.disabled = save.disabled = false;
-      status.textContent = supported ? '' : 'This browser displays panel times in UTC for the selected zone.';
+      setStatusMessage(status, supported ? '' : 'This browser displays panel times in UTC for the selected zone.', supported ? undefined : 'warning');
     } catch (err) {
       if (generation === hostTimezoneLoadGeneration) {
-        status.textContent = err.message || 'The host time zone could not be loaded.';
+        setStatusMessage(status, err.message || 'The host time zone could not be loaded.', 'error');
       }
     }
   }
@@ -6986,7 +6990,7 @@
     return withFocusableBusy(save, async () => {
       const timezone = select.value;
       select.disabled = true;
-      status.textContent = 'Saving host time zone…';
+      setStatusMessage(status, 'Saving host time zone…', 'info');
       try {
         const response = await fetch('/api/v1/host/timezone', {
           method: 'PUT', headers: hdr(), body: JSON.stringify({timezone})
@@ -7000,10 +7004,10 @@
         const supported = setHostTimezone(data.timezone);
         renderBackupStatus();
         clearHostJournalSnapshot('Load a new journal snapshot to see times in the updated zone.');
-        status.textContent = 'Host time zone set to ' + data.timezone + '.' +
-          (supported ? '' : ' This browser displays panel times in UTC for this zone.');
+        setStatusMessage(status, 'Host time zone set to ' + data.timezone + '.' +
+          (supported ? '' : ' This browser displays panel times in UTC for this zone.'), supported ? 'success' : 'warning');
       } catch (err) {
-        status.textContent = err.message || 'The host time zone could not be changed.';
+        setStatusMessage(status, err.message || 'The host time zone could not be changed.', 'error');
       } finally {
         select.disabled = false;
       }
@@ -7706,7 +7710,7 @@
     for (const id of ['host-name','mgmt-name']) {
       const field = identityField(id);
       field.value = field.defaultValue = '';
-      identityField(id + '-status').textContent = '';
+      setStatusMessage(identityField(id + '-status'), '');
       identityField(id + '-save').disabled = true;
     }
   }
@@ -7741,10 +7745,10 @@
         if (field.value === original && original === field.defaultValue) field.value = data?.hostname || '';
         field.defaultValue = data?.hostname || '';
         if (named) showIdentity(data);
-        identityField(status).textContent = '';
+        setStatusMessage(identityField(status), '');
         identityField(button).disabled = false;
       } catch (err) {
-        if (current()) identityField(status).textContent = 'Could not load the current configuration. ' + err.message;
+        if (current()) setStatusMessage(identityField(status), 'Could not load the current configuration. ' + err.message, 'error');
       }
     }
     await Promise.all([
@@ -7769,9 +7773,9 @@
         if (session !== managementTLSGeneration) return;
         if (field.value.trim().toLowerCase() === hostname) field.value = data.hostname;
         field.defaultValue = data.hostname;
-        status.textContent = 'Current Ubuntu hostname: ' + data.hostname;
+        setStatusMessage(status, 'Current Ubuntu hostname: ' + data.hostname, 'success');
       } catch (err) {
-        if (session === managementTLSGeneration) status.textContent = 'Could not confirm the hostname change. ' + err.message;
+        if (session === managementTLSGeneration) setStatusMessage(status, 'Could not confirm the hostname change. ' + err.message, 'error');
       }
     });
   };
@@ -7799,9 +7803,9 @@
       showIdentity(data);
       if (field.value.trim().toLowerCase() === hostname) field.value = data?.hostname || '';
       field.defaultValue = data?.hostname || '';
-      identityField('mgmt-name-status').textContent = remove ? 'DNS identity removed.' : 'Certificate ready. Download it and configure trust on each connecting client.';
+      setStatusMessage(identityField('mgmt-name-status'), remove ? 'DNS identity removed.' : 'Certificate ready. Download it and configure trust on each connecting client.', 'success');
     } catch (err) {
-      if (session === managementTLSGeneration) identityField('mgmt-name-status').textContent = 'Could not confirm the change. Reload System before retrying. ' + err.message;
+      if (session === managementTLSGeneration) setStatusMessage(identityField('mgmt-name-status'), 'Could not confirm the change. Reload System before retrying. ' + err.message, 'error');
     } finally {
       if (session === managementTLSGeneration) {
         identityBusy = false;

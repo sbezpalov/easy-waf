@@ -10,7 +10,8 @@ func TestMCPNetworkAccessControls(t *testing.T) {
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 assert.match(page, /id="mcp-local-only" checked disabled/);
-const checkbox = {}, save = {}, status = {};
+const checkbox = {}, save = {}, status = {attrs: {},
+  setAttribute(name, value) {this.attrs[name] = value;}, removeAttribute(name) {delete this.attrs[name];}};
 let settings = {mcp_allow_remote: false}, writes = 0, readError = false, writeError = false;
 const ctx = vm.createContext({
   currentRole: 'admin',
@@ -30,11 +31,16 @@ const ctx = vm.createContext({
 const start = page.indexOf("  const mcpLocalOnly = document.");
 const end = page.indexOf('  async function loadMCPStatus()', start);
 assert.ok(start >= 0 && end > start);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), ctx);
 vm.runInContext(page.slice(start, end), ctx);
 async function run() {
   await ctx.loadMCPNetwork();
   assert.equal(checkbox.checked, true);
   assert.equal(save.disabled, true);
+  assert.equal(status.attrs['data-state'], undefined);
+  assert.equal(status.attrs.role, 'status');
   checkbox.checked = false;
   checkbox.onchange();
   assert.equal(save.disabled, false);
@@ -42,11 +48,14 @@ async function run() {
   assert.equal(settings.mcp_allow_remote, true);
   assert.equal(save.disabled, true);
   assert.equal(status.textContent, 'Network access saved.');
+  assert.equal(status.attrs['data-state'], 'success');
   writeError = true;
   checkbox.checked = true;
   checkbox.onchange();
   await save.onclick();
   assert.match(status.textContent, /Password confirmation required/);
+  assert.equal(status.attrs['data-state'], 'error');
+  assert.equal(status.attrs.role, 'alert');
   assert.equal(save.disabled, false);
   writeError = false;
   await save.onclick();
@@ -62,6 +71,7 @@ async function run() {
   await ctx.loadMCPNetwork();
   assert.equal(save.disabled, true);
   assert.match(status.textContent, /Reopen MCP to retry/);
+  assert.equal(status.attrs['data-state'], 'error');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `)
@@ -73,7 +83,8 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 assert.match(page, /href="#mcp" class="nav-link" data-tab="mcp"/);
 assert.match(page, /case 'mcp':\s+void loadMCPStatus\(\)/);
-const status = {}, refresh = {};
+const status = {attrs: {},
+  setAttribute(name, value) {this.attrs[name] = value;}, removeAttribute(name) {delete this.attrs[name];}}, refresh = {};
 let response;
 const context = vm.createContext({
   document: {getElementById: id => ({'mcp-refresh': refresh, 'mcp-service-status': status})[id]},
@@ -86,21 +97,30 @@ const context = vm.createContext({
 const start = page.indexOf('  async function loadMCPStatus()');
 const end = page.indexOf('  async function loadSystemTab()', start);
 assert.ok(start >= 0 && end > start);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 async function run() {
-  for (const [state, label] of [['inactive', 'Stopped'], ['failed', 'Failed'],
-      ['unknown', 'Service state unavailable'], ['active', 'Running']]) {
+  for (const [state, label, kind] of [['inactive', 'Stopped', 'warning'], ['failed', 'Failed', 'error'],
+      ['unknown', 'Service state unavailable', 'warning'], ['active', 'Running', 'success']]) {
     response = {ok: true, json: async () => ({active_state: state})};
     const pending = refresh.onclick();
     assert.equal(refresh.disabled, true);
     assert.equal(status.textContent, 'Checking service…');
+    assert.equal(status.attrs['data-state'], 'info');
+    assert.equal(status.attrs.role, 'status');
     await pending;
     assert.equal(refresh.disabled, false);
     assert.equal(status.textContent, label);
+    assert.equal(status.attrs['data-state'], kind);
+    assert.equal(status.attrs.role, kind === 'error' ? 'alert' : 'status');
   }
   response = {ok: false};
   await refresh.onclick();
   assert.match(status.textContent, /Try refreshing/);
+  assert.equal(status.attrs['data-state'], 'error');
+  assert.equal(status.attrs.role, 'alert');
   assert.equal(refresh.disabled, false);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});

@@ -26,7 +26,11 @@ func TestHostTimezoneUpdatesPanelDates(t *testing.T) {
 const hostTimezoneInteractionTest = `
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
-const form = {}, status = {}, backup = {};
+function feedbackElement() {
+  return {attrs: {}, setAttribute(name, value) {this.attrs[name] = value;},
+    removeAttribute(name) {delete this.attrs[name];}};
+}
+const form = {}, status = feedbackElement(), backup = feedbackElement();
 const save = {getAttribute: () => null};
 const select = {value: '', options: [], replaceChildren(...options) { this.options = options; }};
 const elements = {'system-timezone-form': form, 'system-timezone': select,
@@ -49,6 +53,9 @@ const context = vm.createContext({
     return {ok: true, json: async () => ({timezone: 'Etc/UTC', available: ['America/New_York', 'Etc/UTC']})};
   }
 });
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 function evaluate(start, end) {
   const first = page.indexOf(start), last = page.indexOf(end, first);
   assert.ok(first >= 0 && last > first);
@@ -60,8 +67,13 @@ async function run() {
   context.setHostTimezone('Europe/Berlin');
   await context.loadBackupStatus();
   assert.match(backup.textContent, /13:00:00 GMT\+1/);
+  assert.equal(backup.attrs['data-state'], 'success');
+  assert.equal(backup.attrs.role, 'status');
   await context.loadHostTimezone();
   assert.match(backup.textContent, /12:00:00 UTC/);
+  assert.equal(status.textContent, '');
+  assert.equal(status.attrs['data-state'], undefined);
+  assert.equal(status.attrs.role, 'status');
   await context.loadBackupStatus();
   assert.match(backup.textContent, /12:00:00 UTC/);
   assert.equal(select.value, 'Etc/UTC');
@@ -69,6 +81,7 @@ async function run() {
   select.value = 'America/New_York';
   await form.onsubmit({preventDefault() {}});
   assert.equal(status.textContent, 'Host time zone set to America/New_York.');
+  assert.equal(status.attrs['data-state'], 'success');
   assert.match(backup.textContent, /07:00:00 GMT-5/);
   assert.equal(context.formatHostTime('2026-01-15T12:00:00Z'), '2026-01-15 07:00:00 GMT-5');
   assert.equal(context.formatHostTime('2026-07-15T12:00:00Z'), '2026-07-15 08:00:00 GMT-4');
@@ -140,7 +153,9 @@ const end = page.indexOf('  const VIEWER_SAFE_ACTIONS', start);
 assert.ok(start >= 0 && end > start);
 function element() {
   return {
-    textContent: '', children: [], hidden: false,
+    textContent: '', children: [], hidden: false, attrs: {},
+    setAttribute(name, value) {this.attrs[name] = value;},
+    removeAttribute(name) {delete this.attrs[name];},
     appendChild(node) { this.children.push(node); },
     replaceChildren() { this.children = []; }
   };
@@ -169,14 +184,21 @@ async function run() {
       })};
     }};
     vm.createContext(context);
+    const statusHelperStart = page.indexOf('  function setStatusMessage(');
+    assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+    vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
     vm.runInContext(page.slice(start, end), context);
     await context.loadAbout();
     if (scenario === 'offline') {
       assert.equal(elements.get('about-status').textContent, 'Could not load product information.');
+      assert.equal(elements.get('about-status').attrs['data-state'], 'error');
+      assert.equal(elements.get('about-status').attrs.role, 'alert');
       assert.equal(elements.get('about-components').children.length, 0);
       continue;
     }
     assert.equal(elements.get('about-status').textContent, '');
+    assert.equal(elements.get('about-status').attrs['data-state'], undefined);
+    assert.equal(elements.get('about-status').attrs.role, 'status');
     assert.equal(elements.get('about-version').textContent, '1.6.1');
     assert.equal(elements.get('about-revision').textContent, 'abc123 (modified source)');
     const sourceTime = scenario === 'success' ? '2026-11-18T08:30:00Z' : '';

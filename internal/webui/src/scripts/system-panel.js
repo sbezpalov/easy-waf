@@ -9,10 +9,10 @@
     if (!label || !status) return;
     const when = status.finished_at ? ' at ' + formatHostTime(status.finished_at) : '';
     switch (status.state) {
-      case 'running': label.textContent = 'Backup service is running.'; break;
-      case 'succeeded': label.textContent = 'Last backup service run succeeded' + when + '.'; break;
-      case 'failed': label.textContent = 'Last backup service run failed' + when + '. Check the appliance journal.'; break;
-      default: label.textContent = 'Backup service result unavailable. Check the appliance journal for earlier runs.';
+      case 'running': setStatusMessage(label, 'Backup service is running.', 'info'); break;
+      case 'succeeded': setStatusMessage(label, 'Last backup service run succeeded' + when + '.', 'success'); break;
+      case 'failed': setStatusMessage(label, 'Last backup service run failed' + when + '. Check the appliance journal.', 'error'); break;
+      default: setStatusMessage(label, 'Backup service result unavailable. Check the appliance journal for earlier runs.', 'warning');
     }
   }
 
@@ -20,7 +20,7 @@
     const generation = ++backupStatusGeneration;
     const label = document.getElementById('system-backup-status');
     lastBackupStatus = null;
-    label.textContent = 'Checking the backup service…';
+    setStatusMessage(label, 'Checking the backup service…', 'info');
     let result;
     try {
       const response = await fetch('/api/v1/host/backup/status', {headers: hdr(), cache: 'no-store'});
@@ -38,7 +38,7 @@
     if (save.getAttribute('aria-busy') === 'true') return;
     const generation = ++hostTimezoneLoadGeneration;
     select.disabled = save.disabled = true;
-    status.textContent = 'Loading host time zone…';
+    setStatusMessage(status, 'Loading host time zone…', 'info');
     try {
       const response = await fetch('/api/v1/host/timezone', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error(await apiMessage(response));
@@ -50,10 +50,10 @@
       const supported = setHostTimezone(data.timezone);
       renderBackupStatus();
       select.disabled = save.disabled = false;
-      status.textContent = supported ? '' : 'This browser displays panel times in UTC for the selected zone.';
+      setStatusMessage(status, supported ? '' : 'This browser displays panel times in UTC for the selected zone.', supported ? undefined : 'warning');
     } catch (err) {
       if (generation === hostTimezoneLoadGeneration) {
-        status.textContent = err.message || 'The host time zone could not be loaded.';
+        setStatusMessage(status, err.message || 'The host time zone could not be loaded.', 'error');
       }
     }
   }
@@ -67,7 +67,7 @@
     return withFocusableBusy(save, async () => {
       const timezone = select.value;
       select.disabled = true;
-      status.textContent = 'Saving host time zone…';
+      setStatusMessage(status, 'Saving host time zone…', 'info');
       try {
         const response = await fetch('/api/v1/host/timezone', {
           method: 'PUT', headers: hdr(), body: JSON.stringify({timezone})
@@ -81,10 +81,10 @@
         const supported = setHostTimezone(data.timezone);
         renderBackupStatus();
         clearHostJournalSnapshot('Load a new journal snapshot to see times in the updated zone.');
-        status.textContent = 'Host time zone set to ' + data.timezone + '.' +
-          (supported ? '' : ' This browser displays panel times in UTC for this zone.');
+        setStatusMessage(status, 'Host time zone set to ' + data.timezone + '.' +
+          (supported ? '' : ' This browser displays panel times in UTC for this zone.'), supported ? 'success' : 'warning');
       } catch (err) {
-        status.textContent = err.message || 'The host time zone could not be changed.';
+        setStatusMessage(status, err.message || 'The host time zone could not be changed.', 'error');
       } finally {
         select.disabled = false;
       }

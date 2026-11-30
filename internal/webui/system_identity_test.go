@@ -79,6 +79,9 @@ const context = {
   document: {getElementById: id => el(id), createElement: makeNode},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
@@ -95,15 +98,21 @@ async function run() {
   assert.equal(el('mgmt-identity-mcp').textContent, 'https://waf.example.com/mcp');
   assert.equal(el('mgmt-identity-summary').textContent,
     'Expires FT[2031-01-01] · SHA-256 abc123');
+  assert.equal(el('host-name-status').attrs['data-state'], undefined);
+  assert.equal(el('host-name-status').attrs.role, 'status');
+  assert.equal(el('mgmt-name-status').attrs['data-state'], undefined);
 
   api.failHostname = true;
   await context.loadSystemIdentity();
   assert.equal(el('host-name-status').textContent,
     'Could not load the current configuration. api-msg:400');
+  assert.equal(el('host-name-status').attrs['data-state'], 'error');
+  assert.equal(el('host-name-status').attrs.role, 'alert');
   assert.equal(el('mgmt-name-status').textContent, '', 'parallel identity load still succeeds');
   api.failHostname = false;
   await context.loadSystemIdentity();
   assert.equal(el('host-name-save').disabled, false, 'successful load re-enables the save button');
+  assert.equal(el('host-name-status').attrs['data-state'], undefined);
 
   el('host-name').value = ' NEWBOX ';
   confirmNext = true;
@@ -114,6 +123,7 @@ async function run() {
   assert.equal(requests[0].body, '{"hostname":"newbox"}');
   assert.ok(confirms[confirms.length - 1][0].includes('Rename the Ubuntu host to newbox?'));
   assert.equal(el('host-name-status').textContent, 'Current Ubuntu hostname: newbox');
+  assert.equal(el('host-name-status').attrs['data-state'], 'success');
   assert.equal(el('host-name').defaultValue, 'newbox');
 
   requests.length = 0;
@@ -131,6 +141,8 @@ async function run() {
   assert.equal(requests[0].body, '{"hostname":"waf.example.com","renew":false}');
   assert.equal(el('mgmt-name-status').textContent,
     'Certificate ready. Download it and configure trust on each connecting client.');
+  assert.equal(el('mgmt-name-status').attrs['data-state'], 'success');
+  assert.equal(el('mgmt-name-status').attrs.role, 'status');
 
   requests.length = 0;
   await el('mgmt-identity-renew').onclick();
@@ -150,6 +162,7 @@ async function run() {
   assert.equal(requests[0].body, undefined);
   assert.equal(el('mgmt-identity-details').hidden, true, 'details hidden after removal');
   assert.equal(el('mgmt-name-status').textContent, 'DNS identity removed.');
+  assert.equal(el('mgmt-name-status').attrs['data-state'], 'success');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

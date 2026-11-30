@@ -13,7 +13,8 @@ const a = page.indexOf('  const identityField ='), b = page.indexOf('  refreshSe
 assert.ok(a >= 0 && b > a);
 const elements = new Map();
 function field(id) {
-  if (!elements.has(id)) elements.set(id, {value:'',defaultValue:''});
+  if (!elements.has(id)) elements.set(id, {value:'',defaultValue:'',attrs:{},
+    setAttribute(name,value){this.attrs[name]=value;},removeAttribute(name){delete this.attrs[name];}});
   return elements.get(id);
 }
 let saved = null, allow = true;
@@ -29,6 +30,9 @@ const context = {document:{getElementById:field},URL,location:{origin:'https://1
     if (options.method==='DELETE') saved=null;
     return {ok:true,json:async()=>saved};
   }};
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInNewContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4),context);
 vm.runInNewContext(page.slice(a,b),context);
 async function run() {
   await context.loadSystemIdentity();

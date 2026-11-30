@@ -79,29 +79,39 @@ const context = {
   document: {getElementById: id => el(id), createElement: makeNode},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, regionEnd), context);
 
 async function run() {
-  // Backup status states render through the host clock.
+  // Backup status states render through the host clock and expose their semantics.
   api.backup = {state: 'succeeded', finished_at: '2030-05-01'};
   await context.loadBackupStatus();
   assert.equal(el('system-backup-status').textContent,
     'Last backup service run succeeded at FT[2030-05-01].');
+  assert.equal(el('system-backup-status').attrs['data-state'], 'success');
+  assert.equal(el('system-backup-status').attrs.role, 'status');
   api.backup = {state: 'failed', finished_at: '2030-05-02'};
   await context.loadBackupStatus();
   assert.equal(el('system-backup-status').textContent,
     'Last backup service run failed at FT[2030-05-02]. Check the appliance journal.');
+  assert.equal(el('system-backup-status').attrs['data-state'], 'error');
+  assert.equal(el('system-backup-status').attrs.role, 'alert');
   api.backup = {state: 'running'};
   await context.loadBackupStatus();
   assert.equal(el('system-backup-status').textContent, 'Backup service is running.');
+  assert.equal(el('system-backup-status').attrs['data-state'], 'info');
   api.backup = {state: 'weird'};
   await context.loadBackupStatus();
   assert.equal(el('system-backup-status').textContent,
     'Backup service result unavailable. Check the appliance journal for earlier runs.');
+  assert.equal(el('system-backup-status').attrs['data-state'], 'warning');
   api.failBackup = true;
   await context.loadBackupStatus();
   assert.equal(el('system-backup-status').textContent,
     'Backup service result unavailable. Check the appliance journal for earlier runs.');
+  assert.equal(el('system-backup-status').attrs['data-state'], 'warning');
   api.failBackup = false;
 
   // Timezone load fills the sorted select and clears the status on success.
@@ -112,15 +122,20 @@ async function run() {
   assert.equal(select.value, 'Europe/Moscow');
   assert.equal(select.disabled, false);
   assert.equal(el('system-timezone-status').textContent, '');
+  assert.equal(el('system-timezone-status').attrs['data-state'], undefined);
+  assert.equal(el('system-timezone-status').attrs.role, 'status');
   timezoneSupported = false;
   await context.loadHostTimezone();
   assert.equal(el('system-timezone-status').textContent,
     'This browser displays panel times in UTC for the selected zone.');
+  assert.equal(el('system-timezone-status').attrs['data-state'], 'warning');
   timezoneSupported = true;
 
   api.failTimezone = true;
   await context.loadHostTimezone();
   assert.equal(el('system-timezone-status').textContent, 'api-msg:400');
+  assert.equal(el('system-timezone-status').attrs['data-state'], 'error');
+  assert.equal(el('system-timezone-status').attrs.role, 'alert');
   api.failTimezone = false;
   await context.loadHostTimezone();
   assert.equal(select.disabled, false, 'successful load re-enables the select');
@@ -132,6 +147,7 @@ async function run() {
   assert.equal(requests[0].method, 'PUT');
   assert.equal(requests[0].body, '{"timezone":"UTC"}');
   assert.equal(el('system-timezone-status').textContent, 'Host time zone set to UTC.');
+  assert.equal(el('system-timezone-status').attrs['data-state'], 'success');
   assert.equal(journals.length, 1, 'journal snapshot cleared after the change');
 
   // Disk panel renders mounts, reclaim hints and the clean-cache button state.

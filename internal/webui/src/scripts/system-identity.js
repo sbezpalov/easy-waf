@@ -13,7 +13,7 @@
     for (const id of ['host-name','mgmt-name']) {
       const field = identityField(id);
       field.value = field.defaultValue = '';
-      identityField(id + '-status').textContent = '';
+      setStatusMessage(identityField(id + '-status'), '');
       identityField(id + '-save').disabled = true;
     }
   }
@@ -48,10 +48,10 @@
         if (field.value === original && original === field.defaultValue) field.value = data?.hostname || '';
         field.defaultValue = data?.hostname || '';
         if (named) showIdentity(data);
-        identityField(status).textContent = '';
+        setStatusMessage(identityField(status), '');
         identityField(button).disabled = false;
       } catch (err) {
-        if (current()) identityField(status).textContent = 'Could not load the current configuration. ' + err.message;
+        if (current()) setStatusMessage(identityField(status), 'Could not load the current configuration. ' + err.message, 'error');
       }
     }
     await Promise.all([
@@ -76,9 +76,9 @@
         if (session !== managementTLSGeneration) return;
         if (field.value.trim().toLowerCase() === hostname) field.value = data.hostname;
         field.defaultValue = data.hostname;
-        status.textContent = 'Current Ubuntu hostname: ' + data.hostname;
+        setStatusMessage(status, 'Current Ubuntu hostname: ' + data.hostname, 'success');
       } catch (err) {
-        if (session === managementTLSGeneration) status.textContent = 'Could not confirm the hostname change. ' + err.message;
+        if (session === managementTLSGeneration) setStatusMessage(status, 'Could not confirm the hostname change. ' + err.message, 'error');
       }
     });
   };
@@ -106,9 +106,9 @@
       showIdentity(data);
       if (field.value.trim().toLowerCase() === hostname) field.value = data?.hostname || '';
       field.defaultValue = data?.hostname || '';
-      identityField('mgmt-name-status').textContent = remove ? 'DNS identity removed.' : 'Certificate ready. Download it and configure trust on each connecting client.';
+      setStatusMessage(identityField('mgmt-name-status'), remove ? 'DNS identity removed.' : 'Certificate ready. Download it and configure trust on each connecting client.', 'success');
     } catch (err) {
-      if (session === managementTLSGeneration) identityField('mgmt-name-status').textContent = 'Could not confirm the change. Reload System before retrying. ' + err.message;
+      if (session === managementTLSGeneration) setStatusMessage(identityField('mgmt-name-status'), 'Could not confirm the change. Reload System before retrying. ' + err.message, 'error');
     } finally {
       if (session === managementTLSGeneration) {
         identityBusy = false;

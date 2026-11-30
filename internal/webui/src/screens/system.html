@@ -7,7 +7,7 @@
             <label>Ubuntu hostname <input id="host-name" maxlength="64" required autocapitalize="none" spellcheck="false"></label>
             <button id="host-name-save" type="submit" disabled>Rename host</button>
           </form>
-          <p id="host-name-status" role="status"></p>
+          <p id="host-name-status" role="status" class="msg"></p>
           <form id="mgmt-name-form" class="row">
             <label>Management DNS name <input id="mgmt-name" maxlength="253" required autocapitalize="none" spellcheck="false" placeholder="waf.home.arpa"></label>
             <button id="mgmt-name-save" type="submit" disabled>Generate certificate</button>
@@ -21,7 +21,7 @@
               <button type="button" class="secondary" id="mgmt-identity-renew">Renew certificate</button>
               <button type="button" class="danger" id="mgmt-identity-remove">Remove DNS identity</button></div>
           </div>
-          <p id="mgmt-name-status" role="status"></p>
+          <p id="mgmt-name-status" role="status" class="msg"></p>
         </section>
         <section class="panel" aria-labelledby="system-timezone-title" style="max-width:100%">
           <h3 id="system-timezone-title">Date and time</h3>
@@ -33,7 +33,7 @@
             </div>
           </form>
           <p class="dash-note">Used for host journals and dates in the panel.</p>
-          <p id="system-timezone-status" role="status" aria-live="polite"></p>
+          <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
         <div class="panel" style="max-width:100%">
           <h3>Services</h3>
@@ -64,7 +64,7 @@
         </div>
         <section class="panel" id="system-backup-restore" aria-labelledby="system-backup-restore-title" style="max-width:100%">
           <h3 id="system-backup-restore-title">Backup and restore</h3>
-          <p id="system-backup-status" role="status">Checking the backup service…</p>
+          <p id="system-backup-status" role="status" class="msg">Checking the backup service…</p>
           <p>Backup and restore are not available in the web panel. Run the packaged commands from the appliance console or an SSH session with <code>sudo</code>.</p>
           <p><code>sudo easy-waf-backup --dir /var/backups/easy-waf --keep 7</code></p>
           <p><code>sudo easy-waf-restore /path/to/easy-waf-backup-YYYYMMDD-HHMMSS.tar.gz</code></p>

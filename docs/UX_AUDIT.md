@@ -164,6 +164,7 @@ consistent with the audit log.
 | UX-1l APT feedback — **done** | F2 package checks, upgrades, cleanup, reconnection and interrupted streams distinguish progress, success, uncertain outcomes and confirmed errors | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1m Network feedback — **done** | F2 network and managed firewall loading, unreadable configuration and editor conflicts use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1n Events, TOTP and Dashboard feedback — **done** | F2 blocked requests, publication matches, audit, service journal, TOTP state, diagnostics and HAProxy status use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
+| UX-1o System, About and MCP feedback — **done** | F2 host identity, time zone, backup, product information, MCP network and service states use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1 feedback semantics — **in progress** | F2 remaining modules, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |

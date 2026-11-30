@@ -287,7 +287,7 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
-    status.textContent = 'Loading product information…';
+    setStatusMessage(status, 'Loading product information…', 'info');
     try {
       const response = await fetch('/api/v1/about', { headers: hdr() });
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -316,9 +316,9 @@
       }
       document.getElementById('about-license').textContent = data.license_text || 'License text unavailable.';
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
-      status.textContent = '';
+      setStatusMessage(status, '');
     } catch (_) {
-      if (gen === aboutGeneration) status.textContent = 'Could not load product information.';
+      if (gen === aboutGeneration) setStatusMessage(status, 'Could not load product information.', 'error');
     }
   }
 
