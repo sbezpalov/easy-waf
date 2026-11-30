@@ -238,6 +238,51 @@ func TestStageASemanticShellAndTruthfulDashboard(t *testing.T) {
 	}
 }
 
+func TestStageAActionHierarchy(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	required := []string{
+		`type="button" id="btn-waf-security-save"`,
+		`type="button" id="btn-edge-network-save"`,
+		`type="button" id="btn-ipbl-fetch-cidrs-save"`,
+		`type="button" id="btn-geoip-settings-save"`,
+		`type="submit" id="btn-sys-timezone-save"`,
+		`type="button" id="btn-sys-apt-upgrade"`,
+		`type="button" id="btn-zabbix-firewall-apply"`,
+		`type="button" id="btn-notify-save"`,
+		`type="submit" id="btn-policy-matches-refresh"`,
+		`type="button" id="btn-host-journal-load"`,
+		`class="btn-app-edit" data-id=`,
+		`class="danger" id="btn-cs-ban"`,
+		`class="danger" id="mcp-deny"`,
+		`class="danger hidden" id="btn-totp-disable"`,
+		`class="danger" id="btn-sys-apt-autoremove"`,
+		`class="danger" id="btn-sys-apt-clear-log"`,
+		`class="danger" id="btn-sys-reboot"`,
+		`class="danger" id="btn-sys-shutdown"`,
+		`class="danger pu-del" data-user=`,
+		`class="danger users-del" data-user=`,
+		`class="danger" data-cert-action="delete"`,
+		`class="danger btn-rollback" data-id=`,
+		`class="danger" data-ipbl-del=`,
+		`class="danger" data-ipwl-del=`,
+		`class="danger" data-ua-del=`,
+		`class="danger pub-remove"`,
+		`class="danger btn-pr-remove"`,
+		`class="danger btn-rp-remove"`,
+		`class="danger btn-app-delete admin-only"`,
+		`button.btn-app-delete { border: 1px solid #f85149; }`,
+	}
+	for _, want := range required {
+		if !strings.Contains(html, want) {
+			t.Errorf("action hierarchy missing %q", want)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

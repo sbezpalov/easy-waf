@@ -30,7 +30,7 @@
         (u.must_change_password ? 'must change password' : 'active') + (u.totp_enabled ? ', 2FA on' : '') + '</td><td>' +
         (u.totp_enabled ? '<button type="button" class="secondary pu-2fa" data-user="' + esc(u.username) + '">Reset 2FA</button> ' : '') +
         '<button type="button" class="secondary pu-reset" data-user="' + esc(u.username) + '">Reset password</button> ' +
-        '<button type="button" class="secondary pu-del" data-user="' + esc(u.username) + '">Delete</button></td></tr>').join('') +
+        '<button type="button" class="danger pu-del" data-user="' + esc(u.username) + '">Delete</button></td></tr>').join('') +
       '</tbody></table>';
     box.querySelectorAll('.pu-role').forEach((sel) => {
       sel.onchange = async () => {

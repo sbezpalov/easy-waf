@@ -12,7 +12,7 @@
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
-          <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="secondary hidden" id="btn-totp-disable">Turn off</button></div>
+          <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
             <p><code id="totp-secret"></code> · <a id="totp-uri" href="#">otpauth link</a></p>
@@ -43,7 +43,7 @@
             <p class="msg dash-note" id="zabbix-firewall-status" role="status"></p>
             <div class="form-actions">
               <button type="button" class="secondary" id="btn-prometheus-save">Save Prometheus toggle</button>
-              <button type="button" class="secondary" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
+              <button type="button" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
             </div>
           </div>
           <p class="dash-note" style="margin-top:0.35rem">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
@@ -73,7 +73,7 @@
               <span class="field-hint" id="notify-spike-threshold-hint">Refused requests per 5 minutes; 0 disables this alert.</span>
             </div>
             <div class="form-actions">
-              <button type="button" class="secondary" id="btn-notify-save">Save notifications</button>
+              <button type="button" id="btn-notify-save">Save notifications</button>
               <button type="button" class="secondary" id="btn-notify-test">Send test</button>
             </div>
           </div>

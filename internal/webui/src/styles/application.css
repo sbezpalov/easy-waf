@@ -7,7 +7,7 @@
     th, td { border-bottom: 1px solid var(--border); padding: 0.5rem; text-align: left; font-size: 0.9rem; }
     button { min-height: var(--control-height); background: var(--accent); color: #fff; border: 1px solid transparent; padding: 0.4rem 0.8rem; border-radius: var(--radius-md); cursor: pointer; font: inherit; }
     button.secondary { background: #21262d; color: #e6edf3; }
-    button.btn-app-delete { color: #ff7b72; border: 1px solid #f85149; }
+    button.btn-app-delete { border: 1px solid #f85149; }
     button:disabled { cursor: not-allowed; opacity: 0.62; }
     input, select, textarea { min-height: var(--control-height); max-width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid var(--border); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font: inherit; }
     :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }

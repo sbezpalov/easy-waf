@@ -55,7 +55,7 @@
     th, td { border-bottom: 1px solid var(--border); padding: 0.5rem; text-align: left; font-size: 0.9rem; }
     button { min-height: var(--control-height); background: var(--accent); color: #fff; border: 1px solid transparent; padding: 0.4rem 0.8rem; border-radius: var(--radius-md); cursor: pointer; font: inherit; }
     button.secondary { background: #21262d; color: #e6edf3; }
-    button.btn-app-delete { color: #ff7b72; border: 1px solid #f85149; }
+    button.btn-app-delete { border: 1px solid #f85149; }
     button:disabled { cursor: not-allowed; opacity: 0.62; }
     input, select, textarea { min-height: var(--control-height); max-width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid var(--border); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font: inherit; }
     :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
@@ -958,7 +958,7 @@
               <label class="form-check" for="waf-basic-enabled"><input id="waf-basic-enabled" type="checkbox" checked aria-describedby="waf-basic-enabled-hint waf-security-msg" /> <span>Basic WAF rules (SQLi / XSS / traversal)</span></label>
               <span class="field-hint" id="waf-basic-enabled-hint">Enable the baseline SQL injection, cross-site scripting and path-traversal rules.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-waf-security-save">Save WAF toggle</button></div>
+            <div class="form-actions"><button type="button" id="btn-waf-security-save">Save WAF toggle</button></div>
           </div>
           <p id="waf-security-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
         </div>
@@ -1016,7 +1016,7 @@
               <textarea id="edge-proxy-protocol" class="mono-input" rows="2" placeholder="192.168.88.1" autocapitalize="none" spellcheck="false" aria-describedby="edge-proxy-protocol-hint edge-network-msg"></textarea>
               <span class="field-hint" id="edge-proxy-protocol-hint">These sources must send a PROXY v1/v2 header on :80/:443, for example a load balancer or NGFW.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-edge-network-save">Save edge network</button></div>
+            <div class="form-actions"><button type="button" id="btn-edge-network-save">Save edge network</button></div>
           </div>
           <p id="edge-network-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
         </div>
@@ -1054,7 +1054,7 @@
               <textarea id="ipbl-fetch-allowed-cidrs" class="mono-input" rows="4" placeholder="192.168.1.0/24&#10;10.0.0.0/8" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-fetch-allowed-cidrs-hint ipbl-fetch-cidrs-msg"></textarea>
               <span class="field-hint" id="ipbl-fetch-allowed-cidrs-hint">One CIDR per line. Only these private ranges may be resolved for internal feed hosts.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button></div>
+            <div class="form-actions"><button type="button" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button></div>
           </div>
           <p id="ipbl-fetch-cidrs-msg" role="status" class="msg" style="margin:0.35rem 0 0"></p>
         </div>
@@ -1170,7 +1170,7 @@
             <textarea id="geoip-countries" class="mono-input" rows="2" placeholder="US, DE" autocapitalize="characters" spellcheck="false" aria-describedby="geoip-countries-hint security-geo-msg"></textarea>
             <span class="field-hint" id="geoip-countries-hint">Countries included in the selected allow or deny policy.</span>
           </div>
-          <div class="form-actions"><button type="button" class="secondary" id="btn-geoip-settings-save">Save GeoIP settings</button></div>
+          <div class="form-actions"><button type="button" id="btn-geoip-settings-save">Save GeoIP settings</button></div>
         </div>
         <p id="security-geo-msg" role="status" class="msg" style="min-height:1rem;margin:0.35rem 0 0"></p>
         <h4>Lookup test</h4>
@@ -1275,7 +1275,7 @@
                 <span class="field-hint" id="cs-ban-reason-hint">Reason recorded with the manual ban decision.</span>
               </div>
             </div>
-            <div class="form-actions"><button type="button" id="btn-cs-ban">Ban IP</button></div>
+            <div class="form-actions"><button type="button" class="danger" id="btn-cs-ban">Ban IP</button></div>
           </div>
           <p id="cs-ban-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
@@ -1373,7 +1373,7 @@
               <select id="system-timezone" required disabled aria-describedby="system-timezone-hint system-timezone-status"></select>
               <span class="field-hint" id="system-timezone-hint">Used for host journals and dates in the panel.</span>
             </div>
-            <div class="form-actions"><button type="submit" class="secondary" id="btn-sys-timezone-save" disabled>Save time zone</button></div>
+            <div class="form-actions"><button type="submit" id="btn-sys-timezone-save" disabled>Save time zone</button></div>
           </form>
           <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
@@ -1392,10 +1392,10 @@
           </div>
           <div class="row" style="flex-wrap:wrap;gap:0.5rem">
             <button type="button" class="secondary" id="btn-sys-apt-check">Check for updates</button>
-            <button type="button" class="secondary" id="btn-sys-apt-upgrade">Install upgrades</button>
-            <button type="button" class="secondary" id="btn-sys-apt-autoremove">Clean up (autoremove)</button>
+            <button type="button" id="btn-sys-apt-upgrade">Install upgrades</button>
+            <button type="button" class="danger" id="btn-sys-apt-autoremove">Clean up (autoremove)</button>
             <button type="button" class="secondary" id="btn-sys-apt-clean">Clean apt cache</button>
-            <button type="button" class="secondary" id="btn-sys-apt-clear-log">Clear log</button>
+            <button type="button" class="danger" id="btn-sys-apt-clear-log">Clear log</button>
             <button type="button" class="secondary" id="btn-sys-apt-last-log">Show saved package log</button>
           </div>
           <p id="sys-apt-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
@@ -1416,8 +1416,8 @@
         <div class="panel" style="max-width:100%">
           <h3>Power</h3>
           <div class="row">
-            <button type="button" class="secondary" id="btn-sys-reboot">Reboot</button>
-            <button type="button" class="secondary" id="btn-sys-shutdown">Shutdown</button>
+            <button type="button" class="danger" id="btn-sys-reboot">Reboot</button>
+            <button type="button" class="danger" id="btn-sys-shutdown">Shutdown</button>
           </div>
           <p id="sys-power-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
         </div>
@@ -1474,7 +1474,7 @@
                 </div>
                 <div class="form-actions">
                   <button type="button" id="mcp-approve">Approve read-only access</button>
-                  <button type="button" class="secondary" id="mcp-deny">Deny access</button>
+                  <button type="button" class="danger" id="mcp-deny">Deny access</button>
                 </div>
               </div>
             </section>
@@ -1621,7 +1621,7 @@
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
-          <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="secondary hidden" id="btn-totp-disable">Turn off</button></div>
+          <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
             <p><code id="totp-secret"></code> · <a id="totp-uri" href="#">otpauth link</a></p>
@@ -1652,7 +1652,7 @@
             <p class="msg dash-note" id="zabbix-firewall-status" role="status"></p>
             <div class="form-actions">
               <button type="button" class="secondary" id="btn-prometheus-save">Save Prometheus toggle</button>
-              <button type="button" class="secondary" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
+              <button type="button" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
             </div>
           </div>
           <p class="dash-note" style="margin-top:0.35rem">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
@@ -1682,7 +1682,7 @@
               <span class="field-hint" id="notify-spike-threshold-hint">Refused requests per 5 minutes; 0 disables this alert.</span>
             </div>
             <div class="form-actions">
-              <button type="button" class="secondary" id="btn-notify-save">Save notifications</button>
+              <button type="button" id="btn-notify-save">Save notifications</button>
               <button type="button" class="secondary" id="btn-notify-test">Send test</button>
             </div>
           </div>
@@ -1750,7 +1750,7 @@
               </div>
             </div>
             <div class="form-actions">
-              <button type="submit" class="secondary" id="btn-policy-matches-refresh">Show matches</button>
+              <button type="submit" id="btn-policy-matches-refresh">Show matches</button>
               <a id="policy-matches-all" href="#logs">All hosts</a>
             </div>
             <span id="policy-matches-status" class="msg dash-note" role="status"></span>
@@ -1813,7 +1813,7 @@
                 <span class="field-hint" id="host-journal-lines-hint">Upper bound for entries in the snapshot.</span>
               </div>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-host-journal-load">Load journal</button></div>
+            <div class="form-actions"><button type="button" id="btn-host-journal-load">Load journal</button></div>
           </div>
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
@@ -2623,7 +2623,7 @@
         (u.must_change_password ? 'must change password' : 'active') + (u.totp_enabled ? ', 2FA on' : '') + '</td><td>' +
         (u.totp_enabled ? '<button type="button" class="secondary pu-2fa" data-user="' + esc(u.username) + '">Reset 2FA</button> ' : '') +
         '<button type="button" class="secondary pu-reset" data-user="' + esc(u.username) + '">Reset password</button> ' +
-        '<button type="button" class="secondary pu-del" data-user="' + esc(u.username) + '">Delete</button></td></tr>').join('') +
+        '<button type="button" class="danger pu-del" data-user="' + esc(u.username) + '">Delete</button></td></tr>').join('') +
       '</tbody></table>';
     box.querySelectorAll('.pu-role').forEach((sel) => {
       sel.onchange = async () => {
@@ -3355,7 +3355,7 @@
       <div class="row" style="margin-top:0.5rem">
         <button type="button" class="secondary pub-up">Move up</button>
         <button type="button" class="secondary pub-down">Move down</button>
-        <button type="button" class="secondary pub-remove">Remove rule</button>
+        <button type="button" class="danger pub-remove">Remove rule</button>
       </div>`;
     row.querySelector('.pub-action').value = rule.action || 'count';
     row.querySelector('.pub-up').onclick = () => {
@@ -3438,7 +3438,7 @@
         <label>Edge token header<br /><input name="path_policy_edge_token_header" class="pr-edge-header" type="text" value="${esc(row.edge_token_header || '')}" placeholder="X-Edge-Token" /></label>
         <label>Edge token<br /><input name="path_policy_edge_token" class="pr-edge-token" type="password" autocomplete="new-password" value="" /></label>
         <label><input name="path_policy_clear_edge_token" class="pr-edge-clear" type="checkbox" /> Clear stored token</label>
-        <button type="button" class="secondary btn-pr-remove">Remove</button>
+        <button type="button" class="danger btn-pr-remove">Remove</button>
       </div>
       <p class="dash-note">${esc(tokenNote)}</p>`;
     wrap.querySelector('.btn-pr-remove').onclick = () => wrap.remove();
@@ -3488,7 +3488,7 @@
       <div class="row" style="align-items:flex-start">
         <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" style="min-width:8rem" /></label>
         <label style="flex:1">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" style="width:100%;min-width:14rem;font-family:monospace;font-size:12px" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
-        <button type="button" class="secondary btn-rp-remove">Remove</button>
+        <button type="button" class="danger btn-rp-remove">Remove</button>
       </div>`;
     wrap.querySelector('.btn-rp-remove').onclick = () => wrap.remove();
     document.getElementById('restricted-rows').appendChild(wrap);
@@ -4177,8 +4177,8 @@
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>
       <a href="#logs?host=${encodeURIComponent(a.public_host)}">Rule matches</a>
       <button type="button" class="secondary btn-app-maint" data-id="${esc(a.id)}" data-on="${a.maintenance ? '1' : ''}">${a.maintenance ? 'End maintenance' : 'Maintenance'}</button>
-      <button type="button" class="secondary btn-app-edit" data-id="${esc(a.id)}">Edit</button>
-      <button type="button" class="secondary btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
+      <button type="button" class="btn-app-edit" data-id="${esc(a.id)}">Edit</button>
+      <button type="button" class="danger btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
     </div>
   </div>
   <div class="row" style="margin:0;align-items:center;gap:0.5rem">
@@ -4403,7 +4403,7 @@
     const head = '<thead><tr><th>SHA</th><th>Created</th><th>Status</th><th>Preview</th><th></th></tr></thead>';
     const body = rows.map((row) => {
       const st = row.is_current ? 'current' : 'previous';
-      const rb = row.is_current ? '' : `<button type="button" class="secondary btn-rollback" data-id="${row.id}" data-sha="${esc(row.sha)}">Rollback</button>`;
+      const rb = row.is_current ? '' : `<button type="button" class="danger btn-rollback" data-id="${row.id}" data-sha="${esc(row.sha)}">Rollback</button>`;
       const prev = esc((row.config_snippet_preview || '').slice(0, 120));
       const dt = esc(formatHostTime(row.created_at));
       const shaFull = row.sha || '';
@@ -4816,7 +4816,7 @@
       if (c.status === 'expiring' || c.status === 'expired') {
         actions.push('<button type="button" data-cert-action="renew">Renew now</button>');
       }
-      actions.push('<button type="button" class="secondary" data-cert-action="delete">Delete</button>');
+      actions.push('<button type="button" class="danger" data-cert-action="delete">Delete</button>');
       const tr = document.createElement('tr');
       tr.innerHTML =
         '<td><code>' + esc(c.primary_domain || '') + '</code></td>' +
@@ -6418,7 +6418,7 @@
       return;
     }
     const escLocal = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    const rows = list.map((e) => `<tr><td><code>${escLocal(e.cidr)}</code></td><td>${escLocal(e.note)}</td><td>${e.enabled ? 'yes' : 'no'}</td><td><button type="button" class="secondary" data-ipbl-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.cidr)}">Delete</button></td></tr>`).join('');
+    const rows = list.map((e) => `<tr><td><code>${escLocal(e.cidr)}</code></td><td>${escLocal(e.note)}</td><td>${e.enabled ? 'yes' : 'no'}</td><td><button type="button" class="danger" data-ipbl-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.cidr)}">Delete</button></td></tr>`).join('');
     box.innerHTML = `<table><thead><tr><th>CIDR</th><th>Note</th><th>Enabled</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('[data-ipbl-del]').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, async () => {
@@ -6475,7 +6475,7 @@
       return;
     }
     const escLocal = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    const rows = list.map((e) => `<tr><td><code>${escLocal(e.cidr)}</code></td><td>${escLocal(e.comment)}</td><td><button type="button" class="secondary" data-ipwl-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.cidr)}">Delete</button></td></tr>`).join('');
+    const rows = list.map((e) => `<tr><td><code>${escLocal(e.cidr)}</code></td><td>${escLocal(e.comment)}</td><td><button type="button" class="danger" data-ipwl-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.cidr)}">Delete</button></td></tr>`).join('');
     box.innerHTML = `<table><thead><tr><th>CIDR</th><th>Comment</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('[data-ipwl-del]').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, async () => {
@@ -6553,7 +6553,7 @@
       return;
     }
     const escLocal = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    const rows = list.map((e) => `<tr><td><code>${escLocal(e.pattern)}</code></td><td>${escLocal(e.comment)}</td><td><button type="button" class="secondary" data-ua-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.pattern)}">Delete</button></td></tr>`).join('');
+    const rows = list.map((e) => `<tr><td><code>${escLocal(e.pattern)}</code></td><td>${escLocal(e.comment)}</td><td><button type="button" class="danger" data-ua-del="${escLocal(e.id)}" data-rule-value="${escLocal(e.pattern)}">Delete</button></td></tr>`).join('');
     box.innerHTML = `<table><thead><tr><th>Pattern</th><th>Comment</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('[data-ua-del]').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, async () => {
@@ -6794,7 +6794,7 @@
       const protectedUser = HOST_PROTECTED_USERNAMES.includes(name);
       const delBtn = protectedUser
         ? '<span class="dash-note" title="Protected account">—</span>'
-        : `<button type="button" class="secondary users-del" data-user="${esc(name)}">Delete</button>`;
+        : `<button type="button" class="danger users-del" data-user="${esc(name)}">Delete</button>`;
       return `<tr>
         <td><code>${esc(name)}</code></td>
         <td>${esc(u.uid || '—')}</td>

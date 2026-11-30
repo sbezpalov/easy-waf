@@ -55,7 +55,7 @@
     const head = '<thead><tr><th>SHA</th><th>Created</th><th>Status</th><th>Preview</th><th></th></tr></thead>';
     const body = rows.map((row) => {
       const st = row.is_current ? 'current' : 'previous';
-      const rb = row.is_current ? '' : `<button type="button" class="secondary btn-rollback" data-id="${row.id}" data-sha="${esc(row.sha)}">Rollback</button>`;
+      const rb = row.is_current ? '' : `<button type="button" class="danger btn-rollback" data-id="${row.id}" data-sha="${esc(row.sha)}">Rollback</button>`;
       const prev = esc((row.config_snippet_preview || '').slice(0, 120));
       const dt = esc(formatHostTime(row.created_at));
       const shaFull = row.sha || '';

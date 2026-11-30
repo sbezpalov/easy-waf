@@ -80,7 +80,7 @@
       const protectedUser = HOST_PROTECTED_USERNAMES.includes(name);
       const delBtn = protectedUser
         ? '<span class="dash-note" title="Protected account">—</span>'
-        : `<button type="button" class="secondary users-del" data-user="${esc(name)}">Delete</button>`;
+        : `<button type="button" class="danger users-del" data-user="${esc(name)}">Delete</button>`;
       return `<tr>
         <td><code>${esc(name)}</code></td>
         <td>${esc(u.uid || '—')}</td>

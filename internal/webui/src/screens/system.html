@@ -47,7 +47,7 @@
               <select id="system-timezone" required disabled aria-describedby="system-timezone-hint system-timezone-status"></select>
               <span class="field-hint" id="system-timezone-hint">Used for host journals and dates in the panel.</span>
             </div>
-            <div class="form-actions"><button type="submit" class="secondary" id="btn-sys-timezone-save" disabled>Save time zone</button></div>
+            <div class="form-actions"><button type="submit" id="btn-sys-timezone-save" disabled>Save time zone</button></div>
           </form>
           <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
@@ -66,10 +66,10 @@
           </div>
           <div class="row" style="flex-wrap:wrap;gap:0.5rem">
             <button type="button" class="secondary" id="btn-sys-apt-check">Check for updates</button>
-            <button type="button" class="secondary" id="btn-sys-apt-upgrade">Install upgrades</button>
-            <button type="button" class="secondary" id="btn-sys-apt-autoremove">Clean up (autoremove)</button>
+            <button type="button" id="btn-sys-apt-upgrade">Install upgrades</button>
+            <button type="button" class="danger" id="btn-sys-apt-autoremove">Clean up (autoremove)</button>
             <button type="button" class="secondary" id="btn-sys-apt-clean">Clean apt cache</button>
-            <button type="button" class="secondary" id="btn-sys-apt-clear-log">Clear log</button>
+            <button type="button" class="danger" id="btn-sys-apt-clear-log">Clear log</button>
             <button type="button" class="secondary" id="btn-sys-apt-last-log">Show saved package log</button>
           </div>
           <p id="sys-apt-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
@@ -90,8 +90,8 @@
         <div class="panel" style="max-width:100%">
           <h3>Power</h3>
           <div class="row">
-            <button type="button" class="secondary" id="btn-sys-reboot">Reboot</button>
-            <button type="button" class="secondary" id="btn-sys-shutdown">Shutdown</button>
+            <button type="button" class="danger" id="btn-sys-reboot">Reboot</button>
+            <button type="button" class="danger" id="btn-sys-shutdown">Shutdown</button>
           </div>
           <p id="sys-power-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
         </div>

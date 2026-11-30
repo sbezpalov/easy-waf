@@ -24,7 +24,7 @@
               <label class="form-check" for="waf-basic-enabled"><input id="waf-basic-enabled" type="checkbox" checked aria-describedby="waf-basic-enabled-hint waf-security-msg" /> <span>Basic WAF rules (SQLi / XSS / traversal)</span></label>
               <span class="field-hint" id="waf-basic-enabled-hint">Enable the baseline SQL injection, cross-site scripting and path-traversal rules.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-waf-security-save">Save WAF toggle</button></div>
+            <div class="form-actions"><button type="button" id="btn-waf-security-save">Save WAF toggle</button></div>
           </div>
           <p id="waf-security-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
         </div>
@@ -82,7 +82,7 @@
               <textarea id="edge-proxy-protocol" class="mono-input" rows="2" placeholder="192.168.88.1" autocapitalize="none" spellcheck="false" aria-describedby="edge-proxy-protocol-hint edge-network-msg"></textarea>
               <span class="field-hint" id="edge-proxy-protocol-hint">These sources must send a PROXY v1/v2 header on :80/:443, for example a load balancer or NGFW.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-edge-network-save">Save edge network</button></div>
+            <div class="form-actions"><button type="button" id="btn-edge-network-save">Save edge network</button></div>
           </div>
           <p id="edge-network-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
         </div>
@@ -120,7 +120,7 @@
               <textarea id="ipbl-fetch-allowed-cidrs" class="mono-input" rows="4" placeholder="192.168.1.0/24&#10;10.0.0.0/8" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-fetch-allowed-cidrs-hint ipbl-fetch-cidrs-msg"></textarea>
               <span class="field-hint" id="ipbl-fetch-allowed-cidrs-hint">One CIDR per line. Only these private ranges may be resolved for internal feed hosts.</span>
             </div>
-            <div class="form-actions"><button type="button" class="secondary" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button></div>
+            <div class="form-actions"><button type="button" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button></div>
           </div>
           <p id="ipbl-fetch-cidrs-msg" role="status" class="msg" style="margin:0.35rem 0 0"></p>
         </div>
@@ -236,7 +236,7 @@
             <textarea id="geoip-countries" class="mono-input" rows="2" placeholder="US, DE" autocapitalize="characters" spellcheck="false" aria-describedby="geoip-countries-hint security-geo-msg"></textarea>
             <span class="field-hint" id="geoip-countries-hint">Countries included in the selected allow or deny policy.</span>
           </div>
-          <div class="form-actions"><button type="button" class="secondary" id="btn-geoip-settings-save">Save GeoIP settings</button></div>
+          <div class="form-actions"><button type="button" id="btn-geoip-settings-save">Save GeoIP settings</button></div>
         </div>
         <p id="security-geo-msg" role="status" class="msg" style="min-height:1rem;margin:0.35rem 0 0"></p>
         <h4>Lookup test</h4>

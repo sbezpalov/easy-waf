@@ -370,7 +370,7 @@
       if (c.status === 'expiring' || c.status === 'expired') {
         actions.push('<button type="button" data-cert-action="renew">Renew now</button>');
       }
-      actions.push('<button type="button" class="secondary" data-cert-action="delete">Delete</button>');
+      actions.push('<button type="button" class="danger" data-cert-action="delete">Delete</button>');
       const tr = document.createElement('tr');
       tr.innerHTML =
         '<td><code>' + esc(c.primary_domain || '') + '</code></td>' +

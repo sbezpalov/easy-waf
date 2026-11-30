@@ -676,7 +676,7 @@
       <div class="row" style="margin-top:0.5rem">
         <button type="button" class="secondary pub-up">Move up</button>
         <button type="button" class="secondary pub-down">Move down</button>
-        <button type="button" class="secondary pub-remove">Remove rule</button>
+        <button type="button" class="danger pub-remove">Remove rule</button>
       </div>`;
     row.querySelector('.pub-action').value = rule.action || 'count';
     row.querySelector('.pub-up').onclick = () => {
@@ -759,7 +759,7 @@
         <label>Edge token header<br /><input name="path_policy_edge_token_header" class="pr-edge-header" type="text" value="${esc(row.edge_token_header || '')}" placeholder="X-Edge-Token" /></label>
         <label>Edge token<br /><input name="path_policy_edge_token" class="pr-edge-token" type="password" autocomplete="new-password" value="" /></label>
         <label><input name="path_policy_clear_edge_token" class="pr-edge-clear" type="checkbox" /> Clear stored token</label>
-        <button type="button" class="secondary btn-pr-remove">Remove</button>
+        <button type="button" class="danger btn-pr-remove">Remove</button>
       </div>
       <p class="dash-note">${esc(tokenNote)}</p>`;
     wrap.querySelector('.btn-pr-remove').onclick = () => wrap.remove();
@@ -809,7 +809,7 @@
       <div class="row" style="align-items:flex-start">
         <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" style="min-width:8rem" /></label>
         <label style="flex:1">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" style="width:100%;min-width:14rem;font-family:monospace;font-size:12px" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
-        <button type="button" class="secondary btn-rp-remove">Remove</button>
+        <button type="button" class="danger btn-rp-remove">Remove</button>
       </div>`;
     wrap.querySelector('.btn-rp-remove').onclick = () => wrap.remove();
     document.getElementById('restricted-rows').appendChild(wrap);
@@ -1498,8 +1498,8 @@
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>
       <a href="#logs?host=${encodeURIComponent(a.public_host)}">Rule matches</a>
       <button type="button" class="secondary btn-app-maint" data-id="${esc(a.id)}" data-on="${a.maintenance ? '1' : ''}">${a.maintenance ? 'End maintenance' : 'Maintenance'}</button>
-      <button type="button" class="secondary btn-app-edit" data-id="${esc(a.id)}">Edit</button>
-      <button type="button" class="secondary btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
+      <button type="button" class="btn-app-edit" data-id="${esc(a.id)}">Edit</button>
+      <button type="button" class="danger btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
     </div>
   </div>
   <div class="row" style="margin:0;align-items:center;gap:0.5rem">
