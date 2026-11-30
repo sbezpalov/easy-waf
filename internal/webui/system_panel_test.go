@@ -162,7 +162,8 @@ async function run() {
   const mounts = el('sys-disk-mounts').innerHTML;
   assert.ok(mounts.includes('Disk /: 1.0 GB used of 2.0 GB (50%) · 1.0 GB free'),
     'mount usage line renders');
-  assert.ok(mounts.includes('disk-bar-fill'), 'usage bar renders');
+  assert.ok(mounts.includes('<progress class="disk-bar" max="100" value="50" aria-label="Disk / usage">50%</progress>'),
+    'usage bar renders as an accessible progress element without inline styles');
   assert.equal(el('sys-disk-mounts').attrs.role, 'status');
   assert.equal(el('sys-disk-reclaim').textContent,
     'Package cache: 512.0 MB · Removable packages: 3');

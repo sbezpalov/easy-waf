@@ -284,10 +284,11 @@ each region moves; do not delete coverage merely because markers change.
 
 ### 4. Reduce inline styles
 
-Move repeated presentation into generated CSS classes. Only after inline style
-usage reaches zero may a separate CSP change propose removing
-`style-src 'unsafe-inline'`. That hardening is desirable but is not coupled to
-the source split.
+Move repeated presentation into generated CSS classes. Inline style attributes
+and direct `style` assignments are now absent from the source and generated
+page; the computed disk percentage uses the native `<progress>` value instead.
+A separate CSP change may now remove `style-src 'unsafe-inline'`. That hardening
+is desirable but is not coupled to the source split.
 
 ### 5. Consider external assets separately
 

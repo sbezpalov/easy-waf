@@ -682,7 +682,7 @@ func TestStageAJavaScriptTemplatesUseNamedClasses(t *testing.T) {
 		`class="row app-card-actions"`,
 		`class="row row--compact app-card-mode"`,
 		`class="app-mode-label"`,
-		`style="width:${Math.min(100, Math.max(0, pct))}%"`,
+		`class="disk-bar${barCls ? ' ' + barCls : ''}" max="100" value="${clampedPct}"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("JavaScript template class contract missing %q", want)
@@ -737,6 +737,28 @@ func TestStageADirectStyleAssignmentsUseClasses(t *testing.T) {
 	} {
 		if strings.Contains(html, inline) {
 			t.Errorf("renderer still uses direct inline style %q", inline)
+		}
+	}
+}
+
+func TestStageAInlineStylesRemoved(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, forbidden := range []string{"style=", ".style."} {
+		if strings.Contains(html, forbidden) {
+			t.Errorf("generated page still contains inline styling %q", forbidden)
+		}
+	}
+	for _, want := range []string{
+		`<progress class="disk-bar${barCls ? ' ' + barCls : ''}" max="100" value="${clampedPct}"`,
+		`.disk-bar::-webkit-progress-value`,
+		`.disk-bar::-moz-progress-bar`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("native disk progress contract missing %q", want)
 		}
 	}
 }
