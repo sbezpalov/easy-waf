@@ -53,8 +53,7 @@
     const status = document.getElementById('acme-configuration-status');
     if (!status) return;
     if (!settings) {
-      status.textContent = 'Saved ACME configuration has not loaded. Automatic renewal readiness is unknown.';
-      status.className = 'warn';
+      setStatusMessage(status, 'Saved ACME configuration has not loaded. Automatic renewal readiness is unknown.', 'warning');
       return;
     }
     const warnings = [];
@@ -64,9 +63,8 @@
     if (settings.acme_staging) {
       warnings.push('Staging is enabled: new and renewed ACME certificates will not be trusted by browsers.');
     }
-    status.textContent = 'Saved ACME configuration: ' + (warnings.length ? warnings.join(' ') :
-      'Production ACME configured. Individual certificates can still select staging.');
-    status.className = warnings.length ? 'warn' : 'dash-note';
+    setStatusMessage(status, 'Saved ACME configuration: ' + (warnings.length ? warnings.join(' ') :
+      'Production ACME configured. Individual certificates can still select staging.'), warnings.length ? 'warning' : 'info');
   }
 
   let zabbixFirewallRead = 0;
@@ -130,10 +128,7 @@
       sm.textContent = '';
       sm.className = 'warn';
     }
-    if (cm) {
-      cm.textContent = '';
-      cm.className = 'warn';
-    }
+    setStatusMessage(cm, '');
     setStatusMessage(csm, '');
     renderACMEConfigurationStatus(null);
     cachedSettings = null;
@@ -147,9 +142,10 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
-      [sm, cm, security].forEach((message) => {
+      [sm, security].forEach((message) => {
         if (message) message.textContent = 'Could not load settings. Use the load button on this page to retry.';
       });
+      setStatusMessage(cm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(csm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       return;
     }
@@ -310,7 +306,7 @@
     const msg = document.getElementById('cert-dash-msg');
     const tbody = document.getElementById('cert-table-body');
     if (!msg || !tbody) return;
-    msg.textContent = '';
+    setStatusMessage(msg, '');
     const counters = {total: 'total', valid: 'valid', expiring: 'expiring_soon', expired: 'expired'};
     for (const id of Object.keys(counters)) document.getElementById('cert-sum-' + id).textContent = '—';
     tbody.innerHTML = '<tr><td colspan="6" class="dash-note">Loading…</td></tr>';
@@ -333,9 +329,8 @@
     } catch (err) {
       if (generation !== certInventoryGeneration) return;
       tbody.innerHTML = '';
-      msg.className = 'warn';
-      msg.textContent = 'Certificate inventory unavailable. Use Refresh list to retry.' +
-        (err instanceof SyntaxError ? '' : ' ' + err.message);
+      setStatusMessage(msg, 'Certificate inventory unavailable. Use Refresh list to retry.' +
+        (err instanceof SyntaxError ? '' : ' ' + err.message), 'error');
       return;
     }
     if (generation !== certInventoryGeneration) return;
@@ -395,8 +390,7 @@
       } else if (!response.ok) {
         const message = await apiMessage(response);
         const status = document.getElementById('cert-dash-msg');
-        status.className = 'warn';
-        status.textContent = message;
+        setStatusMessage(status, message, 'error');
         toast(message, 'err');
         return;
       } else {
@@ -1386,16 +1380,13 @@
 
   document.getElementById('btn-acme-settings-save').onclick = async () => {
     const msg = document.getElementById('certs-settings-msg');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     if (!cachedSettings) {
-      if (msg) msg.textContent = 'Load saved settings on this page before saving.';
+      setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning');
       return;
     }
     if (!document.getElementById('acme-email').checkValidity()) {
-      if (msg) msg.textContent = 'Enter a valid email address.';
+      setStatusMessage(msg, 'Enter a valid email address.', 'warning');
       return;
     }
     const patch = {
@@ -1406,12 +1397,9 @@
     if (r.ok) {
       cachedSettings = await r.json();
       renderACMEConfigurationStatus(cachedSettings);
-      if (msg) {
-        msg.textContent = 'ACME saved.';
-        msg.className = 'ok';
-      }
-    } else if (msg) {
-      msg.textContent = await r.text();
+      setStatusMessage(msg, 'ACME saved.', 'success');
+    } else {
+      setStatusMessage(msg, await r.text(), 'error');
     }
   };
 

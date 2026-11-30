@@ -141,8 +141,11 @@ async function run() {
   const status=get('acme-configuration-status');
   if(['offline','rejected','malformed','incomplete'].includes(scenario)) {
    assert.match(status.textContent,/unknown|not loaded/i);
-   assert.equal(status.className,'warn');
+   assert.equal(status['data-state'],'warning');
+   assert.equal(status.role,'status');
    assert.match(get('certs-settings-msg').textContent,/could not load settings/i);
+   assert.equal(get('certs-settings-msg')['data-state'],'error');
+   assert.equal(get('certs-settings-msg').role,'alert');
    assert.match(get('settings-msg').textContent,/could not load settings/i);
    assert.equal(get('cs-settings-msg')['data-state'],'error');
    assert.equal(get('cs-settings-msg').role,'alert');
@@ -152,8 +155,8 @@ async function run() {
   assert.equal(get('acme-staging').checked,settings.acme_staging);
   if(scenario.startsWith('missing'))assert.match(status.textContent,/issuance and renewal are paused.*email/i);
   if(settings.acme_staging)assert.match(status.textContent,/staging.*not.*trusted/i);
-  if(scenario==='production') {assert.match(status.textContent,/production/i);assert.doesNotMatch(status.textContent,/healthy|running|paused/i);assert.equal(status.className,'dash-note');}
-  else assert.equal(status.className,'warn');
+  if(scenario==='production') {assert.match(status.textContent,/production/i);assert.doesNotMatch(status.textContent,/healthy|running|paused/i);assert.equal(status['data-state'],'info');}
+  else assert.equal(status['data-state'],'warning');
   assert.doesNotMatch(status.textContent,/@|<script/);
  }
  for(const scenario of ['production','staging','missing','rejected','invalid']) {
@@ -168,12 +171,13 @@ async function run() {
    assert.deepEqual(JSON.parse(init.body),{acme_email:'ops@example.test',acme_staging:false});
    return {ok:scenario!=='rejected',json:async()=>persisted,text:async()=> 'fixture rejection'};};
   await get('btn-acme-settings-save').onclick();
-  if(scenario==='invalid') {assert.equal(calls,0);assert.match(get('certs-settings-msg').textContent,/valid email/i);continue;}
+  if(scenario==='invalid') {assert.equal(calls,0);assert.match(get('certs-settings-msg').textContent,/valid email/i);assert.equal(get('certs-settings-msg')['data-state'],'warning');continue;}
   assert.equal(calls,1);
   const status=get('acme-configuration-status');
-  if(scenario==='rejected') {assert.match(get('certs-settings-msg').textContent,/fixture rejection/);assert.match(status.textContent,/staging/i);continue;}
+  if(scenario==='rejected') {assert.match(get('certs-settings-msg').textContent,/fixture rejection/);assert.equal(get('certs-settings-msg')['data-state'],'error');assert.equal(get('certs-settings-msg').role,'alert');assert.match(status.textContent,/staging/i);continue;}
   assert.equal(get('certs-settings-msg').textContent,'ACME saved.');
-  assert.equal(get('certs-settings-msg').className,'ok');
+  assert.equal(get('certs-settings-msg')['data-state'],'success');
+  assert.equal(get('certs-settings-msg').role,'status');
   if(scenario==='missing')assert.match(status.textContent,/paused/i);
   else assert.match(status.textContent,scenario==='staging'?/staging/i:/production/i);
  }

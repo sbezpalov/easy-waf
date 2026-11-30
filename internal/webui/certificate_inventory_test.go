@@ -115,10 +115,15 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 const elements = new Map();
 function element(id) {
-  if (!elements.has(id)) elements.set(id, {appendChild(row) {this.innerHTML += row.innerHTML;}});
+  if (!elements.has(id)) elements.set(id, {
+    setAttribute(key, value){this[key]=value;}, removeAttribute(key){delete this[key];},
+    appendChild(row) {this.innerHTML += row.innerHTML;}});
   return elements.get(id);
 }
 const ctx = vm.createContext({document:{getElementById:element,createElement:()=>({})}, hdr:()=>({})});
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), ctx);
 const start = page.indexOf('  let certInventoryGeneration'), end = page.indexOf('  function decisionsCount',start);
 assert.ok(start >= 0 && end > start);
 vm.runInContext(page.slice(start,end),ctx);
@@ -139,6 +144,8 @@ async function run() {
     element('cert-sum-total').textContent = '12';
     await ctx.loadCertDashboard();
     assert.match(element('cert-dash-msg').textContent,/inventory unavailable/);
+    assert.equal(element('cert-dash-msg')['data-state'],'error');
+    assert.equal(element('cert-dash-msg').role,'alert');
     assert.equal(element('cert-table-body').innerHTML,'');
     assert.equal(element('cert-sum-total').textContent,'—');
   }
@@ -148,6 +155,8 @@ async function run() {
   ctx.fetch = async()=>success(empty);
   await ctx.loadCertDashboard();
   assert.equal(element('cert-dash-msg').textContent,'');
+  assert.equal(element('cert-dash-msg')['data-state'],undefined);
+  assert.equal(element('cert-dash-msg').role,'status');
   assert.equal(element('cert-sum-total').textContent,'0');
   assert.match(element('cert-table-body').innerHTML,/No certificates yet/);
   const certificate = {id:'cert/123', primary_domain:'app.example'};
@@ -188,6 +197,8 @@ async function run() {
   await ctx.runCertificateAction(button,certificate);
   assert.equal(calls.length,1);
   assert.equal(element('cert-dash-msg').textContent,'Certificate is in use.');
+  assert.equal(element('cert-dash-msg')['data-state'],'error');
+  assert.equal(element('cert-dash-msg').role,'alert');
   outcome = {ok:true,status:204};
   await ctx.runCertificateAction(button,certificate);
   assert.deepEqual(notices.at(-1),['Certificate deleted for app.example.','ok']);
