@@ -14,7 +14,7 @@
         <div class="panel panel--wide">
           <h3>Profile presets</h3>
           <p><small>Reference for <strong>Applications</strong> → profile dropdown. Data from <code>GET /api/v1/profiles</code>.</small></p>
-          <div id="profiles-doc" class="dash-note" style="color:#e6edf3">Open this tab to load presets…</div>
+          <div id="profiles-doc" class="dash-note dash-note--value">Open this tab to load presets…</div>
         </div>
 
         <div class="panel panel--wide">
@@ -191,7 +191,7 @@
 
         <h3>GeoIP</h3>
         <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>
-        <p id="geoip-providers-note" class="dash-note" style="margin-top:0.25rem"></p>
+        <p id="geoip-providers-note" class="dash-note dash-note--tight"></p>
         <div class="form-stack">
           <div class="form-field">
             <label class="form-check" for="geoip-enabled"><input id="geoip-enabled" type="checkbox" aria-describedby="geoip-enabled-hint security-geo-msg" /> <span>Enable GeoIP in HAProxy (batch map)</span></label>

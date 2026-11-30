@@ -605,6 +605,46 @@ func TestStageAShorthandMarginsUseNamedClasses(t *testing.T) {
 	}
 }
 
+func TestStageAStaticPresentationStylesUseClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.row--spaced { gap: var(--space-6); }`,
+		`.panel--wrap { overflow-wrap: anywhere; }`,
+		`.dash-stat--small { font-size: var(--text-md); }`,
+		`.dash-note--tight { margin-top: var(--space-1); }`,
+		`.dash-note--preline { white-space: pre-line; }`,
+		`.net-overview { color: var(--color-text); white-space: pre-wrap; max-height: 50vh; overflow: auto; }`,
+		`<div id="profiles-doc" class="dash-note dash-note--value">`,
+		`<p id="geoip-providers-note" class="dash-note dash-note--tight"></p>`,
+		`aria-label="Network overview" class="msg dash-note net-overview">`,
+		`<div class="row row--start row--spaced">`,
+		`<section class="panel panel--wide panel--wrap" aria-labelledby="about-build-title">`,
+		`<p id="profile-help" class="dash-note dash-note--preline" aria-live="polite">`,
+		`<div class="dash-stat dash-stat--small" id="dash-version">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("static presentation class contract missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`style="color:#e6edf3"`,
+		`style="margin-top:0.25rem"`,
+		`style="white-space:pre-wrap;max-height:50vh;overflow:auto"`,
+		`style="gap:1.5rem"`,
+		`style="overflow-wrap:anywhere"`,
+		`style="white-space:pre-line"`,
+		`style="font-size:1rem"`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("element still uses static inline presentation %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

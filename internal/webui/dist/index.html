@@ -69,11 +69,13 @@
     .row--compact { gap: var(--space-2); }
     .row--tight { gap: var(--space-1); }
     .row--start { align-items: flex-start; }
+    .row--spaced { gap: var(--space-6); }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
     .panel--wide { max-width: 100%; }
     .panel--narrow { max-width: 42rem; }
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
+    .panel--wrap { overflow-wrap: anywhere; }
     .subsection-heading { margin-top: 1.25rem; }
     .form-subheading { margin: 0.9rem 0 0.3rem; }
     .summary-heading { margin: 0.3rem 0; }
@@ -85,6 +87,9 @@
     .table-scroll--compact { margin-top: 0.35rem; }
     .msg--form { margin: var(--space-2) 0 0; }
     .msg--form-compact { margin: 0.35rem 0 0; }
+    .dash-stat--small { font-size: var(--text-md); }
+    .dash-note--tight { margin-top: var(--space-1); }
+    .dash-note--preline { white-space: pre-line; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -93,7 +98,7 @@
     .msg[data-state="error"] { color: var(--color-danger); }
     .msg--reserved { min-height: 1rem; }
     .msg--compact { margin-top: 0.35rem; }
-    .net-overview { color: var(--color-text); }
+    .net-overview { color: var(--color-text); white-space: pre-wrap; max-height: 50vh; overflow: auto; }
     .disk-bar-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 0.25rem; }
     .disk-bar-fill { height: 100%; background: #3fb950; border-radius: 4px; transition: width 0.2s; }
     .disk-bar-fill.warn { background: #d29922; }
@@ -592,7 +597,7 @@
           <div class="dash-card"><h3>IP blacklist</h3><div class="dash-stat" id="dash-ipbl-stat">Unknown</div><div class="dash-note">local entries · external sources</div></div>
           <div class="dash-card"><h3>HAProxy request rate</h3><div class="dash-stat" id="dash-req-rate">Unknown</div><div class="dash-note">runtime stats · requests/s</div></div>
           <div class="dash-card"><h3>HAProxy sessions</h3><div class="dash-stat" id="dash-active-sessions">Unknown</div><div class="dash-note">runtime stats · auto-refresh 10s</div></div>
-          <div class="dash-card"><h3>API version</h3><div class="dash-stat" id="dash-version" style="font-size:1rem">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
+          <div class="dash-card"><h3>API version</h3><div class="dash-stat dash-stat--small" id="dash-version">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
         </div>
         </section>
         <div id="dash-sec-overview-wrap" class="panel panel--wide panel--spaced">
@@ -758,7 +763,7 @@
               <option value="custom" class="hidden">Custom (existing configuration)</option>
             </select><span id="app-security-mode-help" class="field-hint">Default home posture: all layers except GeoIP.</span></div>
           </div>
-          <p id="profile-help" class="dash-note" aria-live="polite" style="white-space:pre-line">Select a profile to see its defaults.</p>
+          <p id="profile-help" class="dash-note dash-note--preline" aria-live="polite">Select a profile to see its defaults.</p>
           <p class="dash-note">A saved preset describes intended configuration. Applied and runtime state are reported separately.</p>
         </section>
 
@@ -982,7 +987,7 @@
         <div class="panel panel--wide">
           <h3>Profile presets</h3>
           <p><small>Reference for <strong>Applications</strong> → profile dropdown. Data from <code>GET /api/v1/profiles</code>.</small></p>
-          <div id="profiles-doc" class="dash-note" style="color:#e6edf3">Open this tab to load presets…</div>
+          <div id="profiles-doc" class="dash-note dash-note--value">Open this tab to load presets…</div>
         </div>
 
         <div class="panel panel--wide">
@@ -1159,7 +1164,7 @@
 
         <h3>GeoIP</h3>
         <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>
-        <p id="geoip-providers-note" class="dash-note" style="margin-top:0.25rem"></p>
+        <p id="geoip-providers-note" class="dash-note dash-note--tight"></p>
         <div class="form-stack">
           <div class="form-field">
             <label class="form-check" for="geoip-enabled"><input id="geoip-enabled" type="checkbox" aria-describedby="geoip-enabled-hint security-geo-msg" /> <span>Enable GeoIP in HAProxy (batch map)</span></label>
@@ -1534,7 +1539,7 @@
         </div>
         <div class="panel panel--wide">
           <h3>Overview</h3>
-          <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="msg dash-note net-overview" style="white-space:pre-wrap;max-height:50vh;overflow:auto">Loading…</div>
+          <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="msg dash-note net-overview">Loading…</div>
         </div>
         <div class="panel panel--wide">
           <h3>Netplan <small>(Advanced)</small></h3>
@@ -1752,7 +1757,7 @@
             <span id="blocked-total" class="msg dash-note" role="status"></span>
           </div>
           <p id="blocked-err" class="msg msg--reserved" role="status"></p>
-          <div class="row row--start" style="gap:1.5rem">
+          <div class="row row--start row--spaced">
             <div><h4 class="summary-heading">By rule</h4><table><tbody id="blocked-rules"></tbody></table></div>
             <div><h4 class="summary-heading">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
             <div><h4 class="summary-heading">Top hosts</h4><table><tbody id="blocked-hosts"></tbody></table></div>
@@ -1908,7 +1913,7 @@
           </div>
         </div>
         <p id="about-status" class="dash-note msg" role="status"></p>
-        <section class="panel panel--wide" style="overflow-wrap:anywhere" aria-labelledby="about-build-title">
+        <section class="panel panel--wide panel--wrap" aria-labelledby="about-build-title">
           <h3 id="about-build-title">Product and build</h3>
           <dl>
             <dt>Running product version</dt><dd><code id="about-version">Unavailable</code></dd>
