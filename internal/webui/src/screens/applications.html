@@ -163,7 +163,11 @@
           </div>
         </div>
         <h4>Path exposure</h4>
-        <p><small>Leave this on <strong>profile default</strong> to keep a policy you did not edit. The <code>ha-mcp</code> profile then installs its preset (allowlist, Authorization on <code>/api/mcp</code>, a long SSE timeout). See the <a href="https://github.com/sbezpalov/easy-waf/blob/main/docs/HA-MCP.md">Home Assistant MCP guide</a>. Restricted paths and profile block lists still apply.</small></p>
+        <p class="dash-note">Profile default keeps a policy you did not edit; restricted paths and profile block lists still apply.</p>
+        <details id="app-path-profile-help" class="section-help">
+          <summary>Home Assistant MCP profile defaults</summary>
+          <p>The <code>ha-mcp</code> profile installs its preset (allowlist, Authorization on <code>/api/mcp</code>, a long SSE timeout). See the <a href="https://github.com/sbezpalov/easy-waf/blob/main/docs/HA-MCP.md">Home Assistant MCP guide</a>.</p>
+        </details>
         <div class="publication-fields">
           <div class="form-field">
             <label for="path-mode">Mode</label>
@@ -193,15 +197,27 @@
         <div id="path-rules"></div>
         <div class="row"><button type="button" class="secondary" id="btn-path-rule-add">Add path rule</button></div>
         <h4>Publication rules</h4>
-        <p><small>Rules run from top to bottom. All specified conditions must match. Count records a match and continues. Block returns 403. Pass ends this list and continues with the remaining security checks.</small></p>
+        <p class="dash-note">Rules run from top to bottom and all specified conditions must match.</p>
+        <details id="app-publication-rules-help" class="section-help">
+          <summary>Count, block and pass behavior</summary>
+          <p>Count records a match and continues. Block returns 403. Pass ends this list and continues with the remaining security checks.</p>
+        </details>
         <div id="publication-rules" aria-label="Ordered publication rules"></div>
         <div class="row"><button type="button" class="secondary" id="btn-publication-rule-add">Add publication rule</button></div>
         <h4>Restricted paths</h4>
-        <p><small>Optionally limit a URL prefix to specific IPs/CIDRs. Restricting Home Assistant <code>/api</code> also restricts <code>/api/websocket</code> and can block the web UI, Companion and external API clients. New applications have no automatic LAN restriction. One CIDR per line.</small></p>
+        <p class="dash-note">Optionally limit a URL prefix to specific IPs/CIDRs, one per line.</p>
+        <details id="app-restricted-paths-help" class="section-help">
+          <summary>Home Assistant API restriction warning</summary>
+          <p>Restricting Home Assistant <code>/api</code> also restricts <code>/api/websocket</code> and can block the web UI, Companion and external API clients. New applications have no automatic LAN restriction.</p>
+        </details>
         <div id="restricted-rows"></div>
         <div class="row"><button type="button" class="secondary" id="btn-rp-add">Add restriction</button></div>
         <h4>Request bodies</h4>
-        <p><small>Leave empty to use the profile. A limit also refuses bodies of unknown length (chunked uploads), and blocking multipart breaks file uploads outside the allowed paths. This reduces exposure to request-parsing flaws; it does not replace patching.</small></p>
+        <p class="dash-note">Leave empty to use the profile request-body policy.</p>
+        <details id="app-request-bodies-help" class="section-help">
+          <summary>Request-body limit and multipart effects</summary>
+          <p>A limit also refuses bodies of unknown length (chunked uploads), and blocking multipart breaks file uploads outside the allowed paths. This reduces exposure to request-parsing flaws; it does not replace patching.</p>
+        </details>
         <div class="publication-fields">
           <div class="form-field">
             <label for="body-max-mib">Max body, MiB (0 = no limit)</label>

@@ -199,7 +199,11 @@
         <p id="ua-msg" role="status" class="msg"></p>
 
         <h3 id="security-geoip-title" class="section-scroll-target" tabindex="-1">GeoIP</h3>
-        <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>
+        <p class="dash-note dash-note--flush">Sync / Apply resolve blacklist CIDRs to countries when GeoIP is enabled.</p>
+        <details id="security-geoip-provider-help" class="section-help">
+          <summary>GeoIP provider setup</summary>
+          <p><strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</p>
+        </details>
         <p id="geoip-providers-note" class="dash-note dash-note--tight"></p>
         <div class="form-stack">
           <div class="form-field">

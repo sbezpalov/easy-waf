@@ -10,7 +10,7 @@
     button.btn-app-delete { border: 1px solid #f85149; }
     button:disabled { cursor: not-allowed; opacity: 0.62; }
     input, select, textarea { min-height: var(--control-height); max-width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid var(--border); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font: inherit; }
-    :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
     .skip-link {
       position: fixed; left: var(--space-3); top: var(--space-3); z-index: 200;
       transform: translateY(-200%); padding: var(--space-2) var(--space-3);
@@ -155,6 +155,9 @@
       padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel);
     }
     .section-scroll-target { scroll-margin-top: var(--space-4); }
+    .section-help { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+    .section-help summary { cursor: pointer; color: var(--color-text); font-weight: 600; }
+    .section-help p { margin: var(--space-2) 0 0; }
     .freshness { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
     .dash-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin-top: var(--space-3);

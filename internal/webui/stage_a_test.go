@@ -785,6 +785,44 @@ func TestStageADashboardOperationsGrid(t *testing.T) {
 	}
 }
 
+func TestStageAProgressiveDisclosure(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible`,
+		`.section-help {`,
+		`<details id="security-geoip-provider-help" class="section-help">`,
+		`<details id="app-path-profile-help" class="section-help">`,
+		`<details id="app-publication-rules-help" class="section-help">`,
+		`<details id="app-restricted-paths-help" class="section-help">`,
+		`<details id="app-request-bodies-help" class="section-help">`,
+		`<summary>GeoIP provider setup</summary>`,
+		`<summary>Home Assistant API restriction warning</summary>`,
+		`GEOIP_IPINFO_TOKEN`,
+		`Pass ends this list and continues with the remaining security checks.`,
+		`can block the web UI, Companion and external API clients`,
+		`it does not replace patching`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("progressive disclosure contract missing %q", want)
+		}
+	}
+	for _, formerLead := range []string{
+		`<p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries.`,
+		`<p><small>Leave this on <strong>profile default</strong>`,
+		`<p><small>Rules run from top to bottom.`,
+		`<p><small>Optionally limit a URL prefix to specific IPs/CIDRs.`,
+		`<p><small>Leave empty to use the profile.`,
+	} {
+		if strings.Contains(html, formerLead) {
+			t.Errorf("dense instructional lead remains %q", formerLead)
+		}
+	}
+}
+
 func TestStageASectionNavigation(t *testing.T) {
 	page, err := Assets.ReadFile("dist/index.html")
 	if err != nil {
