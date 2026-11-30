@@ -1,0 +1,160 @@
+# Web UI UX audit
+
+Static source audit of the management panel: all 13 screens in
+`internal/webui/src/screens/`, the document shell, `styles/tokens.css`,
+`styles/application.css`, and the behavior modules in `src/scripts/`.
+No runtime rendering was used; every finding cites the source it comes from.
+The sign-in / enrollment / password screens were already redesigned in commit
+`6ec9ea2` and are excluded except where they share global patterns.
+
+## Inventory
+
+| Metric | Value |
+|---|---|
+| Screens | 13 (`dashboard`, `applications`, `certificates`, `security`, `crowdsec`, `fail2ban`, `system`, `network`, `users`, `edge-changes`, `settings`, `events-audit`, `mcp`, `about`) |
+| Inline `style="…"` attributes in screen markup | 196 (worst: `security.html` 36, `crowdsec.html` 26, `applications.html` 21, `dashboard.html` 19) |
+| `stateView(...)` loading/empty/error helper | Defined in `renderers.js`, adopted only in `geoip-settings.js` (11 calls) and `totp.js` (5 calls) |
+| Form layout systems in use | 3: `.row` + wrapping `<label>`, `.form-field` grid (publication flow), `.journal-controls` |
+| Responsive breakpoints | 2 (`768px`, `420px`), plus `prefers-reduced-motion` |
+| `panel max-width` default | `52rem`, overridden inline to `100%` in ~30 places |
+
+## P0 — confirmed defects
+
+### F1. Destructive button renders as a positive green action
+
+`screens/system.html:22`: `<button type="button" class="danger" id="mgmt-identity-remove">Remove DNS identity</button>`.
+`application.css` has no `button.danger` rule (only `button.modal-ok-danger`
+and `button.btn-app-delete`), so the button inherits the default green accent
+background. A destructive action must not share the primary-action color.
+
+## P1 — consistency and semantics
+
+### F2. One amber class carries every message semantics
+
+Nearly every screen reports outcomes into `<p class="warn">` (`*-msg`,
+`*-status`): success, failure, and progress all render in the same warning
+amber. Live-region roles are inconsistent too: some messages have
+`role="status"`, some `role="alert"`, some none. Introduce one semantic
+message component (`info` / `success` / `warning` / `error`, mapped to
+existing tokens) or route feedback through the existing toast host, and set
+`role`/`aria-live` by severity.
+
+### F3. Page header pattern exists only on Dashboard
+
+`dashboard.html` uses `.page-header` with title, description, freshness
+(`aria-live`) and a Refresh action. All other screens place Refresh buttons
+in ad-hoc `.row`s, and none show when their data was loaded. Generalize the
+Dashboard header as the shared screen header, including the freshness slot.
+
+### F4. Loading/empty/error states are not systematic
+
+`stateView` is used only by GeoIP settings and auth code. Application cards,
+panel users, local accounts, revisions, CrowdSec decisions, Fail2Ban jails,
+blocked requests, and the audit log render bare containers with no empty
+state and per-screen ad-hoc error text. Adopt `stateView` (already styled,
+with `data-state` semantics) as the default for every list/table region.
+
+### F5. Read-only mode is explained only on Dashboard
+
+`viewer-banner` exists only in `dashboard.html`; `totp.js` toggles just that
+one element. On every other tab a viewer simply sees controls disappear with
+no explanation. Move the banner into the shared shell (next to the header or
+at the top of `#main-content`).
+
+### F6. Decorative glyphs in screen titles are announced by screen readers
+
+Screen `<h2>` titles carry raw unicode glyphs (`◇ ▤ ◎ ⚑ ⛔ ▦ ⇄ ☺ ⚙ ✎ ◈`)
+without `aria-hidden`, unlike the sidebar links that already hide theirs.
+The same glyph `◇` denotes both Applications and MCP. Either drop the glyphs
+(titles already have text) or wrap them in `aria-hidden="true"` spans and
+make the set unique per screen.
+
+### F7. Three competing form layout systems
+
+Most screens use `.row` flex rows with inputs wrapped in labels, the
+publication flow uses `.form-field` grid with explicit `for`/`id` and
+hint/error slots, and the journal uses `.journal-controls`. Label
+association, spacing, and control widths differ per screen; many widths are
+inline styles. Standardize on the `.form-field` pattern (it already has the
+best accessibility contract) and port the remaining forms to it screen by
+screen.
+
+### F8. No primary/secondary action hierarchy inside a screen
+
+Security alone shows many green primary buttons at once (Save WAF toggle,
+Save edge network, Add to blacklist, Add to allowlist, Add pattern, Save
+GeoIP settings, plus list editors). Within each panel exactly one action
+should be primary; everything else secondary. Dangerous actions use the
+danger style (see F1).
+
+## P2 — layout, scrolling, responsive
+
+### F9. Inline styles instead of layout classes
+
+196 inline styles across screens, including ~30 `max-width:100%` panel
+overrides that prove the `.panel` default (`52rem`) is wrong for full-width
+sections. Replace with named classes (`panel--wide`, `mono-input`,
+`actions-row`, …). This is the same work as Phase 4 of
+`docs/WEBUI_MAINTAINABILITY.md`; schedule them together.
+
+### F10. Long ungrouped vertical scroll on key screens
+
+Dashboard stacks seven full-width panels (attention, overview cards, saved
+policy, edge state, services, diagnostics, backends, published apps) with no
+grouping or anchors; Events & audit stacks four large sections; Security is
+one 163-line column. On wide screens use two-column section grids where the
+content allows it, keep the "needs attention" signal first, and consider
+in-page anchors for the longest screens.
+
+### F11. Touch targets exclude secondary buttons and inputs
+
+The `768px` media query raises `min-height` to `--touch-target` only for
+`.app-content button:not(.secondary)` (plus a few shell buttons). Most
+on-screen actions are `.secondary`, so they stay at 36 px, below the 44 px
+touch recommendation; inputs stay at 36 px as well. Include secondary
+buttons and form controls in the touch-target rule.
+
+### F12. Table overflow handling is uneven
+
+Some panels set `overflow-x:auto` inline, `.table-scroll` is used once
+(`about.html`), and several dynamic tables (`#users-table`, `#pu-table`,
+`#revisions-table`, dashboard runtime tables) have no scroll wrapper at all.
+Wide tables such as Blocked requests (6 columns) will clip or stretch the
+layout on narrow screens. Wrap every data table in `.table-scroll` by
+default.
+
+### F13. Dense instructional copy competes with the controls
+
+Security and the application advanced section place long multi-sentence
+technical paragraphs before the controls they describe. Move secondary
+explanations into `<details>` blocks or per-field `field-hint`s, keeping one
+short lead sentence per section.
+
+### F14. Data table readability
+
+Numeric columns (days left, counts, rates) are left-aligned, headers are not
+sticky, and only the audit log has incremental loading ("Load more").
+Right-align numeric columns and give the blocked-requests table a row limit
+consistent with the audit log.
+
+## P3 — minor
+
+- No print stylesheet (events/audit exports would benefit; low priority).
+- Dark-only color scheme is a deliberate appliance choice; document it, no
+  action needed.
+- `about.html` uses an unstyled `<dl>`; acceptable, revisit with the shared
+  typography pass.
+
+## Roadmap
+
+| Step | Contents | Verification |
+|---|---|---|
+| UX-0 quick wins | F1 danger rule, F6 glyph hiding, F11 touch targets, F12 table wrappers, F5 global viewer banner | `go generate`, webui node behavior tests, stage contract tests |
+| UX-1 feedback semantics | F2 message component, F4 `stateView` adoption per module | extend existing node harness per module |
+| UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
+| UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
+
+Completed earlier: sign-in/enrollment/password redesign (`6ec9ea2`), the
+module split and transitional-fragment retirement documented in
+`docs/WEBUI_MAINTAINABILITY.md`.
