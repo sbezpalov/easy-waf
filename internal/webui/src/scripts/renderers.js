@@ -173,10 +173,8 @@
         value.className = 'credential-value';
         value.textContent = 'Hidden until revealed';
         const status = document.createElement('p');
-        status.className = 'dash-note';
-        status.setAttribute('role', 'status');
-        status.setAttribute('aria-live', 'polite');
-        status.textContent = 'Reveal or copy it, store it securely, then acknowledge below.';
+        status.className = 'dash-note msg';
+        setStatusMessage(status, 'Reveal or copy it, store it securely, then acknowledge below.', 'info');
         credentialBox.appendChild(label);
         credentialBox.appendChild(value);
         credentialBox.appendChild(status);
@@ -200,9 +198,9 @@
         copy.onclick = async () => {
           try {
             await navigator.clipboard.writeText(secret);
-            status.textContent = 'Copied. Store the password securely before closing this dialog.';
+            setStatusMessage(status, 'Copied. Store the password securely before closing this dialog.', 'success');
           } catch (_) {
-            status.textContent = 'Copy failed. Reveal the password and copy it manually.';
+            setStatusMessage(status, 'Copy failed. Reveal the password and copy it manually.', 'error');
           }
         };
         const saved = document.createElement('button');

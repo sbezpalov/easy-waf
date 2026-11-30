@@ -607,7 +607,7 @@
         <h2><span aria-hidden="true">◇ </span>Applications</h2>
         <p><small>Per-hostname <strong>security layers</strong> (WAF, GeoIP, CrowdSec, …). Application changes apply automatically by default. For pending changes, use <a href="#config">Edge changes</a> → <strong>Apply HAProxy</strong>.</small></p>
         <div id="apps-pending-banner" class="apps-pending-banner hidden" data-state="pending" role="status" aria-live="polite">
-          <span id="apps-edge-state"></span> <a href="#config">Open Edge changes</a>
+          <span id="apps-edge-state" class="msg"></span> <a href="#config">Open Edge changes</a>
         </div>
         <div class="row">
           <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
@@ -657,7 +657,7 @@
               <span class="field-error" id="certificate-error"></span>
             </div>
           </div>
-          <p id="app-cert-status" class="certificate-status" data-state="unknown" aria-live="polite">Certificate readiness has not loaded.</p>
+          <p id="app-cert-status" class="certificate-status" role="status" data-state="unknown" aria-live="polite">Certificate readiness has not loaded.</p>
           <div class="publication-actions">
             <button type="button" class="secondary" id="btn-app-cert-refresh">Refresh certificates</button>
             <button type="button" class="secondary" id="btn-app-cert-create-toggle" aria-expanded="false" aria-controls="app-cert-create-panel">Create certificate</button>
@@ -684,7 +684,7 @@
             <div class="publication-actions" style="margin-top:var(--space-3)">
               <button type="button" id="btn-app-cert-create">Create certificate &amp; request issuance</button>
             </div>
-            <p id="app-cert-create-status" class="certificate-status" aria-live="polite"></p>
+            <p id="app-cert-create-status" class="certificate-status" role="status" aria-live="polite"></p>
           </div>
         </section>
 
@@ -1293,7 +1293,7 @@
 
       <div id="tab-config" class="tab-panel">
         <h2><span aria-hidden="true">⚙ </span>Edge changes</h2>
-        <p id="config-edge-state" role="status">Checking the applied configuration…</p>
+        <p id="config-edge-state" role="status" class="msg" data-state="info">Checking the applied configuration…</p>
         <p><small>Apply renders from the database, validates with <code>haproxy -c</code>, writes the live config, and records a revision.</small></p>
         <div class="row">
           <button id="apply">Apply HAProxy</button>
@@ -1723,10 +1723,8 @@
         value.className = 'credential-value';
         value.textContent = 'Hidden until revealed';
         const status = document.createElement('p');
-        status.className = 'dash-note';
-        status.setAttribute('role', 'status');
-        status.setAttribute('aria-live', 'polite');
-        status.textContent = 'Reveal or copy it, store it securely, then acknowledge below.';
+        status.className = 'dash-note msg';
+        setStatusMessage(status, 'Reveal or copy it, store it securely, then acknowledge below.', 'info');
         credentialBox.appendChild(label);
         credentialBox.appendChild(value);
         credentialBox.appendChild(status);
@@ -1750,9 +1748,9 @@
         copy.onclick = async () => {
           try {
             await navigator.clipboard.writeText(secret);
-            status.textContent = 'Copied. Store the password securely before closing this dialog.';
+            setStatusMessage(status, 'Copied. Store the password securely before closing this dialog.', 'success');
           } catch (_) {
-            status.textContent = 'Copy failed. Reveal the password and copy it manually.';
+            setStatusMessage(status, 'Copy failed. Reveal the password and copy it manually.', 'error');
           }
         };
         const saved = document.createElement('button');
@@ -2120,7 +2118,7 @@
     }
     for (const id of ['apps-edge-state', 'config-edge-state']) {
       const el = document.getElementById(id);
-      if (el) el.textContent = message;
+      setStatusMessage(el, message, on === false ? 'success' : 'warning');
     }
   }
 
@@ -2361,6 +2359,7 @@
     document.getElementById('app-cert-fullchain').value = '';
     document.getElementById('app-cert-key').value = '';
     document.getElementById('app-cert-create-status').textContent = '';
+    setCertificateStatusState(document.getElementById('app-cert-create-status'), '');
     document.getElementById('app-cert-create-panel').classList.add('hidden');
     document.getElementById('btn-app-cert-create-toggle').setAttribute('aria-expanded', 'false');
     document.getElementById('app-advanced').open = false;
@@ -3204,6 +3203,14 @@
     return status === 'ready' && hasKey && hasCertificate ? 'ready' : 'unavailable';
   }
 
+  function setCertificateStatusState(el, state) {
+    if (!el) return;
+    if (state) el.dataset.state = state;
+    else delete el.dataset.state;
+    el.setAttribute('role', state === 'failed' ? 'alert' : 'status');
+    el.setAttribute('aria-live', state === 'failed' ? 'assertive' : 'polite');
+  }
+
   function selectedPublicationCertificate() {
     const id = (document.getElementById('app-cert') || {}).value || '';
     return appCertificatesCache.find((certificate) => certificate.id === id) || null;
@@ -3214,13 +3221,13 @@
     const listenMode = (document.getElementById('listen-mode') || {}).value || 'https_only';
     if (!status) return;
     if (listenMode === 'http_only') {
-      status.dataset.state = 'ready';
+      setCertificateStatusState(status, 'ready');
       status.textContent = 'A certificate is not required for intentional HTTP-only publication.';
       return;
     }
     const certificate = selectedPublicationCertificate();
     const state = certificatePublicationState(certificate);
-    status.dataset.state = state;
+    setCertificateStatusState(status, state);
     if (!certificate) {
       status.textContent = 'Choose a ready certificate, or create one below. The application is not saved without it.';
     } else if (state === 'ready') {
@@ -3312,14 +3319,14 @@
     const key = (document.getElementById('app-cert-key') || {}).value.trim();
     if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(domain) || !domain.includes('.')) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Enter a lowercase DNS hostname before creating the certificate.';
       }
       return null;
     }
     if (mode === 'manual' && (!fullchain || !key)) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Manual certificates require both full chain and private key paths.';
       }
       return null;
@@ -3334,7 +3341,7 @@
       body.pem_key_path = key;
     }
     if (output) {
-      output.dataset.state = 'pending';
+      setCertificateStatusState(output, 'pending');
       output.textContent = 'Creating certificate metadata…';
     }
     let createdResponse;
@@ -3342,14 +3349,14 @@
       createdResponse = await fetch('/api/v1/certificates', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
     } catch (_) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Certificate was not created because the API is unavailable. Your input is still available.';
       }
       return null;
     }
     if (!createdResponse.ok) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Certificate was not created: ' + await apiMessage(createdResponse);
       }
       return null;
@@ -3362,7 +3369,7 @@
         issueResponse = await fetch('/api/v1/certificates/' + encodeURIComponent(certificate.id) + '/request-issue', { method: 'POST', headers: hdr(), body: JSON.stringify(issueBody) });
       } catch (_) {
         if (output) {
-          output.dataset.state = 'failed';
+          setCertificateStatusState(output, 'failed');
           output.textContent = 'Certificate metadata was created, but the issuance request could not reach the API. Retry from Certificates.';
         }
         await loadCertOptionsForApps();
@@ -3370,7 +3377,7 @@
       }
       if (!issueResponse.ok) {
         if (output) {
-          output.dataset.state = 'failed';
+          setCertificateStatusState(output, 'failed');
           output.textContent = 'Certificate metadata was created, but issuance was not requested: ' + await apiMessage(issueResponse) + '. Retry from Certificates.';
         }
         await loadCertOptionsForApps();
@@ -3384,7 +3391,7 @@
     syncPublicationCertificateUI();
     if (output) {
       const state = certificatePublicationState(certificate);
-      output.dataset.state = state;
+      setCertificateStatusState(output, state);
       output.textContent = mode === 'manual'
         ? 'Certificate metadata created. Apply will verify the configured files.'
         : 'Issuance requested. Status is ' + state + '; refresh certificates after the ACME worker completes.';
@@ -3405,7 +3412,7 @@
       appCertificatesCache = [];
       const status = document.getElementById('app-cert-status');
       if (status) {
-        status.dataset.state = 'unavailable';
+        setCertificateStatusState(status, 'unavailable');
         status.textContent = 'Certificate inventory is unavailable. Refresh before saving an HTTPS publication.';
       }
       return;

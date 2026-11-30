@@ -93,6 +93,9 @@ const document = {activeElement: null, createElement: tag => new Element(tag), b
 let copied = '';
 const navigator = {clipboard: {writeText: async value => {copied = value}}};
 const context = vm.createContext({document, navigator, console});
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext('let modalSequence = 0;\n' + modalSource + credentialSource, context);
 
 async function credentialScenario() {
@@ -110,6 +113,8 @@ async function credentialScenario() {
   assert.equal(value.textContent, 'Hidden until revealed');
   assert.equal(document.activeElement, reveal);
   assert.equal(box.attributes.role, 'dialog');
+  assert.equal(status.attributes['data-state'], 'info');
+  assert.equal(status.attributes.role, 'status');
 
   const escape = {key: 'Escape', preventDefault() {this.prevented = true}, stopPropagation() {this.stopped = true}};
   overlay.events.keydown(escape);
@@ -126,6 +131,13 @@ async function credentialScenario() {
   await copy.onclick();
   assert.equal(copied, secret);
   assert.match(status.textContent, /Copied/);
+  assert.equal(status.attributes['data-state'], 'success');
+  assert.equal(status.attributes.role, 'status');
+  navigator.clipboard.writeText = async () => {throw Error('clipboard unavailable')};
+  await copy.onclick();
+  assert.match(status.textContent, /Copy failed/);
+  assert.equal(status.attributes['data-state'], 'error');
+  assert.equal(status.attributes.role, 'alert');
   saved.onclick();
   assert.equal(await promise, true);
   assert.equal(value.textContent, '', 'secret must be cleared from detached DOM');

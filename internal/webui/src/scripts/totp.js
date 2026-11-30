@@ -61,6 +61,7 @@
     document.getElementById('app-cert-fullchain').value = '';
     document.getElementById('app-cert-key').value = '';
     document.getElementById('app-cert-create-status').textContent = '';
+    setCertificateStatusState(document.getElementById('app-cert-create-status'), '');
     document.getElementById('app-cert-create-panel').classList.add('hidden');
     document.getElementById('btn-app-cert-create-toggle').setAttribute('aria-expanded', 'false');
     document.getElementById('app-advanced').open = false;
@@ -904,6 +905,14 @@
     return status === 'ready' && hasKey && hasCertificate ? 'ready' : 'unavailable';
   }
 
+  function setCertificateStatusState(el, state) {
+    if (!el) return;
+    if (state) el.dataset.state = state;
+    else delete el.dataset.state;
+    el.setAttribute('role', state === 'failed' ? 'alert' : 'status');
+    el.setAttribute('aria-live', state === 'failed' ? 'assertive' : 'polite');
+  }
+
   function selectedPublicationCertificate() {
     const id = (document.getElementById('app-cert') || {}).value || '';
     return appCertificatesCache.find((certificate) => certificate.id === id) || null;
@@ -914,13 +923,13 @@
     const listenMode = (document.getElementById('listen-mode') || {}).value || 'https_only';
     if (!status) return;
     if (listenMode === 'http_only') {
-      status.dataset.state = 'ready';
+      setCertificateStatusState(status, 'ready');
       status.textContent = 'A certificate is not required for intentional HTTP-only publication.';
       return;
     }
     const certificate = selectedPublicationCertificate();
     const state = certificatePublicationState(certificate);
-    status.dataset.state = state;
+    setCertificateStatusState(status, state);
     if (!certificate) {
       status.textContent = 'Choose a ready certificate, or create one below. The application is not saved without it.';
     } else if (state === 'ready') {
@@ -1012,14 +1021,14 @@
     const key = (document.getElementById('app-cert-key') || {}).value.trim();
     if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(domain) || !domain.includes('.')) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Enter a lowercase DNS hostname before creating the certificate.';
       }
       return null;
     }
     if (mode === 'manual' && (!fullchain || !key)) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Manual certificates require both full chain and private key paths.';
       }
       return null;
@@ -1034,7 +1043,7 @@
       body.pem_key_path = key;
     }
     if (output) {
-      output.dataset.state = 'pending';
+      setCertificateStatusState(output, 'pending');
       output.textContent = 'Creating certificate metadata…';
     }
     let createdResponse;
@@ -1042,14 +1051,14 @@
       createdResponse = await fetch('/api/v1/certificates', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
     } catch (_) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Certificate was not created because the API is unavailable. Your input is still available.';
       }
       return null;
     }
     if (!createdResponse.ok) {
       if (output) {
-        output.dataset.state = 'failed';
+        setCertificateStatusState(output, 'failed');
         output.textContent = 'Certificate was not created: ' + await apiMessage(createdResponse);
       }
       return null;
@@ -1062,7 +1071,7 @@
         issueResponse = await fetch('/api/v1/certificates/' + encodeURIComponent(certificate.id) + '/request-issue', { method: 'POST', headers: hdr(), body: JSON.stringify(issueBody) });
       } catch (_) {
         if (output) {
-          output.dataset.state = 'failed';
+          setCertificateStatusState(output, 'failed');
           output.textContent = 'Certificate metadata was created, but the issuance request could not reach the API. Retry from Certificates.';
         }
         await loadCertOptionsForApps();
@@ -1070,7 +1079,7 @@
       }
       if (!issueResponse.ok) {
         if (output) {
-          output.dataset.state = 'failed';
+          setCertificateStatusState(output, 'failed');
           output.textContent = 'Certificate metadata was created, but issuance was not requested: ' + await apiMessage(issueResponse) + '. Retry from Certificates.';
         }
         await loadCertOptionsForApps();
@@ -1084,7 +1093,7 @@
     syncPublicationCertificateUI();
     if (output) {
       const state = certificatePublicationState(certificate);
-      output.dataset.state = state;
+      setCertificateStatusState(output, state);
       output.textContent = mode === 'manual'
         ? 'Certificate metadata created. Apply will verify the configured files.'
         : 'Issuance requested. Status is ' + state + '; refresh certificates after the ACME worker completes.';
@@ -1105,7 +1114,7 @@
       appCertificatesCache = [];
       const status = document.getElementById('app-cert-status');
       if (status) {
-        status.dataset.state = 'unavailable';
+        setCertificateStatusState(status, 'unavailable');
         status.textContent = 'Certificate inventory is unavailable. Refresh before saving an HTTPS publication.';
       }
       return;

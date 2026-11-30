@@ -17,7 +17,7 @@
     }
     for (const id of ['apps-edge-state', 'config-edge-state']) {
       const el = document.getElementById(id);
-      if (el) el.textContent = message;
+      setStatusMessage(el, message, on === false ? 'success' : 'warning');
     }
   }
 

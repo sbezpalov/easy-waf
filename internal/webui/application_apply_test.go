@@ -42,7 +42,8 @@ const elements = new Map();
 function element(id) {
   if (!elements.has(id)) {
     const classes = new Set();
-    elements.set(id, {value: '', checked: false, disabled: false, textContent: '', dataset: {}, innerHTML: '',
+    elements.set(id, {value: '', checked: false, disabled: false, textContent: '', dataset: {}, innerHTML: '', attrs: {},
+      setAttribute(name, value) {this.attrs[name] = value;}, removeAttribute(name) {delete this.attrs[name];},
       classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name), contains: name => classes.has(name)}});
   }
   return elements.get(id);
@@ -105,6 +106,9 @@ const context = {pendingApply: true, document: {getElementById: element},
   withBodyPolicy: value => value,
   clearAppFormFields: () => {cleared++}, setAppFormCollapsed: on => {if (on) collapsed++}};
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext("const publicationRulesBox = document.getElementById('publication-rules');", context);
 function include(from, until) {
   const start = page.indexOf(from), end = page.indexOf(until, start);
@@ -174,6 +178,8 @@ async function run() {
       'Saved generation 9 is pending. The applied configuration is generation 8.';
     for (const id of ['apps-edge-state', 'config-edge-state']) {
       assert.equal(element(id).textContent, summary);
+      assert.equal(element(id).attrs['data-state'], applied ? 'success' : 'warning');
+      assert.equal(element(id).attrs.role, 'status');
     }
     assert.ok(notices.some(([text, kind]) => kind === 'ok' && (applied ? /applied/i.test(text) : /Apply HAProxy in Edge changes/i.test(text))), 'report actual Apply outcome');
     assert.equal(cleared, scenario.startsWith('save_') ? 1 : 0);
@@ -183,8 +189,10 @@ async function run() {
 if (scenario === 'save_manual') {
   context.renderPersistentEdgeStatus({pending: null, applied_generation: null, saved_generation: 7});
   assert.match(element('config-edge-state').textContent, /unknown.*generation 7/);
+  assert.equal(element('config-edge-state').attrs['data-state'], 'warning');
   context.renderPersistentEdgeStatus(null);
   assert.match(element('config-edge-state').textContent, /unavailable/);
+  assert.equal(element('config-edge-state').attrs['data-state'], 'warning');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

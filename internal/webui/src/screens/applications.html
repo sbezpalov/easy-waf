@@ -2,7 +2,7 @@
         <h2><span aria-hidden="true">◇ </span>Applications</h2>
         <p><small>Per-hostname <strong>security layers</strong> (WAF, GeoIP, CrowdSec, …). Application changes apply automatically by default. For pending changes, use <a href="#config">Edge changes</a> → <strong>Apply HAProxy</strong>.</small></p>
         <div id="apps-pending-banner" class="apps-pending-banner hidden" data-state="pending" role="status" aria-live="polite">
-          <span id="apps-edge-state"></span> <a href="#config">Open Edge changes</a>
+          <span id="apps-edge-state" class="msg"></span> <a href="#config">Open Edge changes</a>
         </div>
         <div class="row">
           <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
@@ -52,7 +52,7 @@
               <span class="field-error" id="certificate-error"></span>
             </div>
           </div>
-          <p id="app-cert-status" class="certificate-status" data-state="unknown" aria-live="polite">Certificate readiness has not loaded.</p>
+          <p id="app-cert-status" class="certificate-status" role="status" data-state="unknown" aria-live="polite">Certificate readiness has not loaded.</p>
           <div class="publication-actions">
             <button type="button" class="secondary" id="btn-app-cert-refresh">Refresh certificates</button>
             <button type="button" class="secondary" id="btn-app-cert-create-toggle" aria-expanded="false" aria-controls="app-cert-create-panel">Create certificate</button>
@@ -79,7 +79,7 @@
             <div class="publication-actions" style="margin-top:var(--space-3)">
               <button type="button" id="btn-app-cert-create">Create certificate &amp; request issuance</button>
             </div>
-            <p id="app-cert-create-status" class="certificate-status" aria-live="polite"></p>
+            <p id="app-cert-create-status" class="certificate-status" role="status" aria-live="polite"></p>
           </div>
         </section>
 

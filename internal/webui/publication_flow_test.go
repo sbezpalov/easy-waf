@@ -68,8 +68,9 @@ assert.ok(start >= 0 && end > start, 'missing publication certificate helpers');
 
 function element(value = '') {
   const classes = new Set();
-  return {value, checked: false, disabled: false, textContent: '', innerHTML: '', options: [],
-    dataset: {}, focus() {this.focused = true},
+  return {value, checked: false, disabled: false, textContent: '', innerHTML: '', options: [], attrs: {},
+    dataset: {}, setAttribute(name, value) {this.attrs[name] = value;},
+    removeAttribute(name) {delete this.attrs[name];}, focus() {this.focused = true},
     classList: {add: x => classes.add(x), remove: x => classes.delete(x),
       toggle: (x, on) => on ? classes.add(x) : classes.delete(x), contains: x => classes.has(x)}};
 }
@@ -120,6 +121,11 @@ async function run() {
   }, null);
   assert.deepEqual(Object.keys(invalid).sort(), ['backend', 'certificate', 'host', 'name', 'port']);
 
+  elements['app-cert-create-status'].dataset.state = 'failed';
+  context.setCertificateStatusState(elements['app-cert-create-status'], '');
+  assert.equal(elements['app-cert-create-status'].dataset.state, undefined, 'clearing removes a stale failure state');
+  assert.equal(elements['app-cert-create-status'].attrs.role, 'status');
+
   await context.createPublicationCertificate();
   assert.equal(calls[0][0], '/api/v1/certificates');
   assert.equal(JSON.parse(calls[0][1].body).primary_domain, 'app.example.com');
@@ -127,11 +133,24 @@ async function run() {
   assert.equal(calls[2][0], '/api/v1/certificates');
   assert.equal(elements['app-cert'].value, 'cert-1');
   assert.match(elements['app-cert-create-status'].textContent, /pending|requested/i);
+  assert.equal(elements['app-cert-create-status'].dataset.state, 'pending');
+  assert.equal(elements['app-cert-create-status'].attrs.role, 'status');
   assert.match(elements['app-cert-status'].textContent, /not saved|pending/i);
+  assert.equal(elements['app-cert-status'].dataset.state, 'pending');
+  assert.equal(elements['app-cert-status'].attrs['aria-live'], 'polite');
+
+  elements['app-cert'].value = 'cert-1';
+  vm.runInContext("appCertificatesCache[0].acme_status = 'failed'; appCertificatesCache[0].last_error = 'denied'", context);
+  context.syncPublicationCertificateUI();
+  assert.equal(elements['app-cert-status'].dataset.state, 'failed');
+  assert.equal(elements['app-cert-status'].attrs.role, 'alert');
+  assert.equal(elements['app-cert-status'].attrs['aria-live'], 'assertive');
 
   context.fetch = async () => { throw Error('offline') };
   await context.loadCertOptionsForApps();
   assert.equal(elements['app-cert-status'].dataset.state, 'unavailable');
+  assert.equal(elements['app-cert-status'].attrs.role, 'status');
+  assert.equal(elements['app-cert-status'].attrs['aria-live'], 'polite');
   assert.match(elements['app-cert-status'].textContent, /unavailable/i);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
