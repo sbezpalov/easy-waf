@@ -673,7 +673,7 @@
         <label>Header<br /><input type="text" class="pub-header" value="${esc(match.header || '')}" placeholder="User-Agent" /></label>
         <label>Header value prefix<br /><input type="text" class="pub-prefix" value="${esc(match.header_prefix || '')}" placeholder="Optional" /></label>
       </div>
-      <div class="row" style="margin-top:0.5rem">
+      <div class="row section-gap-sm">
         <button type="button" class="secondary pub-up">Move up</button>
         <button type="button" class="secondary pub-down">Move down</button>
         <button type="button" class="danger pub-remove">Remove rule</button>
