@@ -123,7 +123,7 @@
     const cm = document.getElementById('certs-settings-msg');
     const csm = document.getElementById('cs-settings-msg');
     const security = document.getElementById('security-settings-status');
-    security.textContent = 'Loading saved settings…';
+    setStatusMessage(security, 'Loading saved settings…', 'info');
     if (sm) {
       sm.textContent = '';
       sm.className = 'warn';
@@ -142,9 +142,8 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
-      [sm, security].forEach((message) => {
-        if (message) message.textContent = 'Could not load settings. Use the load button on this page to retry.';
-      });
+      if (sm) sm.textContent = 'Could not load settings. Use the load button on this page to retry.';
+      setStatusMessage(security, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(cm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(csm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       return;
@@ -193,7 +192,7 @@
       editedSettingsFields.add(field);
       if (field.id === 'geoip-provider') syncGeoIPMaxMindRow();
     }
-    security.textContent = '';
+    setStatusMessage(security, '');
     if (sm) {
       sm.textContent = 'Loaded from server.';
       sm.className = 'ok';
@@ -1430,18 +1429,16 @@
 
   document.getElementById('btn-waf-security-save').onclick = async () => {
     const msg = document.getElementById('waf-security-msg');
-    msg.textContent = '';
-    if (!cachedSettings) { msg.textContent = 'Load saved settings on this page before saving.'; return; }
+    setStatusMessage(msg, '');
+    if (!cachedSettings) { setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning'); return; }
     const patch = { waf_basic_rules_enabled: document.getElementById('waf-basic-enabled').checked };
     const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(patch) });
     if (r.ok) {
       cachedSettings = await r.json();
-      msg.textContent = 'WAF toggle saved.';
-      msg.className = 'ok';
+      setStatusMessage(msg, 'WAF toggle saved.', 'success');
       markPendingApply(true);
     } else {
-      msg.textContent = await r.text();
-      msg.className = 'warn';
+      setStatusMessage(msg, await r.text(), 'error');
     }
   };
 
@@ -1453,27 +1450,25 @@
 
   document.getElementById('btn-edge-network-save').onclick = async () => {
     const msg = document.getElementById('edge-network-msg');
-    msg.textContent = '';
-    msg.className = 'warn';
-    if (!cachedSettings) { msg.textContent = 'Load saved settings on this page before saving.'; return; }
+    setStatusMessage(msg, '');
+    if (!cachedSettings) { setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning'); return; }
     const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(edgeNetworkPatch()) });
     if (r.ok) {
       cachedSettings = await r.json();
       loadEdgeNetworkFromSettings();
-      msg.textContent = 'Edge network saved. Apply HAProxy to use it.';
-      msg.className = 'ok';
+      setStatusMessage(msg, 'Edge network saved. Apply HAProxy to use it.', 'success');
       markPendingApply(true);
     } else {
-      msg.textContent = await r.text();
+      setStatusMessage(msg, await r.text(), 'error');
     }
   };
 
   document.getElementById('btn-geoip-settings-save').onclick = async () => {
     const geoMsg = document.getElementById('security-geo-msg');
-    if (geoMsg) geoMsg.textContent = '';
+    setStatusMessage(geoMsg, '');
     if (!cachedSettings) {
       const t = 'Load saved settings on this page before saving.';
-      if (geoMsg) geoMsg.textContent = t;
+      setStatusMessage(geoMsg, t, 'warning');
       return;
     }
     const patch = {
@@ -1488,16 +1483,10 @@
       cachedSettings = await r.json();
       loadGeoIPFromSettings();
       markPendingApply(true);
-      if (geoMsg) {
-        geoMsg.textContent = 'GeoIP settings saved.';
-        geoMsg.className = 'ok';
-      }
+      setStatusMessage(geoMsg, 'GeoIP settings saved.', 'success');
     } else {
       const err = await r.text();
-      if (geoMsg) {
-        geoMsg.textContent = err;
-        geoMsg.className = 'warn';
-      }
+      setStatusMessage(geoMsg, err, 'error');
     }
   };
 
@@ -1534,10 +1523,10 @@
     const btn = document.getElementById('btn-geoip-upload');
     const file = input && input.files && input.files[0];
     out.textContent = '';
-    if (!file) { msg.textContent = 'Choose a .mmdb or .tar.gz file first.'; return; }
+    if (!file) { setStatusMessage(msg, 'Choose a .mmdb or .tar.gz file first.', 'warning'); return; }
 
     const mb = (file.size / (1024 * 1024)).toFixed(1);
-    msg.textContent = 'Uploading ' + file.name + ' (' + mb + ' MB)…';
+    setStatusMessage(msg, 'Uploading ' + file.name + ' (' + mb + ' MB)…', 'info');
     btn.disabled = true;
     try {
       // Raw body, not multipart: the server detects .mmdb vs .tar.gz from the
@@ -1552,20 +1541,21 @@
       try { data = JSON.parse(txt); } catch { /* keep raw text */ }
       out.textContent = data ? JSON.stringify(data, null, 2) : txt;
       if (!r.ok) {
-        msg.textContent = 'Upload rejected — the previous database is still active.';
+        setStatusMessage(msg, 'Upload rejected — the previous database is still active.', 'error');
         return;
       }
       const pathEl = document.getElementById('geoip-mmdb-path');
       if (pathEl && data && data.path) pathEl.value = data.path;
-      msg.textContent =
+      setStatusMessage(msg,
         'Installed ' + (data && data.database_type ? data.database_type : 'database') +
         (data && data.reloaded
           ? ' — live now, lookup cache cleared.'
-          : ' — press "Save GeoIP settings" to activate this path.');
+          : ' — press "Save GeoIP settings" to activate this path.'),
+        data && data.reloaded ? 'success' : 'warning');
       input.value = '';
       await refreshGeoIPProvidersNote();
     } catch (e) {
-      msg.textContent = 'Upload failed: ' + e;
+      setStatusMessage(msg, 'Upload failed: ' + e, 'error');
     } finally {
       btn.disabled = false;
     }

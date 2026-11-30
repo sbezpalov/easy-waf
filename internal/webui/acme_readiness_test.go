@@ -137,6 +137,7 @@ async function run() {
   };
   const loading=c.loadSettingsPanel();
   assert.match(get('acme-configuration-status').textContent,/unknown|not loaded/i);
+  assert.equal(get('security-settings-status')['data-state'],'info');
   resolve();await loading;
   const status=get('acme-configuration-status');
   if(['offline','rejected','malformed','incomplete'].includes(scenario)) {
@@ -149,8 +150,11 @@ async function run() {
    assert.match(get('settings-msg').textContent,/could not load settings/i);
    assert.equal(get('cs-settings-msg')['data-state'],'error');
    assert.equal(get('cs-settings-msg').role,'alert');
+   assert.equal(get('security-settings-status')['data-state'],'error');
+   assert.equal(get('security-settings-status').role,'alert');
    continue;
   }
+  assert.equal(get('security-settings-status')['data-state'],undefined);
   assert.equal(get('acme-email').value,settings.acme_email);
   assert.equal(get('acme-staging').checked,settings.acme_staging);
   if(scenario.startsWith('missing'))assert.match(status.textContent,/issuance and renewal are paused.*email/i);

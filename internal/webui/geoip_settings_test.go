@@ -33,7 +33,7 @@ const geoIPSettingsTest = `
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
-const start = page.indexOf("  document.getElementById('btn-geoip-settings-save').onclick");
+const start = page.indexOf("  document.getElementById('btn-waf-security-save').onclick");
 const end = page.indexOf("  document.getElementById('btn-certs').onclick", start);
 assert.ok(start >= 0 && end > start, 'GeoIP settings region is missing');
 const elements = {};
@@ -41,6 +41,7 @@ const requests = [], calls = [], listeners = {};
 let responder = async () => ({ok: true, status: 200, text: async () => '', json: async () => null});
 const el = id => elements[id] ||= {
   textContent: '', value: '', checked: false, className: '', disabled: false,
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   files: [], addEventListener: (n, fn) => {listeners[n] = fn},
 };
 const context = {
@@ -49,6 +50,8 @@ const context = {
   syncGeoIPMaxMindRow: () => calls.push('sync-row'),
   refreshGeoIPProvidersNote: async () => calls.push('providers-note'),
   loadGeoIPFromSettings: () => calls.push('load-settings'),
+  loadEdgeNetworkFromSettings: () => calls.push('load-edge'),
+  edgeNetworkPatch: () => ({listen_ipv6: true}),
   markPendingApply: v => calls.push('pending:' + v),
   hdr: (extra) => extra || {'X-Test': '1'},
   fetch: (url, opts = {}) => {
@@ -58,15 +61,42 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 const save = el('btn-geoip-settings-save'), validate = el('btn-geoip-validate-mm'),
   upload = el('btn-geoip-upload'), lookup = el('btn-geoip-lookup');
 const last = () => requests[requests.length - 1];
 
 async function run() {
+  const waf = el('btn-waf-security-save'), edge = el('btn-edge-network-save');
+  await waf.onclick();
+  assert.equal(el('waf-security-msg')['data-state'], 'warning');
+  assert.equal(requests.length, 0, 'WAF save requires loaded settings');
+  context.cachedSettings = {};
+  responder = async () => ({ok: true, status: 200, text: async () => '', json: async () => ({saved: true})});
+  await waf.onclick();
+  assert.equal(el('waf-security-msg').textContent, 'WAF toggle saved.');
+  assert.equal(el('waf-security-msg')['data-state'], 'success');
+
+  requests.length = 0;
+  context.cachedSettings = null;
+  await edge.onclick();
+  assert.equal(el('edge-network-msg')['data-state'], 'warning');
+  assert.equal(requests.length, 0, 'edge save requires loaded settings');
+  context.cachedSettings = {};
+  await edge.onclick();
+  assert.equal(el('edge-network-msg').textContent, 'Edge network saved. Apply HAProxy to use it.');
+  assert.equal(el('edge-network-msg')['data-state'], 'success');
+
+  requests.length = 0;
+  context.cachedSettings = null;
   await save.onclick();
   assert.equal(el('security-geo-msg').textContent,
     'Load saved settings on this page before saving.');
+  assert.equal(el('security-geo-msg')['data-state'], 'warning');
+  assert.equal(el('security-geo-msg').role, 'status');
   assert.equal(requests.length, 0, 'save is blocked without cached settings');
 
   context.cachedSettings = {geoip_enabled: false};
@@ -87,13 +117,15 @@ async function run() {
   assert.ok(calls.includes('load-settings'));
   assert.ok(calls.includes('pending:true'));
   assert.equal(el('security-geo-msg').textContent, 'GeoIP settings saved.');
-  assert.equal(el('security-geo-msg').className, 'ok');
+  assert.equal(el('security-geo-msg')['data-state'], 'success');
+  assert.equal(el('security-geo-msg').role, 'status');
 
   responder = async () => ({ok: false, status: 400,
     text: async () => 'bad request', json: async () => null});
   await save.onclick();
   assert.equal(el('security-geo-msg').textContent, 'bad request');
-  assert.equal(el('security-geo-msg').className, 'warn');
+  assert.equal(el('security-geo-msg')['data-state'], 'error');
+  assert.equal(el('security-geo-msg').role, 'alert');
 
   assert.equal(typeof listeners.change, 'function', 'provider change listener bound');
   calls.length = 0;
@@ -116,6 +148,7 @@ async function run() {
   requests.length = 0; calls.length = 0;
   await upload.onclick();
   assert.equal(el('security-geo-msg').textContent, 'Choose a .mmdb or .tar.gz file first.');
+  assert.equal(el('security-geo-msg')['data-state'], 'warning');
 
   el('geoip-mmdb-file').files = [{name: 'db.mmdb', size: 2 * 1024 * 1024}];
   responder = async () => ({ok: true, status: 200,
@@ -128,6 +161,7 @@ async function run() {
   assert.equal(el('geoip-mmdb-path').value, '/opt/db.mmdb');
   assert.equal(el('security-geo-msg').textContent,
     'Installed GeoLite2-City — live now, lookup cache cleared.');
+  assert.equal(el('security-geo-msg')['data-state'], 'success');
   assert.equal(el('geoip-mmdb-file').value, '', 'file input resets after upload');
   assert.ok(calls.includes('providers-note'), 'providers note refreshes after upload');
   assert.equal(el('btn-geoip-upload').disabled, false, 'button re-enables');
@@ -138,6 +172,8 @@ async function run() {
   await upload.onclick();
   assert.equal(el('security-geo-msg').textContent,
     'Upload rejected — the previous database is still active.');
+  assert.equal(el('security-geo-msg')['data-state'], 'error');
+  assert.equal(el('security-geo-msg').role, 'alert');
   assert.equal(el('geoip-lookup-out').textContent, 'not a database');
 
   requests.length = 0;
