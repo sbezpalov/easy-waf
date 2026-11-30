@@ -46,6 +46,7 @@ const ipblDelButtons = [makeDelBtn('data-ipbl-del', 'bl-1', '10.0.0.0/8')];
 const uaDelButtons = [makeDelBtn('data-ua-del', 'ua-1', 'curl/8')];
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
   disabled: false, checked: false,
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   click: () => clicks.push(id), focus: () => focuses.push(id),
   querySelectorAll: sel => sel === '[data-ipbl-del]' ? ipblDelButtons
     : sel === '[data-ua-del]' ? uaDelButtons : []};
@@ -68,6 +69,9 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
@@ -101,6 +105,8 @@ async function run() {
   responder = async () => ({ok: false, status: 400, text: async () => '"nope"'});
   await ipblDelButtons[0].onclick();
   assert.equal(el('ipbl-msg').textContent, 'api-msg:400');
+  assert.equal(el('ipbl-msg')['data-state'], 'error', 'delete failure is an error message');
+  assert.equal(el('ipbl-msg').role, 'alert', 'errors use role=alert');
   assert.deepEqual(toasts[toasts.length - 1], ['api-msg:400', 'err']);
 
   requests.length = 0;
@@ -125,6 +131,8 @@ async function run() {
   assert.equal(requests[0].url, '/api/v1/ipbl/sync');
   assert.equal(requests[0].body, '{}');
   assert.equal(el('ipbl-msg').textContent, 'Sync OK (map updated).');
+  assert.equal(el('ipbl-msg')['data-state'], 'success', 'sync success is green, not amber');
+  assert.equal(el('ipbl-msg').role, 'status');
 
   requests.length = 0;
   await el('btn-ipbl-fetch-cidrs-save').onclick();
@@ -139,7 +147,8 @@ async function run() {
   assert.equal(requests[0].url, '/api/v1/settings');
   assert.equal(requests[0].body, '{"ipbl_fetch_allowed_cidrs":["10.0.0.0/8","192.168.0.0/16"]}');
   assert.equal(el('ipbl-fetch-cidrs-msg').textContent, 'Trusted CIDRs saved.');
-  assert.equal(el('ipbl-fetch-cidrs-msg').className, 'ok');
+  assert.equal(el('ipbl-fetch-cidrs-msg')['data-state'], 'success');
+  assert.equal(el('ipbl-fetch-cidrs-msg').role, 'status');
   assert.equal(cidrsReloads.length, 1, 'textarea reloads from saved settings');
 
   requests.length = 0;

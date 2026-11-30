@@ -68,7 +68,7 @@
           <label>Note <input id="ipbl-note" placeholder="optional reason" /></label>
           <button type="button" id="btn-ipbl-add">Add to blacklist</button>
         </div>
-        <p id="ipbl-msg" class="warn"></p>
+        <p id="ipbl-msg" class="msg"></p>
 
         <div class="panel" style="max-width:42rem;margin-top:1rem">
           <h4>Trusted internal CIDRs for feed fetch</h4>
@@ -79,7 +79,7 @@
           <div class="row" style="margin-top:0.5rem">
             <button type="button" class="secondary" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button>
           </div>
-          <p id="ipbl-fetch-cidrs-msg" class="warn" style="margin:0.35rem 0 0"></p>
+          <p id="ipbl-fetch-cidrs-msg" class="msg" style="margin:0.35rem 0 0"></p>
         </div>
 
         <h3>IP Allowlist</h3>
@@ -95,7 +95,7 @@
           <label>Comment <input id="ipwl-comment" placeholder="optional context" /></label>
           <button type="button" id="btn-ipwl-add">Add to allowlist</button>
         </div>
-        <p id="ipwl-msg" class="warn"></p>
+        <p id="ipwl-msg" class="msg"></p>
 
         <h3>Bot protection</h3>
         <p><small>Blocked UA map is written on <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
@@ -111,7 +111,7 @@
           <label>Comment <input id="ua-comment" placeholder="optional context" /></label>
           <button type="button" id="btn-ua-add">Add pattern</button>
         </div>
-        <p id="ua-msg" class="warn"></p>
+        <p id="ua-msg" class="msg"></p>
 
         <h3>GeoIP</h3>
         <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>

@@ -540,3 +540,14 @@
     }
   }
 
+  // Semantic inline feedback: data-state drives the color (see .msg rules),
+  // errors interrupt politely via role=alert, everything else is a status.
+  function setStatusMessage(el, text, kind) {
+    if (!el) return;
+    el.textContent = text || '';
+    const state = text ? (kind || 'info') : '';
+    if (state) el.setAttribute('data-state', state);
+    else el.removeAttribute('data-state');
+    el.setAttribute('role', state === 'error' ? 'alert' : 'status');
+  }
+
