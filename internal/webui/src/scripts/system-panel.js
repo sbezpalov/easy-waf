@@ -148,8 +148,8 @@
         const free = formatBytes(m.free_bytes);
         const barCls = diskBarClass(pct);
         const path = esc(m.path || '/');
-        return `<div style="margin-bottom:0.5rem">
-          <div style="font-size:13px">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
+        return `<div class="disk-mount">
+          <div class="disk-mount-label">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
           <div class="disk-bar-track"><div class="disk-bar-fill ${barCls}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
         </div>`;
       }).join('') : stateView('empty', 'No disk mount information was returned.');

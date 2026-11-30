@@ -90,6 +90,21 @@
     .dash-stat--small { font-size: var(--text-md); }
     .dash-note--tight { margin-top: var(--space-1); }
     .dash-note--preline { white-space: pre-line; }
+    .revision-preview { font-size: 11px; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row--table-actions { gap: 0.35rem; flex-wrap: wrap; }
+    .backend-servers { font-size: 0.85rem; }
+    .disk-mount { margin-bottom: var(--space-2); }
+    .disk-mount-label { font-size: 13px; }
+    .path-rule { margin-top: var(--space-2); }
+    .rp-row { margin-top: var(--space-2); max-width: 100%; }
+    .rp-prefix { min-width: 8rem; }
+    .rp-cidr-field { flex: 1; }
+    .rp-cidrs { width: 100%; min-width: 14rem; font-family: monospace; font-size: 12px; }
+    .app-badge--maintenance { background: #9a6700; color: #fff; }
+    .app-card-actions { margin: 0; gap: 0.35rem; }
+    .app-card-mode { margin: 0; }
+    .app-mode-label { font-size: 0.82rem; color: var(--muted); }
+    .app-mode-sel { font-size: 0.85rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -3464,7 +3479,6 @@
     const row = rule || {};
     const wrap = document.createElement('div');
     wrap.className = 'path-rule panel';
-    wrap.style.marginTop = '0.5rem';
     const tokenNote = row.edge_token_configured ? 'A token is already stored. Leave the field empty to keep it.' : 'Optional. Stored outside the database and removed before the backend.';
     wrap.innerHTML = `
       <div class="row row--compact row--start">
@@ -3521,12 +3535,10 @@
   function addRestrictedPathRow(prefix, cidrsText) {
     const wrap = document.createElement('div');
     wrap.className = 'rp-row panel';
-    wrap.style.marginTop = '0.5rem';
-    wrap.style.maxWidth = '100%';
     wrap.innerHTML = `
       <div class="row row--start">
-        <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" style="min-width:8rem" /></label>
-        <label style="flex:1">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" style="width:100%;min-width:14rem;font-family:monospace;font-size:12px" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
+        <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" /></label>
+        <label class="rp-cidr-field">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
         <button type="button" class="danger btn-rp-remove">Remove</button>
       </div>`;
     wrap.querySelector('.btn-rp-remove').onclick = () => wrap.remove();
@@ -4210,9 +4222,9 @@
   <div class="app-card-head">
     <div>
       <p class="app-card-title">${esc(a.name)}</p>
-      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge" style="background:#9a6700;color:#fff">MAINTENANCE</span>' : ''}</p>
+      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
     </div>
-    <div class="row" style="margin:0;gap:0.35rem">
+    <div class="row app-card-actions">
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>
       <a href="#logs?host=${encodeURIComponent(a.public_host)}">Rule matches</a>
       <button type="button" class="secondary btn-app-maint" data-id="${esc(a.id)}" data-on="${a.maintenance ? '1' : ''}">${a.maintenance ? 'End maintenance' : 'Maintenance'}</button>
@@ -4220,9 +4232,9 @@
       <button type="button" class="danger btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
     </div>
   </div>
-  <div class="row row--compact" style="margin:0">
-    <label style="font-size:0.82rem;color:var(--muted)">Security mode
-      <select name="application_security_mode" class="app-mode-sel" data-id="${esc(a.id)}" style="font-size:0.85rem">
+  <div class="row row--compact app-card-mode">
+    <label class="app-mode-label">Security mode
+      <select name="application_security_mode" class="app-mode-sel" data-id="${esc(a.id)}">
         <option value="full" ${mode === 'full' ? 'selected' : ''}>Full</option>
         <option value="balanced" ${mode === 'balanced' ? 'selected' : ''}>Balanced</option>
         <option value="trusted-lan" ${mode === 'trusted-lan' ? 'selected' : ''}>Trusted LAN</option>
@@ -4446,7 +4458,7 @@
       const prev = esc((row.config_snippet_preview || '').slice(0, 120));
       const dt = esc(formatHostTime(row.created_at));
       const shaFull = row.sha || '';
-      return `<tr><td><code>${esc(shortSha(shaFull))}</code> ${copyBtn(shaFull)}</td><td>${dt}</td><td>${st}</td><td style="font-size:11px;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(row.config_snippet_preview || '')}">${prev}</td><td>${rb}</td></tr>`;
+      return `<tr><td><code>${esc(shortSha(shaFull))}</code> ${copyBtn(shaFull)}</td><td>${dt}</td><td>${st}</td><td class="revision-preview" title="${esc(row.config_snippet_preview || '')}">${prev}</td><td>${rb}</td></tr>`;
     }).join('');
     box.innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
     box.querySelectorAll('.btn-rollback').forEach((btn) => {
@@ -4863,7 +4875,7 @@
         '<td>' + certStatusPillHTML(c.status || '', certFailedTitle(c)) + '</td>' +
         '<td><code>' + esc(formatHostTime(c.not_after)) + '</code></td>' +
         '<td>' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
-        '<td class="row" style="gap:0.35rem;flex-wrap:wrap">' + actions.join(' ') + '</td>';
+        '<td class="row row--table-actions">' + actions.join(' ') + '</td>';
       tbody.appendChild(tr);
       tr.querySelectorAll('[data-cert-action]').forEach(button => {
         button.onclick = () => runCertificateAction(button, c);
@@ -5497,7 +5509,7 @@
             statusBadge(backendStatus || 'Unknown', backendTone) + '</td><td>' +
             esc(backend.health || 'Unknown') + '</td><td>' +
             (backend.sessions_cur != null ? esc(String(backend.sessions_cur)) : 'Unknown') +
-            '</td><td style="font-size:0.85rem">' + servers + '</td></tr>';
+            '</td><td class="backend-servers">' + servers + '</td></tr>';
         }).join('');
         table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th>Sessions</th><th>Servers</th></tr></thead><tbody>' +
           rows + '</tbody></table></div>';
@@ -7670,8 +7682,8 @@
         const free = formatBytes(m.free_bytes);
         const barCls = diskBarClass(pct);
         const path = esc(m.path || '/');
-        return `<div style="margin-bottom:0.5rem">
-          <div style="font-size:13px">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
+        return `<div class="disk-mount">
+          <div class="disk-mount-label">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
           <div class="disk-bar-track"><div class="disk-bar-fill ${barCls}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
         </div>`;
       }).join('') : stateView('empty', 'No disk mount information was returned.');

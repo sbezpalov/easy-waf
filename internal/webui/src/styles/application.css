@@ -42,6 +42,21 @@
     .dash-stat--small { font-size: var(--text-md); }
     .dash-note--tight { margin-top: var(--space-1); }
     .dash-note--preline { white-space: pre-line; }
+    .revision-preview { font-size: 11px; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row--table-actions { gap: 0.35rem; flex-wrap: wrap; }
+    .backend-servers { font-size: 0.85rem; }
+    .disk-mount { margin-bottom: var(--space-2); }
+    .disk-mount-label { font-size: 13px; }
+    .path-rule { margin-top: var(--space-2); }
+    .rp-row { margin-top: var(--space-2); max-width: 100%; }
+    .rp-prefix { min-width: 8rem; }
+    .rp-cidr-field { flex: 1; }
+    .rp-cidrs { width: 100%; min-width: 14rem; font-family: monospace; font-size: 12px; }
+    .app-badge--maintenance { background: #9a6700; color: #fff; }
+    .app-card-actions { margin: 0; gap: 0.35rem; }
+    .app-card-mode { margin: 0; }
+    .app-mode-label { font-size: 0.82rem; color: var(--muted); }
+    .app-mode-sel { font-size: 0.85rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }

@@ -645,6 +645,66 @@ func TestStageAStaticPresentationStylesUseClasses(t *testing.T) {
 	}
 }
 
+func TestStageAJavaScriptTemplatesUseNamedClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.revision-preview { font-size: 11px; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+		`.row--table-actions { gap: 0.35rem; flex-wrap: wrap; }`,
+		`.backend-servers { font-size: 0.85rem; }`,
+		`.disk-mount { margin-bottom: var(--space-2); }`,
+		`.disk-mount-label { font-size: 13px; }`,
+		`.path-rule { margin-top: var(--space-2); }`,
+		`.rp-row { margin-top: var(--space-2); max-width: 100%; }`,
+		`.rp-prefix { min-width: 8rem; }`,
+		`.rp-cidr-field { flex: 1; }`,
+		`.rp-cidrs { width: 100%; min-width: 14rem; font-family: monospace; font-size: 12px; }`,
+		`.app-badge--maintenance { background: #9a6700; color: #fff; }`,
+		`.app-card-actions { margin: 0; gap: 0.35rem; }`,
+		`.app-card-mode { margin: 0; }`,
+		`.app-mode-label { font-size: 0.82rem; color: var(--muted); }`,
+		`.app-mode-sel { font-size: 0.85rem; }`,
+		`class="rp-cidr-field"`,
+		`<td class="revision-preview" title=`,
+		`<div class="disk-mount">`,
+		`<div class="disk-mount-label">`,
+		`<td class="row row--table-actions">`,
+		`</td><td class="backend-servers">`,
+		`class="app-badge app-badge--maintenance"`,
+		`class="row app-card-actions"`,
+		`class="row row--compact app-card-mode"`,
+		`class="app-mode-label"`,
+		`style="width:${Math.min(100, Math.max(0, pct))}%"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("JavaScript template class contract missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`style="font-size:11px;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"`,
+		`style="gap:0.35rem;flex-wrap:wrap"`,
+		`style="font-size:0.85rem"`,
+		`style="margin-bottom:0.5rem"`,
+		`style="font-size:13px"`,
+		`style="min-width:8rem"`,
+		`style="flex:1"`,
+		`style="width:100%;min-width:14rem;font-family:monospace;font-size:12px"`,
+		`style="background:#9a6700;color:#fff"`,
+		`style="margin:0;gap:0.35rem"`,
+		`style="margin:0"`,
+		`style="font-size:0.82rem;color:var(--muted)"`,
+		`wrap.style.marginTop = '0.5rem'`,
+		`wrap.style.maxWidth = '100%'`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("JavaScript template still uses static inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

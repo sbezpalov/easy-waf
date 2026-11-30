@@ -378,7 +378,7 @@
         '<td>' + certStatusPillHTML(c.status || '', certFailedTitle(c)) + '</td>' +
         '<td><code>' + esc(formatHostTime(c.not_after)) + '</code></td>' +
         '<td>' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
-        '<td class="row" style="gap:0.35rem;flex-wrap:wrap">' + actions.join(' ') + '</td>';
+        '<td class="row row--table-actions">' + actions.join(' ') + '</td>';
       tbody.appendChild(tr);
       tr.querySelectorAll('[data-cert-action]').forEach(button => {
         button.onclick = () => runCertificateAction(button, c);
@@ -1012,7 +1012,7 @@
             statusBadge(backendStatus || 'Unknown', backendTone) + '</td><td>' +
             esc(backend.health || 'Unknown') + '</td><td>' +
             (backend.sessions_cur != null ? esc(String(backend.sessions_cur)) : 'Unknown') +
-            '</td><td style="font-size:0.85rem">' + servers + '</td></tr>';
+            '</td><td class="backend-servers">' + servers + '</td></tr>';
         }).join('');
         table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th>Sessions</th><th>Servers</th></tr></thead><tbody>' +
           rows + '</tbody></table></div>';

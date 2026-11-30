@@ -59,7 +59,7 @@
       const prev = esc((row.config_snippet_preview || '').slice(0, 120));
       const dt = esc(formatHostTime(row.created_at));
       const shaFull = row.sha || '';
-      return `<tr><td><code>${esc(shortSha(shaFull))}</code> ${copyBtn(shaFull)}</td><td>${dt}</td><td>${st}</td><td style="font-size:11px;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(row.config_snippet_preview || '')}">${prev}</td><td>${rb}</td></tr>`;
+      return `<tr><td><code>${esc(shortSha(shaFull))}</code> ${copyBtn(shaFull)}</td><td>${dt}</td><td>${st}</td><td class="revision-preview" title="${esc(row.config_snippet_preview || '')}">${prev}</td><td>${rb}</td></tr>`;
     }).join('');
     box.innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
     box.querySelectorAll('.btn-rollback').forEach((btn) => {

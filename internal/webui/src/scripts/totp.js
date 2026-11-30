@@ -746,7 +746,6 @@
     const row = rule || {};
     const wrap = document.createElement('div');
     wrap.className = 'path-rule panel';
-    wrap.style.marginTop = '0.5rem';
     const tokenNote = row.edge_token_configured ? 'A token is already stored. Leave the field empty to keep it.' : 'Optional. Stored outside the database and removed before the backend.';
     wrap.innerHTML = `
       <div class="row row--compact row--start">
@@ -803,12 +802,10 @@
   function addRestrictedPathRow(prefix, cidrsText) {
     const wrap = document.createElement('div');
     wrap.className = 'rp-row panel';
-    wrap.style.marginTop = '0.5rem';
-    wrap.style.maxWidth = '100%';
     wrap.innerHTML = `
       <div class="row row--start">
-        <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" style="min-width:8rem" /></label>
-        <label style="flex:1">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" style="width:100%;min-width:14rem;font-family:monospace;font-size:12px" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
+        <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" /></label>
+        <label class="rp-cidr-field">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
         <button type="button" class="danger btn-rp-remove">Remove</button>
       </div>`;
     wrap.querySelector('.btn-rp-remove').onclick = () => wrap.remove();
@@ -1492,9 +1489,9 @@
   <div class="app-card-head">
     <div>
       <p class="app-card-title">${esc(a.name)}</p>
-      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge" style="background:#9a6700;color:#fff">MAINTENANCE</span>' : ''}</p>
+      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
     </div>
-    <div class="row" style="margin:0;gap:0.35rem">
+    <div class="row app-card-actions">
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>
       <a href="#logs?host=${encodeURIComponent(a.public_host)}">Rule matches</a>
       <button type="button" class="secondary btn-app-maint" data-id="${esc(a.id)}" data-on="${a.maintenance ? '1' : ''}">${a.maintenance ? 'End maintenance' : 'Maintenance'}</button>
@@ -1502,9 +1499,9 @@
       <button type="button" class="danger btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
     </div>
   </div>
-  <div class="row row--compact" style="margin:0">
-    <label style="font-size:0.82rem;color:var(--muted)">Security mode
-      <select name="application_security_mode" class="app-mode-sel" data-id="${esc(a.id)}" style="font-size:0.85rem">
+  <div class="row row--compact app-card-mode">
+    <label class="app-mode-label">Security mode
+      <select name="application_security_mode" class="app-mode-sel" data-id="${esc(a.id)}">
         <option value="full" ${mode === 'full' ? 'selected' : ''}>Full</option>
         <option value="balanced" ${mode === 'balanced' ? 'selected' : ''}>Balanced</option>
         <option value="trusted-lan" ${mode === 'trusted-lan' ? 'selected' : ''}>Trusted LAN</option>
