@@ -188,12 +188,33 @@ changes.
 
 ## Releases
 
+Use [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for public releases.
+Backwards-compatible fixes, including security and UI fixes, increment PATCH.
+Backwards-compatible features increment MINOR. Breaking changes to public
+interfaces increment MAJOR. Keep each published release tag and its artifacts
+immutable. Publish subsequent fixes under a new version.
+
 Maintainers only: bump [`VERSION`](VERSION), close the `[Unreleased]` section as
 `## [X.Y.Z] - YYYY-MM-DD`, align the version markers in `docs/`, tag `vX.Y.Z`.
 Pushing the tag triggers [`release.yml`](.github/workflows/release.yml), which
 builds the `.deb` and the tarball, publishes `SHA256SUMS` with its cosign signature, marks a
 `-rc` tag as a pre-release, and takes the release notes from the
 matching CHANGELOG section — a missing section fails the build on purpose.
+
+Every distributed build must identify the full Git SHA of its clean source
+checkout. Untagged builds can share a SemVer and DEB version. Track their
+provenance separately and compare Git ancestry and CI for the exact revision.
+For installed builds, verify the running binary against the recorded revision
+or the verified package. A release check also reports a newer green build on
+`main` when the appliance is tracking such builds, even when the package
+version is equal. Installing an untagged build requires operator approval.
+
+Before offering automatic package updates from an untagged channel, assign its
+packages an increasing Debian version distinct from the stable release. For
+example, when the next release is 1.6.2, order candidates as
+`1.6.2~main.42.gabcdef0`, `1.6.2~main.43.g1234567`, then `1.6.2`. Use a
+monotonic channel build number and the abbreviated source SHA. Verify upgrades
+and the transition to the final release with `dpkg --compare-versions`.
 
 ## License
 
