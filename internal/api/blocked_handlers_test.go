@@ -126,3 +126,54 @@ func TestListBlocked(t *testing.T) {
 		t.Fatalf("journal error: %d", rec.Code)
 	}
 }
+
+func TestListBlockedPagination(t *testing.T) {
+	orig := readBlockedJournal
+	t.Cleanup(func() { readBlockedJournal = orig })
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	readBlockedJournal = func(context.Context, time.Time, int) (journal.Sample, error) {
+		return journal.Sample{JSON: strings.Join([]string{
+			journalLine(`203.0.113.9:1 [x] fe_https~ fe_https/<NOSRV> 0/-1/-1/-1/0 403 1 - - PR-- 1/1/0/0/0 0/0 {a.example|sqli} "GET /one HTTP/1.1"`, now),
+			journalLine(`203.0.113.9:2 [x] fe_https~ fe_https/<NOSRV> 0/-1/-1/-1/0 403 1 - - PR-- 1/1/0/0/0 0/0 {a.example|geoip} "GET /two HTTP/1.1"`, now),
+			journalLine(`203.0.113.9:3 [x] fe_https~ fe_https/<NOSRV> 0/-1/-1/-1/0 403 1 - - PR-- 1/1/0/0/0 0/0 {a.example|other} "GET /older HTTP/1.1"`, now.Add(-time.Second)),
+		}, "\n")}, nil
+	}
+	s := &Server{Eng: engine.New("", nil, config.GlobalSettings{})}
+	get := func(query string) (int, blockedResponse) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		s.listBlocked(rec, httptest.NewRequest(http.MethodGet, "/api/v1/security/blocked?"+query, nil))
+		var resp blockedResponse
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec.Code, resp
+	}
+
+	status, first := get("period=1h&limit=2")
+	if status != http.StatusOK || len(first.Events) != 2 || first.Summary.Total != 3 ||
+		!first.HasMore || first.NextBeforeSeq != 2 || first.NextBeforeTime != now.Format(time.RFC3339Nano) {
+		t.Fatalf("unexpected first page: status=%d response=%+v", status, first)
+	}
+	if first.Events[0].Path != "/one" || first.Events[1].Path != "/two" {
+		t.Fatalf("unexpected first-page order: %+v", first.Events)
+	}
+
+	status, second := get("period=1h&limit=2&before_time=" + first.NextBeforeTime + "&before_seq=2")
+	if status != http.StatusOK || len(second.Events) != 1 || second.Events[0].Path != "/older" ||
+		second.Summary.Total != 3 || second.HasMore || second.NextBeforeTime != "" || second.NextBeforeSeq != 0 {
+		t.Fatalf("unexpected second page: status=%d response=%+v", status, second)
+	}
+
+	for _, query := range []string{
+		"before_time=bad",
+		"before_seq=1",
+		"before_time=" + now.Format(time.RFC3339Nano) + "&before_seq=-1",
+	} {
+		if status, _ := get(query); status != http.StatusBadRequest {
+			t.Errorf("query %q: status=%d, want %d", query, status, http.StatusBadRequest)
+		}
+	}
+}

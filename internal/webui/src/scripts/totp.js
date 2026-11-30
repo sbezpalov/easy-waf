@@ -338,7 +338,7 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -560,6 +560,7 @@
 
   document.getElementById('btn-audit-refresh').onclick = () => { loadAuditPage(true); };
   document.getElementById('btn-blocked-refresh').onclick = () => { loadBlocked(); };
+  document.getElementById('btn-blocked-more').onclick = () => { loadBlocked(false); };
   document.getElementById('blocked-period').onchange = () => { loadBlocked(); };
   document.getElementById('policy-matches-filter').onsubmit = (event) => {
     event.preventDefault();

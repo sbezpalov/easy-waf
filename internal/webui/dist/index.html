@@ -1837,6 +1837,9 @@
             </thead>
             <tbody id="blocked-tbody"></tbody>
           </table>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-blocked-more" data-viewer-action="true" disabled>Load more</button>
+          </div>
         </div>
         <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
           <h3 id="policy-matches-title" class="section-scroll-target" tabindex="-1">Publication rule matches</h3>
@@ -3140,7 +3143,7 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -3362,6 +3365,7 @@
 
   document.getElementById('btn-audit-refresh').onclick = () => { loadAuditPage(true); };
   document.getElementById('btn-blocked-refresh').onclick = () => { loadBlocked(); };
+  document.getElementById('btn-blocked-more').onclick = () => { loadBlocked(false); };
   document.getElementById('blocked-period').onchange = () => { loadBlocked(); };
   document.getElementById('policy-matches-filter').onsubmit = (event) => {
     event.preventDefault();
@@ -5061,7 +5065,11 @@
     crowdsec: 'CrowdSec', rate_limit: 'rate limit', unknown_host: 'unknown host',
     bad_request: 'malformed request', other: 'other',
   };
+  const BLOCKED_PAGE = 50;
   let blockedGen = 0;
+  let blockedShown = 0;
+  let blockedBeforeTime = '';
+  let blockedBeforeSeq = 0;
   let policyMatchesGen = 0;
   let hostJournalGen = 0;
   let hostJournalLoaded = false;
@@ -5171,11 +5179,14 @@
     });
   }
 
-  async function loadBlocked() {
+  async function loadBlocked(reset = true) {
     const errEl = document.getElementById('blocked-err');
     const tbody = document.getElementById('blocked-tbody');
+    const moreBtn = document.getElementById('btn-blocked-more');
     if (!tbody || panelFromHash() !== 'logs') return false;
-    const gen = ++blockedGen;
+    if (!reset && (!moreBtn || moreBtn.disabled || !blockedBeforeTime)) return false;
+    if (reset) blockedGen++;
+    const gen = blockedGen;
     const total = document.getElementById('blocked-total');
     const ruleRows = document.getElementById('blocked-rules');
     const ipRows = document.getElementById('blocked-ips');
@@ -5183,44 +5194,58 @@
     const showState = (state, message) => {
       tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
     };
-    setStatusMessage(errEl, '');
-    total.textContent = '';
-    ruleRows.replaceChildren();
-    ipRows.replaceChildren();
-    hostRows.replaceChildren();
-    showState('loading', 'Loading blocked requests…');
-    const period = document.getElementById('blocked-period').value;
-    let data;
-    try {
-      const r = await fetch('/api/v1/security/blocked?period=' + encodeURIComponent(period), { headers: hdr() });
-      if (gen !== blockedGen) return false;
-      if (r.status === 401) { setTok(''); refreshSession(); return false; }
-      if (!r.ok) {
-        const message = await apiMessage(r);
-        if (gen !== blockedGen) return false;
-        showState('error', message);
-        setStatusMessage(errEl, message, 'error');
-        return false;
-      }
-      data = await r.json();
-    } catch (e) {
-      if (gen !== blockedGen) return false;
-      const message = 'Request failed: ' + (e && e.message ? e.message : String(e));
-      showState('error', message);
+    const fail = (message) => {
+      if (reset) showState('error', message);
+      else if (moreBtn) moreBtn.disabled = !blockedBeforeTime;
       setStatusMessage(errEl, message, 'error');
       return false;
+    };
+    setStatusMessage(errEl, '');
+    if (moreBtn) moreBtn.disabled = true;
+    if (reset) {
+      blockedShown = 0;
+      blockedBeforeTime = '';
+      blockedBeforeSeq = 0;
+      total.textContent = '';
+      ruleRows.replaceChildren();
+      ipRows.replaceChildren();
+      hostRows.replaceChildren();
+      showState('loading', 'Loading blocked requests…');
+    }
+    const period = document.getElementById('blocked-period').value;
+    const params = new URLSearchParams({period, limit: String(BLOCKED_PAGE)});
+    if (!reset) {
+      params.set('before_time', blockedBeforeTime);
+      params.set('before_seq', String(blockedBeforeSeq));
+    }
+    let r;
+    try {
+      r = await fetch('/api/v1/security/blocked?' + params.toString(), { headers: hdr() });
+    } catch (e) {
+      if (gen !== blockedGen) return false;
+      return fail('Request failed: ' + (e && e.message ? e.message : String(e)));
     }
     if (gen !== blockedGen) return false;
-    if (!data || typeof data !== 'object') {
-      showState('error', 'Unexpected response from the server');
-      setStatusMessage(errEl, 'Unexpected response from the server', 'error');
-      return false;
+    if (r.status === 401) { setTok(''); refreshSession(); return false; }
+    if (!r.ok) {
+      const message = await apiMessage(r);
+      if (gen !== blockedGen) return false;
+      return fail(message);
+    }
+    const data = await r.json().catch(() => null);
+    if (gen !== blockedGen) return false;
+    const hasMore = data?.has_more === true;
+    if (!data || typeof data !== 'object' || (hasMore &&
+        (typeof data.next_before_time !== 'string' || !data.next_before_time.trim() ||
+        !Number.isInteger(data.next_before_seq) || data.next_before_seq <= 0))) {
+      return fail('Unexpected response from the server');
     }
     const sum = data.summary || {};
     const events = Array.isArray(data.events) ? data.events : [];
+    blockedShown += events.length;
     total.textContent = (sum.total || 0) + ' blocked' +
       (data.truncated ? ' (newest journal entries only)' : '') +
-      (events.length < sum.total ? '. Showing the latest ' + events.length + '.' : '');
+      '. Showing ' + blockedShown + (hasMore ? ' (more available).' : '.');
     const rows = (list, fmt) => (list || []).map(fmt).join('') || '<tr><td class="dash-note">—</td></tr>';
     ruleRows.innerHTML = rows(sum.by_rule, (c) =>
       '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
@@ -5229,12 +5254,18 @@
       '</td><td><button type="button" class="secondary" data-block-ip="' + esc(c.key) + '">Blacklist</button></td></tr>');
     hostRows.innerHTML = rows(sum.top_hosts, (c) =>
       '<tr><td>' + esc(c.key) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
-    const empty = data.truncated ? 'No blocked requests in the available journal sample.' : 'Nothing blocked in this period.';
-    tbody.innerHTML = events.map((ev) =>
+    const pageHTML = events.map((ev) =>
       '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
       esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td class="numeric-cell">' +
       ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
-    if (!events.length) showState('empty', empty);
+    tbody.innerHTML = reset ? pageHTML : tbody.innerHTML + pageHTML;
+    if (reset && !events.length) {
+      const empty = data.truncated ? 'No blocked requests in the available journal sample.' : 'Nothing blocked in this period.';
+      showState('empty', empty);
+    }
+    blockedBeforeTime = hasMore ? data.next_before_time : '';
+    blockedBeforeSeq = hasMore ? data.next_before_seq : 0;
+    if (moreBtn) moreBtn.disabled = !hasMore;
     return true;
   }
 

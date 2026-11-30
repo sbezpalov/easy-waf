@@ -91,13 +91,13 @@ func runJournalInteraction(t *testing.T, script string) {
 const edgeJournalInteractionTest = `
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
-const start = page.indexOf('  async function loadBlocked()');
+const start = page.indexOf('  async function loadBlocked(');
 const end = page.indexOf('  async function loadAuditPage(', start);
 assert.ok(start >= 0 && end > start, 'missing edge journal functions');
 
 function makeElement() {
   const attrs = {};
-  return {textContent: '', innerHTML: '', value: '24h', attrs,
+  return {textContent: '', innerHTML: '', value: '24h', disabled: false, attrs,
     replaceChildren() { this.innerHTML = ''; },
     setAttribute(name, value) {attrs[name] = value},
     removeAttribute(name) {delete attrs[name]},
@@ -105,14 +105,15 @@ function makeElement() {
 }
 const elements = Object.fromEntries([
   'blocked-err', 'blocked-tbody', 'blocked-period', 'blocked-total', 'blocked-rules',
-  'blocked-ips', 'blocked-hosts', 'policy-matches-tbody', 'policy-matches-status',
-  'policy-matches-period'
+  'blocked-ips', 'blocked-hosts', 'btn-blocked-more', 'policy-matches-tbody',
+  'policy-matches-status', 'policy-matches-period'
 ].map(id => [id, makeElement()]));
 const context = vm.createContext({
   document: {getElementById: id => elements[id]},
   panelFromHash: () => 'logs', hdr: () => ({}), esc: String,
-  location: {hash:'#logs'}, URLSearchParams,
+  location: {hash:'#logs'}, URLSearchParams, BLOCKED_PAGE: 50,
   blockedRuleLabel: String, formatHostTime: String, blockedGen: 0, policyMatchesGen: 0,
+  blockedShown: 0, blockedBeforeTime: '', blockedBeforeSeq: 0,
   apiMessage: response => response.text()
 });
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
@@ -132,13 +133,17 @@ const success = data => ({ok: true, status: 200, json: async () => data});
 const httpError = text => ({ok: false, status: 503, text});
 
 async function run() {
-  context.fetch = async () => success(blocked);
+  context.fetch = async url => {
+    assert.equal(url, '/api/v1/security/blocked?period=24h&limit=50');
+    return success(blocked);
+  };
   const initial = context.loadBlocked();
   assert.match(elements['blocked-tbody'].innerHTML, /data-state="loading">Loading blocked requests/);
   await initial;
   assert.match(elements['blocked-ips'].innerHTML, /Blacklist/);
   assert.match(elements['blocked-total'].textContent, /2 blocked/);
-  assert.match(elements['blocked-total'].textContent, /showing the latest 1/i);
+  assert.match(elements['blocked-total'].textContent, /Showing 1\./);
+  assert.equal(elements['btn-blocked-more'].disabled, true);
   assert.equal(elements['blocked-err'].getAttribute('data-state'), undefined);
 
   let finishError, readingError;
@@ -177,6 +182,40 @@ async function run() {
   context.fetch = async () => {throw Error('network unavailable')};
   await context.loadBlocked();
   assert.match(elements['blocked-tbody'].innerHTML, /data-state="error">Request failed: network unavailable/);
+
+  elements['blocked-period'].value = '24h';
+  context.fetch = async () => success({...blocked, has_more: true,
+    next_before_time: '2026-11-30T00:00:00Z', next_before_seq: 1,
+    events: [{client_ip: '192.0.2.1', time: 'fixture', host: 'first.example', status: 403, rule: 'geoip'}]});
+  await context.loadBlocked();
+  assert.equal(elements['btn-blocked-more'].disabled, false);
+  const firstPage = elements['blocked-tbody'].innerHTML;
+  let appendCalls = 0;
+  context.fetch = async url => {
+    appendCalls++;
+    assert.equal(url, '/api/v1/security/blocked?period=24h&limit=50&before_time=2026-11-30T00%3A00%3A00Z&before_seq=1');
+    if (appendCalls === 1) return httpError(async () => 'Page unavailable.');
+    return success({summary: blocked.summary, has_more: false,
+      events: [{client_ip: '192.0.2.2', time: 'older', host: 'second.example', status: 403, rule: 'other'}]});
+  };
+  await context.loadBlocked(false);
+  assert.equal(elements['blocked-err'].textContent, 'Page unavailable.');
+  assert.equal(elements['blocked-tbody'].innerHTML, firstPage);
+  assert.equal(elements['btn-blocked-more'].disabled, false, 'failed append must remain retryable');
+  await context.loadBlocked(false);
+  assert.equal(appendCalls, 2);
+  assert.match(elements['blocked-tbody'].innerHTML, /first\.example/);
+  assert.match(elements['blocked-tbody'].innerHTML, /second\.example/);
+  assert.equal(elements['blocked-total'].textContent, '2 blocked. Showing 2.');
+  assert.equal(elements['blocked-err'].textContent, '');
+  assert.equal(elements['btn-blocked-more'].disabled, true);
+  await context.loadBlocked(false);
+  assert.equal(appendCalls, 2, 'disabled pagination must not issue another request');
+
+  context.fetch = async () => success({...blocked, has_more: true,
+    next_before_time: '2026-11-30T00:00:00Z', next_before_seq: 0});
+  await context.loadBlocked();
+  assert.match(elements['blocked-tbody'].innerHTML, /data-state="error">Unexpected response/);
 
   context.fetch = async () => success({truncated: true, summary: {total: 0}, events: []});
   await context.loadBlocked();

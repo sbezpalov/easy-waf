@@ -40,12 +40,20 @@ type blockedResponse struct {
 	Truncated bool             `json:"truncated"`
 	Summary   blocklog.Summary `json:"summary"`
 	Events    []blocklog.Event `json:"events"`
+	HasMore   bool             `json:"has_more"`
+	// The sequence number disambiguates events with the same timestamp.
+	NextBeforeTime string `json:"next_before_time,omitempty"`
+	NextBeforeSeq  int    `json:"next_before_seq,omitempty"`
 }
 
 // listBlocked serves GET /security/blocked: requests the edge refused, from the
 // haproxy.service journal.
 func (s *Server) listBlocked(w http.ResponseWriter, r *http.Request) {
 	period, limit, since, ok := edgeJournalWindow(w, r)
+	if !ok {
+		return
+	}
+	beforeTime, beforeSeq, ok := blockedBeforeCursor(w, r)
 	if !ok {
 		return
 	}
@@ -63,11 +71,65 @@ func (s *Server) listBlocked(w http.ResponseWriter, r *http.Request) {
 		Summary:   blocklog.Summarize(events, blockedTopN),
 	}
 	s.addBlockedCountries(r.Context(), resp.Summary.TopIPs)
-	if len(events) > limit {
-		events = events[:limit]
+
+	start := 0
+	if !beforeTime.IsZero() {
+		sameTimeSeen := 0
+		for start < len(events) {
+			at := events[start].Time
+			if at.After(beforeTime) {
+				start++
+				continue
+			}
+			if at.Equal(beforeTime) {
+				sameTimeSeen++
+				if sameTimeSeen <= beforeSeq {
+					start++
+					continue
+				}
+			}
+			break
+		}
 	}
-	resp.Events = nonNil(events)
+	resp.HasMore = len(events)-start > limit
+	end := min(len(events), start+limit)
+	resp.Events = nonNil(events[start:end])
+	if resp.HasMore && end > start {
+		last := end - 1
+		resp.NextBeforeTime = events[last].Time.UTC().Format(time.RFC3339Nano)
+		for i := 0; i <= last; i++ {
+			if events[i].Time.Equal(events[last].Time) {
+				resp.NextBeforeSeq++
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func blockedBeforeCursor(w http.ResponseWriter, r *http.Request) (time.Time, int, bool) {
+	rawTime := strings.TrimSpace(r.URL.Query().Get("before_time"))
+	rawSeq := strings.TrimSpace(r.URL.Query().Get("before_seq"))
+	if rawTime == "" {
+		if rawSeq != "" {
+			http.Error(w, "before_seq requires before_time", http.StatusBadRequest)
+			return time.Time{}, 0, false
+		}
+		return time.Time{}, 0, true
+	}
+	beforeTime, err := time.Parse(time.RFC3339Nano, rawTime)
+	if err != nil {
+		http.Error(w, "before_time must be an RFC3339 timestamp", http.StatusBadRequest)
+		return time.Time{}, 0, false
+	}
+	beforeSeq := 0
+	if rawSeq != "" {
+		beforeSeq, err = strconv.Atoi(rawSeq)
+		if err != nil || beforeSeq < 0 {
+			http.Error(w, "before_seq must be a non-negative integer", http.StatusBadRequest)
+			return time.Time{}, 0, false
+		}
+	}
+	return beforeTime, beforeSeq, true
 }
 
 func edgeJournalWindow(w http.ResponseWriter, r *http.Request) (period string, limit int, since time.Time, ok bool) {
