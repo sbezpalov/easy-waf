@@ -736,6 +736,32 @@ func TestStageADirectStyleAssignmentsUseClasses(t *testing.T) {
 	}
 }
 
+func TestStageADashboardConfigurationGrid(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.dashboard-section-grid {`,
+		`grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));`,
+		`.dashboard-section-grid > .panel { margin: 0; }`,
+		`<div class="dashboard-section-grid panel--spaced">`,
+		`<div id="dash-sec-overview-wrap" class="panel panel--wide">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Dashboard configuration grid contract missing %q", want)
+		}
+	}
+	grid := strings.Index(html, `<div class="dashboard-section-grid panel--spaced">`)
+	policy := strings.Index(html, `<div id="dash-sec-overview-wrap"`)
+	edge := strings.Index(html, `<h3>Edge configuration state</h3>`)
+	warnings := strings.Index(html, `<div id="dash-cert-warn"`)
+	if grid < 0 || policy <= grid || edge <= policy || warnings <= edge {
+		t.Error("Dashboard configuration panels are not grouped ahead of their warnings")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

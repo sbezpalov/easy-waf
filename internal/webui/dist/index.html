@@ -202,6 +202,10 @@
     .dash-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin-top: var(--space-3);
     }
+    .dashboard-section-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-4); align-items: start;
+    }
+    .dashboard-section-grid > .panel { margin: 0; }
     .dash-card {
       border: 1px solid var(--border); border-radius: 8px; padding: 1rem; background: var(--panel);
     }
@@ -617,26 +621,28 @@
           <div class="dash-card"><h3>API version</h3><div class="dash-stat dash-stat--small" id="dash-version">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
         </div>
         </section>
-        <div id="dash-sec-overview-wrap" class="panel panel--wide panel--spaced">
-          <h3>Saved application policy</h3>
-          <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
-          <p id="dash-sec-line" class="dash-note dash-note--value">Unknown</p>
-          <p id="dash-http-line" class="dash-note dash-note--value">Unknown</p>
+        <div class="dashboard-section-grid panel--spaced">
+          <div id="dash-sec-overview-wrap" class="panel panel--wide">
+            <h3>Saved application policy</h3>
+            <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
+            <p id="dash-sec-line" class="dash-note dash-note--value">Unknown</p>
+            <p id="dash-http-line" class="dash-note dash-note--value">Unknown</p>
+          </div>
+          <div class="panel panel--wide">
+            <h3>Edge configuration state</h3>
+            <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
+            <p id="dash-edge-state" class="dash-note dash-note--value">Unknown</p>
+            <p id="dash-edge-generation" class="dash-note">Saved and applied generations are unknown.</p>
+            <p id="dash-edge-runtime" class="dash-note">Managed runtime artifact is unknown.</p>
+            <h3 class="section-gap-lg">Last edge operation</h3>
+            <p id="dash-last-apply" class="dash-note dash-note--value">Unknown</p>
+            <h3 class="section-gap-lg">Recorded revision evidence</h3>
+            <p id="dash-revision-line" class="dash-note dash-note--value">Unknown</p>
+          </div>
         </div>
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-http-warn" class="dash-sec-warn hidden"></div>
-        <div class="panel panel--wide panel--spaced">
-          <h3>Edge configuration state</h3>
-          <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
-          <p id="dash-edge-state" class="dash-note dash-note--value">Unknown</p>
-          <p id="dash-edge-generation" class="dash-note">Saved and applied generations are unknown.</p>
-          <p id="dash-edge-runtime" class="dash-note">Managed runtime artifact is unknown.</p>
-          <h3 class="section-gap-lg">Last edge operation</h3>
-          <p id="dash-last-apply" class="dash-note dash-note--value">Unknown</p>
-          <h3 class="section-gap-lg">Recorded revision evidence</h3>
-          <p id="dash-revision-line" class="dash-note dash-note--value">Unknown</p>
-        </div>
         <div class="panel panel--wide panel--spaced">
           <h3>Core services (systemd)</h3>
           <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>

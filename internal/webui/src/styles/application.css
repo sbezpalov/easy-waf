@@ -154,6 +154,10 @@
     .dash-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin-top: var(--space-3);
     }
+    .dashboard-section-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-4); align-items: start;
+    }
+    .dashboard-section-grid > .panel { margin: 0; }
     .dash-card {
       border: 1px solid var(--border); border-radius: 8px; padding: 1rem; background: var(--panel);
     }
