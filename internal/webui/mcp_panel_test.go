@@ -73,7 +73,7 @@ const findButton = (root, text) => {
   return null;
 };
 const context = {
-  location, URL, URLSearchParams,
+  location, URL, URLSearchParams, esc: String,
   get currentRole() {return currentRole},
   formatHostTime: s => 'FT[' + s + ']',
   hdr: () => ({'X-Test': '1'}),
@@ -102,17 +102,24 @@ vm.createContext(context);
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
 assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
 vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
   location.protocol = 'http:';
   await context.loadMCPConnections();
   assert.equal(el('mcp-connect-help').textContent, 'Open the panel over trusted HTTPS to connect a Gateway.');
+  assert.match(el('mcp-grants').innerHTML, /data-state="empty">Approved connections require trusted HTTPS/);
+  assert.equal(el('mcp-grants').attrs.role, 'status');
   location.protocol = 'https:';
 
   currentRole = 'viewer';
   await context.loadMCPConnections();
   assert.equal(el('mcp-connect-help').textContent, 'An administrator can approve and revoke diagnostic access.');
+  assert.match(el('mcp-grants').innerHTML, /data-state="empty">Approved connections are available to administrators/);
+  assert.equal(el('mcp-grants').attrs.role, 'status');
   currentRole = 'admin';
 
   api.grants = {rows: [{id: 'g1', name: 'OpenClaw', issuer: 'issuer-a',

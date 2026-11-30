@@ -1,5 +1,10 @@
   let mcpConnectionsGeneration = 0;
   const mcpPendingGrantChanges = new Map();
+  function setMCPGrantState(grants, state, message) {
+    grants.replaceChildren();
+    grants.innerHTML = stateView(state, message);
+    grants.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
+  }
   async function loadMCPConnections() {
     const generation = ++mcpConnectionsGeneration;
     const viewHash = location.hash;
@@ -18,16 +23,18 @@
     grants.replaceChildren();
     if (location.protocol !== 'https:') {
       help.textContent = 'Open the panel over trusted HTTPS to connect a Gateway.';
+      setMCPGrantState(grants, 'empty', 'Approved connections require trusted HTTPS.');
       return;
     }
     if (currentRole === 'viewer') {
       help.textContent = 'An administrator can approve and revoke diagnostic access.';
+      setMCPGrantState(grants, 'empty', 'Approved connections are available to administrators.');
       return;
     }
     const path = '/api/v1/integrations/mcp/grants';
     refresh.hidden = false;
     refresh.disabled = true;
-    grants.textContent = 'Checking approved connections…';
+    setMCPGrantState(grants, 'loading', 'Checking approved connections…');
     try {
       let rows;
       try {
@@ -46,7 +53,7 @@
       copy.dataset.copy = endpoint.textContent;
       copy.hidden = false;
       help.textContent = 'In OpenClaw Settings → MCP, add this address, select OAuth and sign in. The Gateway must trust the management HTTPS certificate.';
-      grants.textContent = '';
+      grants.replaceChildren();
       const query = viewHash.split('?')[1] || '';
       if (query) {
         const params = new URLSearchParams(query);
@@ -83,10 +90,10 @@
         deny.onclick = () => decide('deny');
       }
       if (!Array.isArray(rows)) {
-        grants.textContent = 'Could not load approved connections. Try refreshing.';
+        setMCPGrantState(grants, 'error', 'Could not load approved connections. Try refreshing.');
         return;
       }
-      if (!rows.length) grants.textContent = 'No approved connections.';
+      if (!rows.length) setMCPGrantState(grants, 'empty', 'No approved connections.');
       for (const row of rows) {
         const line = document.createElement('p');
         const validity = row.valid_until ? 'Expires ' + formatHostTime(row.valid_until) : 'Until revoked';
@@ -175,7 +182,7 @@
     } catch (_) {
       if (isCurrent()) {
         help.textContent = 'Verify that management HTTPS and MCP diagnostics are configured.';
-        grants.textContent = 'Could not load approved connections. Try refreshing.';
+        setMCPGrantState(grants, 'error', 'Could not load approved connections. Try refreshing.');
       }
     } finally {
       if (isCurrent()) refresh.disabled = false;

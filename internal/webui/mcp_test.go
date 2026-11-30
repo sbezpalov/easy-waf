@@ -133,9 +133,10 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 const elements = new Map();
 function element() {
-  return {dataset: {}, children: [], append(...values) {this.children.push(...values);},
-    prepend(...values) {this.children.unshift(...values);},
-    cloneNode:element, removeAttribute(){}, setAttribute(){}, replaceChildren() {this.children = [];}};
+  return {dataset: {}, attrs: {}, children: [], append(...values) {this.children.push(...values);},
+    prepend(...values) {this.children.unshift(...values);}, cloneNode:element,
+    removeAttribute(name) {delete this.attrs[name];}, setAttribute(name, value) {this.attrs[name] = value;},
+    replaceChildren() {this.children = []; this.textContent = ''; this.innerHTML = '';}};
 }
 const document = {createElement: element, getElementById(id) {
   if (!elements.has(id)) elements.set(id, element());
@@ -151,7 +152,7 @@ let durationChanges = 0;
 let grants = [{id:'fixture',name:'OpenClaw',approved_by:'admin',status:'connected',
   issuer:'https://waf-alias.example',redirect_uri:'https://gateway.example/callback'}], approved = false;
 let identity = null;
-const ctx = vm.createContext({document, location, currentRole:'admin', URL, URLSearchParams,
+const ctx = vm.createContext({document, location, currentRole:'admin', URL, URLSearchParams, esc:String,
   hdr:()=>({}), withBusy:(_,fn)=>fn(), toast:(message,kind)=>notices.push([kind,message]), fetch: async (path,opts) => {
     if (opts.method === 'POST') {
       if (path === '/api/v1/integrations/mcp/deny') {
@@ -185,10 +186,16 @@ const ctx = vm.createContext({document, location, currentRole:'admin', URL, URLS
     if (listUnavailable) return {ok:false};
     return {ok:true,json:async()=>grants};
   }});
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), ctx);
 const start = page.indexOf('  let mcpConnectionsGeneration'), end = page.indexOf('  async function loadMCPStatus()',start);
 vm.runInContext(page.slice(start,end),ctx);
 async function run(){
-  await ctx.loadMCPConnections();
+  const loading = ctx.loadMCPConnections();
+  assert.match(elements.get('mcp-grants').innerHTML,/class="state-view" data-state="loading">Checking approved connections…/);
+  assert.equal(elements.get('mcp-grants').attrs.role,'status');
+  await loading;
   assert.equal(elements.get('mcp-copy').dataset.copy,origin+'/mcp');
   identity = {hostname:'waf.home.arpa'};
   await ctx.loadMCPConnections();
@@ -197,7 +204,8 @@ async function run(){
   assert.match(elements.get('mcp-consent-detail').textContent,/gateway\.example/);
   listUnavailable = true;
   await ctx.loadMCPConnections();
-  assert.match(elements.get('mcp-grants').textContent,/Could not load approved connections/);
+  assert.match(elements.get('mcp-grants').innerHTML,/class="state-view" data-state="error">Could not load approved connections/);
+  assert.equal(elements.get('mcp-grants').attrs.role,'alert');
   assert.equal(elements.get('mcp-copy').hidden,false);
   assert.equal(elements.get('mcp-copy').dataset.copy,'https://waf.home.arpa/mcp');
   assert.equal(elements.get('mcp-consent').hidden,false);
@@ -282,17 +290,20 @@ async function run(){
   const original = grants;
   await elements.get('mcp-grants').children[0].children[1].onclick();
   assert.equal(notices.at(-1)[0], 'ok');
-  assert.equal(elements.get('mcp-grants').textContent,'No approved connections.');
+  assert.equal(elements.get('mcp-grants').innerHTML,'<div class="state-view" data-state="empty">No approved connections.</div>');
+  assert.equal(elements.get('mcp-grants').attrs.role,'status');
   grants = original;
   await elements.get('mcp-refresh-grants').onclick();
   dropRevocation = offline = true;
   await elements.get('mcp-grants').children[0].children[1].onclick();
   assert.equal(notices.at(-1)[0], 'warn');
-  assert.match(elements.get('mcp-grants').textContent,/Could not load/);
+  assert.match(elements.get('mcp-grants').innerHTML,/class="state-view" data-state="error">Could not load/);
+  assert.equal(elements.get('mcp-grants').attrs.role,'alert');
   assert.equal(elements.get('mcp-refresh-grants').disabled,false);
   offline = false;
   await elements.get('mcp-refresh-grants').onclick();
-  assert.equal(elements.get('mcp-grants').textContent,'No approved connections.');
+  assert.equal(elements.get('mcp-grants').innerHTML,'<div class="state-view" data-state="empty">No approved connections.</div>');
+  assert.equal(elements.get('mcp-grants').attrs.role,'status');
   assert.equal(deletions,2,'refresh must never repeat a revocation');
   dropRevocation = false;
   delayRevocation = true;
@@ -318,7 +329,8 @@ async function run(){
       await ctx.loadMCPConnections();
     }
     assert.equal(elements.get('mcp-grants').children.length,0);
-    assert.equal(elements.get('mcp-grants').textContent,'No approved connections.');
+    assert.equal(elements.get('mcp-grants').innerHTML,'<div class="state-view" data-state="empty">No approved connections.</div>');
+    assert.equal(elements.get('mcp-grants').attrs.role,'status');
   }
   assert.equal(deletions,4,'refresh must never repeat a revocation');
 }

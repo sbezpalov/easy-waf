@@ -166,7 +166,8 @@ consistent with the audit log.
 | UX-1n Events, TOTP and Dashboard feedback — **done** | F2 blocked requests, publication matches, audit, service journal, TOTP state, diagnostics and HAProxy status use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1o System, About and MCP feedback — **done** | F2 host identity, time zone, backup, product information, MCP network and service states use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1p Edge and certificate feedback — **done** | F2 is complete: edge protection, credential copy and certificate states use semantic colors and severity-appropriate live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
-| UX-1q State views — **in progress** | F4 `stateView` adoption per module for loading, empty, error and populated list regions | extend existing node harness per module |
+| UX-1q MCP grant states — **done** | F4 approved connections use `stateView` for loading, empty, unavailable and error states; populated rows preserve grant controls and stale-response guards | `go generate`, MCP behavior tests, webui tests, `go vet` — all green |
+| UX-1r List state views — **in progress** | F4 `stateView` adoption for remaining list/table regions | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
