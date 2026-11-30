@@ -60,6 +60,7 @@ var defaultManifest = []string{
 	"scripts/host-rollback.js",
 	"scripts/mcp.js",
 	"scripts/application.js",
+	"scripts/system-panel.js",
 	"scripts/apt-updates.js",
 	"scripts/network-tab.js",
 	"scripts/system-identity.js",

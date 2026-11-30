@@ -131,6 +131,7 @@ internal/webui/src/
     host-rollback.js
     mcp.js
     application.js
+    system-panel.js
     apt-updates.js
     network-tab.js
     system-identity.js
@@ -152,7 +153,8 @@ wiring and its save handler, the host local-users table with its SSH key
 editor dialog, the host safety-window rollback machinery (capability
 persistence, countdown banner, status polling with retry, keep-changes
 confirm), the MCP Gateway panel (approved connections, consent flow, network
-restrictions, service status), the package updates stream with the
+restrictions, service status), the system panel (backup
+status, time zone editor, disk usage), the package updates stream with the
 services table and the power controls, the network overview with the
 netplan and firewall editors behind the rollback guard, the system identity
 and hostname editors with the certificate download, and
@@ -271,7 +273,10 @@ confirm, certificate generate/renew/remove with the SHA-256 precondition
 header, PEM download) behind the TLS-generation session guard. The network
 module owns the host overview renderer, the managed netplan and firewall
 editor loads with changed-on-host detection, and the apply buttons routed
-through the rollback machinery. The apt updates module owns the single
+through the rollback machinery. The system panel module owns the backup
+service status label, the host time zone select with its save form and
+journal snapshot reset, and the disk usage panel with the reclaim hints
+that drive the apt clean button. The apt updates module owns the single
 interaction guard around the package streams (check, upgrade, autoremove
 preview and clean), the ndjson log consumption with size limits, the
 reconnect-to-running-upgrade attach, the services table with the

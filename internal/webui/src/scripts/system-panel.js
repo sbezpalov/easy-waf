@@ -1,0 +1,148 @@
+  let hostTimezoneLoadGeneration = 0;
+
+  let backupStatusGeneration = 0;
+  let lastBackupStatus = null;
+
+  function renderBackupStatus() {
+    const label = document.getElementById('system-backup-status');
+    const status = lastBackupStatus;
+    if (!label || !status) return;
+    const when = status.finished_at ? ' at ' + formatHostTime(status.finished_at) : '';
+    switch (status.state) {
+      case 'running': label.textContent = 'Backup service is running.'; break;
+      case 'succeeded': label.textContent = 'Last backup service run succeeded' + when + '.'; break;
+      case 'failed': label.textContent = 'Last backup service run failed' + when + '. Check the appliance journal.'; break;
+      default: label.textContent = 'Backup service result unavailable. Check the appliance journal for earlier runs.';
+    }
+  }
+
+  async function loadBackupStatus() {
+    const generation = ++backupStatusGeneration;
+    const label = document.getElementById('system-backup-status');
+    lastBackupStatus = null;
+    label.textContent = 'Checking the backup service…';
+    let result;
+    try {
+      const response = await fetch('/api/v1/host/backup/status', {headers: hdr(), cache: 'no-store'});
+      if (response.ok) result = await response.json();
+    } catch (_) { /* Keep the unavailable state on connection failure. */ }
+    if (generation !== backupStatusGeneration) return;
+    lastBackupStatus = result || {state: 'unavailable'};
+    renderBackupStatus();
+  }
+
+  async function loadHostTimezone() {
+    const select = document.getElementById('system-timezone');
+    const save = document.getElementById('btn-sys-timezone-save');
+    const status = document.getElementById('system-timezone-status');
+    if (save.getAttribute('aria-busy') === 'true') return;
+    const generation = ++hostTimezoneLoadGeneration;
+    select.disabled = save.disabled = true;
+    status.textContent = 'Loading host time zone…';
+    try {
+      const response = await fetch('/api/v1/host/timezone', {headers: hdr(), cache: 'no-store'});
+      if (!response.ok) throw new Error(await apiMessage(response));
+      const data = await response.json();
+      if (generation !== hostTimezoneLoadGeneration) return;
+      const zones = new Set([data.timezone, ...data.available]);
+      select.replaceChildren(...Array.from(zones).sort().map(zone => new Option(zone, zone)));
+      select.value = data.timezone;
+      const supported = setHostTimezone(data.timezone);
+      renderBackupStatus();
+      select.disabled = save.disabled = false;
+      status.textContent = supported ? '' : 'This browser displays panel times in UTC for the selected zone.';
+    } catch (err) {
+      if (generation === hostTimezoneLoadGeneration) {
+        status.textContent = err.message || 'The host time zone could not be loaded.';
+      }
+    }
+  }
+
+  document.getElementById('system-timezone-form').onsubmit = (event) => {
+    event.preventDefault();
+    const select = document.getElementById('system-timezone');
+    const save = document.getElementById('btn-sys-timezone-save');
+    if (select.disabled || !select.value) return;
+    const status = document.getElementById('system-timezone-status');
+    return withFocusableBusy(save, async () => {
+      const timezone = select.value;
+      select.disabled = true;
+      status.textContent = 'Saving host time zone…';
+      try {
+        const response = await fetch('/api/v1/host/timezone', {
+          method: 'PUT', headers: hdr(), body: JSON.stringify({timezone})
+        });
+        if (!response.ok) throw new Error(await apiMessage(response));
+        const data = await response.json();
+        if (!Array.from(select.options).some(option => option.value === data.timezone)) {
+          select.add(new Option(data.timezone, data.timezone));
+        }
+        select.value = data.timezone;
+        const supported = setHostTimezone(data.timezone);
+        renderBackupStatus();
+        clearHostJournalSnapshot('Load a new journal snapshot to see times in the updated zone.');
+        status.textContent = 'Host time zone set to ' + data.timezone + '.' +
+          (supported ? '' : ' This browser displays panel times in UTC for this zone.');
+      } catch (err) {
+        status.textContent = err.message || 'The host time zone could not be changed.';
+      } finally {
+        select.disabled = false;
+      }
+    });
+  };
+
+  function formatBytes(n) {
+    const x = Number(n);
+    if (!Number.isFinite(x) || x < 0) return '0 B';
+    if (x < 1024) return x + ' B';
+    if (x < 1024 * 1024) return (x / 1024).toFixed(1) + ' KB';
+    if (x < 1024 * 1024 * 1024) return (x / (1024 * 1024)).toFixed(1) + ' MB';
+    return (x / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+  }
+
+  function diskBarClass(pct) {
+    if (pct >= 90) return 'err';
+    if (pct >= 80) return 'warn';
+    return '';
+  }
+
+  async function loadHostDiskPanel() {
+    const mountsEl = document.getElementById('sys-disk-mounts');
+    const reclaimEl = document.getElementById('sys-disk-reclaim');
+    const cleanBtn = document.getElementById('btn-sys-apt-clean');
+    if (!mountsEl) return;
+    const r = await fetch('/api/v1/host/disk', { headers: hdr() });
+    if (!r.ok) {
+      mountsEl.innerHTML = '<p class="warn">Disk info unavailable.</p>';
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    const mounts = Array.isArray(j.mounts) ? j.mounts : [];
+    mountsEl.innerHTML = mounts.map((m) => {
+      const pct = typeof m.used_percent === 'number' ? m.used_percent : 0;
+      const used = formatBytes(m.used_bytes);
+      const total = formatBytes(m.total_bytes);
+      const free = formatBytes(m.free_bytes);
+      const barCls = diskBarClass(pct);
+      const path = esc(m.path || '/');
+      return `<div style="margin-bottom:0.5rem">
+        <div style="font-size:13px">Disk ${path}: ${used} used of ${total} (${pct}%) · ${free} free</div>
+        <div class="disk-bar-track"><div class="disk-bar-fill ${barCls}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
+      </div>`;
+    }).join('');
+    const hints = [];
+    const cache = Number(j.cache_bytes);
+    if (Number.isFinite(cache) && cache > 0) {
+      hints.push('Package cache: ' + formatBytes(cache));
+    }
+    const rem = j.removable_count;
+    if (typeof rem === 'number' && rem > 0) {
+      hints.push('Removable packages: ' + rem);
+    }
+    if (reclaimEl) reclaimEl.textContent = hints.join(' · ');
+    if (cleanBtn) {
+      aptCacheSmall = !Number.isFinite(cache) || cache < 1024 * 1024;
+      cleanBtn.disabled = !!aptInteraction || aptCacheSmall;
+      cleanBtn.title = aptCacheSmall ? 'Package cache is already small' : 'Remove downloaded .deb files from /var/cache/apt/archives';
+    }
+  }
