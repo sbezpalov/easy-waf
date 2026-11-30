@@ -446,6 +446,22 @@ func TestStageAOutputsUseNamedClasses(t *testing.T) {
 	}
 }
 
+func TestStageANarrowPanelsUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.panel--narrow { max-width: 42rem; }`) {
+		t.Error("narrow-panel modifier is missing")
+	}
+	for _, inline := range []string{`style="max-width:42rem`, `;max-width:42rem`} {
+		if strings.Contains(html, inline) {
+			t.Errorf("narrow panel still uses inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

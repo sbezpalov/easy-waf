@@ -68,6 +68,7 @@
     .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
     .panel--wide { max-width: 100%; }
+    .panel--narrow { max-width: 42rem; }
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
@@ -1065,7 +1066,7 @@
         </div>
         <p id="ipbl-msg" role="status" class="msg"></p>
 
-        <div class="panel panel--spaced" style="max-width:42rem">
+        <div class="panel panel--narrow panel--spaced">
           <h4>Trusted internal CIDRs for feed fetch</h4>
           <p class="dash-note dash-note--flush">Allow IPBL feeds hosted on internal DNS names resolving to these private ranges (split-DNS). Loopback and metadata addresses are always blocked.</p>
           <div class="form-stack">
@@ -1638,7 +1639,7 @@
             <button type="button" class="secondary" id="btn-settings-load">Load from server</button>
           </div>
         </div>
-        <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
+        <div class="panel panel--narrow" style="margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note dash-note--flush" id="totp-status" role="status"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
@@ -1658,7 +1659,7 @@
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
         <p class="dash-note dash-note--flush">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
-        <div class="panel" style="max-width:42rem;margin-top:0.75rem">
+        <div class="panel panel--narrow" style="margin-top:0.75rem">
           <h3>Monitoring</h3>
           <div class="form-stack">
             <div class="form-field">
@@ -1677,7 +1678,7 @@
           </div>
           <p class="dash-note">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
         </div>
-        <div class="panel" style="max-width:42rem;margin-top:0.75rem">
+        <div class="panel panel--narrow" style="margin-top:0.75rem">
           <h3>Notifications</h3>
           <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
           <div class="form-stack">
