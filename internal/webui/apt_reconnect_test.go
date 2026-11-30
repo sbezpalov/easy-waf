@@ -39,7 +39,8 @@ assert.ok(start >= 0 && end > start, 'APT reconnect function not found');
 const runID = '0123456789abcdef0123456789abcdef';
 let status, calls = [], token = true, backendRun, mutations = 0, statusMode = 'ok';
 let statusRequests = [];
-const msg = {textContent: '', className: '', dataset: {}};
+const msg = {textContent: '', className: '', dataset: {},
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
 const context = {getTok: () => token, hdr: () => ({}),
   document: {getElementById: () => msg},
   refreshAptPackageList: async () => {},
@@ -60,6 +61,9 @@ const context = {getTok: () => token, hdr: () => ({}),
     return {exitCode: backendRun === runID ? 0 : -1, exitErr: ''};
   }};
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 (async () => {
   for (const selected of [null, runID, 'fedcba9876543210fedcba9876543210']) {
@@ -115,7 +119,8 @@ vm.runInContext(page.slice(start, end), context);
     calls = []; statusRequests = []; status = value; msg.textContent = ''; msg.dataset = {};
     await context.tryAttachRunningAptUpgrade();
     assert.equal(calls.length, 0, 'invalid status started observation/mutation');
-    assert.equal(msg.className, 'warn');
+    assert.equal(msg['data-state'], 'warning');
+    assert.equal(msg.role, 'status');
     assert.match(msg.textContent, /package status.*saved.*log/i);
     assert.deepEqual(statusRequests, [['/api/v1/host/updates/upgrade/status', 'GET']]);
   }
@@ -125,7 +130,8 @@ vm.runInContext(page.slice(start, end), context);
     await assert.doesNotReject(() => context.tryAttachRunningAptUpgrade());
     assert.equal(calls.length, 0, mode + ' failure triggered a fallback');
     assert.match(msg.textContent, /package status.*saved.*log/i);
-    assert.equal(msg.className, 'warn');
+    assert.equal(msg['data-state'], 'warning');
+    assert.equal(msg.role, 'status');
     assert.deepEqual(statusRequests, [['/api/v1/host/updates/upgrade/status', 'GET']]);
   }
   statusMode = 'ok';
@@ -135,7 +141,9 @@ vm.runInContext(page.slice(start, end), context);
     calls = []; status = result; msg.textContent = ''; msg.dataset = {};
     await context.tryAttachRunningAptUpgrade();
     assert.equal(calls.length, 0);
-    assert.equal(msg.className, 'warn', 'fresh failed/unknown result was hidden');
+    assert.equal(msg['data-state'], result.exit_code === -1 ? 'warning' : 'error',
+      'fresh failed/unknown result was hidden');
+    assert.equal(msg.role, result.exit_code === -1 ? 'status' : 'alert');
     assert.match(msg.textContent, result.error ? /previous outcome unknown/ : /100.*saved.*log/i);
   }
   status = {active: false};
@@ -218,8 +226,10 @@ vm.runInContext(page.slice(start, end), context);
     assert.equal(result.exitCode, -1, mode + ' failure reported success');
     assert.ok(result.exitErr);
     assert.deepEqual(requests, [[url, 'POST']], mode + ' failure invoked a fallback');
-    assert.equal(msg.className, 'warn');
-    assert.match(msg.textContent, mode === 'http' || mode === 'missing_body'
+    const requestFailed = mode === 'http' || mode === 'missing_body';
+    assert.equal(msg['data-state'], requestFailed ? 'error' : 'warning');
+    assert.equal(msg.role, requestFailed ? 'alert' : 'status');
+    assert.match(msg.textContent, requestFailed
       ? /Observation unavailable/ : /connection interrupted.*Refresh status/);
   }
 })().catch(err => {console.error(err); process.exitCode = 1});

@@ -140,7 +140,8 @@ async function run() {
   await elements['btn-sys-apt-check'].onclick();
   assert.equal(requests[0].url, '/api/v1/host/updates/update/stream');
   assert.equal(el('sys-apt-msg').textContent, 'Package indexes refreshed.');
-  assert.equal(el('sys-apt-msg').className, 'ok');
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'success');
+  assert.equal(el('sys-apt-msg').getAttribute('role'), 'status');
   assert.ok(el('sys-apt-output').textContent.includes('Reading package lists…'), 'stream line lands in the log');
   assert.equal(el('sys-apt-packages').textContent, '2 packages can be upgraded.');
   assert.deepEqual(toasts[toasts.length - 1], ['Update check complete', 'ok', undefined]);
@@ -162,6 +163,8 @@ async function run() {
     {startMsg: 'Upgrade running…', successMsg: 'Upgrade finished.', successToast: 'Upgrade complete'});
   assert.equal(failed.exitCode, 2);
   assert.equal(el('sys-apt-msg').textContent, 'boom');
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'error');
+  assert.equal(el('sys-apt-msg').getAttribute('role'), 'alert');
   assert.deepEqual(toasts[toasts.length - 1], ['boom', 'err', 10000]);
 
   requests.length = 0;
@@ -174,6 +177,7 @@ async function run() {
   assert.equal(requests[0].url, '/api/v1/host/updates/clean');
   assert.deepEqual(toasts[toasts.length - 1][0], 'Freed 2048B');
   assert.equal(el('sys-apt-msg').textContent, 'Apt cache cleaned.');
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'success');
   assert.deepEqual(disks[disks.length - 1], 'disk', 'clean reloads the disk panel');
 
   api.upgradeStatus = {active: false, exit_code: 0};
@@ -184,10 +188,17 @@ async function run() {
   await context.tryAttachRunningAptUpgrade();
   assert.equal(el('sys-apt-msg').textContent,
     'Cannot verify package status. Refresh status or check the saved package log.');
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'warning');
   api.upgradeStatus = {active: true, run_id: 'not-hex'};
   await context.tryAttachRunningAptUpgrade();
   assert.equal(el('sys-apt-msg').textContent,
     'Automatic reconnect is unavailable. Check the saved package log.');
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'warning');
+  api.upgradeStatus = {active: false, exit_code: 2};
+  await context.tryAttachRunningAptUpgrade();
+  assert.match(el('sys-apt-msg').textContent, /exited with code 2/);
+  assert.equal(el('sys-apt-msg').getAttribute('data-state'), 'error');
+  assert.equal(el('sys-apt-msg').getAttribute('role'), 'alert');
 
   requests.length = 0;
   confirmNext = true;

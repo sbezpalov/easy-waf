@@ -43,6 +43,7 @@ const timer = setTimeout(() => {console.error('unjoined browser stream: ' + scen
 const elements = new Map();
 const element = id => {
   if (!elements.has(id)) elements.set(id, {textContent: '', className: '', dataset: {},
+    setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
     style: {}, disabled: false, scrollHeight: 0, scrollTop: 0, clientHeight: 0});
   return elements.get(id);
 };
@@ -57,6 +58,9 @@ function include(from, until) {
   assert.ok(start >= 0 && end > start, 'missing embedded region: ' + from);
   vm.runInContext(page.slice(start, end), context);
 }
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 include('  let aptStatusRevision = 0;', '  async function loadSystemServicesTable(');
 include('  let aptLogStickBottom = true;', '  async function refreshAptPackageList(');
 include('  async function consumeAptStream(', "  document.getElementById('btn-sys-apt-clean').onclick");
@@ -101,7 +105,8 @@ const cases = {
       const result = await context.runAptStream('/api/v1/host/updates/attach/stream?run_id=fixture', {reconnect: true});
       assert.equal(result.exitCode, -1, 'truncated stream reported success');
       assert.ok(result.exitErr, 'missing terminal has no unknown-outcome detail');
-      assert.equal(msg.className, 'warn');
+      assert.equal(msg['data-state'], 'warning');
+      assert.equal(msg.role, 'status');
       assert.match(msg.textContent, /connection interrupted.*Refresh status/);
       assert.equal(notices.some(([, level]) => level === 'ok'), false);
       assert.equal(fixture.body.locked, false);
@@ -114,6 +119,8 @@ const cases = {
     assert.equal(finished.length, 1); assert.equal(fixture.canceled(), 1);
     assert.equal(fixture.body.locked, false);
     assert.equal(out.textContent, 'Completed');
+    assert.equal(msg['data-state'], 'success');
+    assert.equal(msg.role, 'status');
     // The first verified terminal result is authoritative, like the API relay.
     const again = response([exit + 'ignored trailing bytes']);
     assert.equal((await context.consumeAptStream(again.resp)).exitCode, 0);
@@ -133,7 +140,8 @@ const cases = {
         assert.ok(out.textContent.includes(text));
         assert.equal(finished.length, 1); assert.equal(fixture.body.locked, false);
         if (code !== 0) {
-          assert.equal(msg.className, 'warn');
+          assert.equal(msg['data-state'], code === -1 ? 'warning' : 'error');
+          assert.equal(msg.role, code === -1 ? 'status' : 'alert');
           assert.match(msg.textContent, error ? /original failure/ : code === -1 ? /outcome.*unavailable.*saved.*log/ : /100/);
           assert.equal(notices.some(([, level]) => level === 'ok'), false);
         }

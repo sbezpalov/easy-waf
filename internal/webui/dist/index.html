@@ -1160,7 +1160,7 @@
             <button type="button" class="secondary" id="btn-sys-apt-clear-log">Clear log</button>
             <button type="button" class="secondary" id="btn-sys-apt-last-log">Show saved package log</button>
           </div>
-          <p id="sys-apt-msg" role="status" class="warn" style="min-height:1rem;margin-top:0.5rem"></p>
+          <p id="sys-apt-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
           <h4 id="sys-apt-packages-title">Available package updates</h4>
           <pre id="sys-apt-packages" tabindex="0" aria-labelledby="sys-apt-packages-title" style="overflow:auto;max-height:22rem;white-space:pre-wrap;overflow-wrap:anywhere">Check for updates to see available packages.</pre>
           <h4>Package log</h4>
@@ -7091,10 +7091,9 @@
     const msg = document.getElementById('sys-apt-msg');
     const initialText = msg && msg.textContent;
     const isCurrent = () => revision === aptStatusRevision && (!msg || msg.textContent === initialText);
-    const statusNotice = (text) => {
+    const statusNotice = (text, kind = 'warning') => {
       if (msg && isCurrent()) {
-        msg.textContent = text;
-        msg.className = 'warn';
+        setStatusMessage(msg, text, kind);
         msg.dataset.aptStatusText = text;
       }
     };
@@ -7122,10 +7121,10 @@
         : (j.exit_code !== undefined && j.exit_code !== 0
           ? 'Previous package operation exited with code ' + j.exit_code + '. Check the saved package log.'
           : ''));
+      const outcomeKind = j.exit_code === -1 ? 'warning' : 'error';
       const ownsNotice = msg && msg.dataset.aptStatusText !== undefined && msg.textContent === msg.dataset.aptStatusText;
       if (msg && (ownsNotice || (!msg.textContent && outcome))) {
-        msg.textContent = outcome;
-        msg.className = outcome ? 'warn' : '';
+        setStatusMessage(msg, outcome, outcome ? outcomeKind : undefined);
         if (outcome) msg.dataset.aptStatusText = outcome;
         else delete msg.dataset.aptStatusText;
       } else if (msg) {
@@ -7135,7 +7134,7 @@
       return;
     }
     if (j.error) {
-      statusNotice(j.error);
+      statusNotice(j.error, 'error');
       return;
     }
     if (typeof j.run_id !== 'string' || !/^[a-f0-9]{32}$/.test(j.run_id)) {
@@ -7143,8 +7142,7 @@
       return;
     }
     if (msg) {
-      msg.textContent = 'Following package operation…';
-      msg.className = 'warn';
+      setStatusMessage(msg, 'Following package operation…', 'info');
       delete msg.dataset.aptStatusText;
     }
     await runAptStream('/api/v1/host/updates/attach/stream?run_id=' + encodeURIComponent(j.run_id), {
@@ -7337,9 +7335,8 @@
           }
           if (ev.type === 'line') {
             if (ev.data !== undefined) {
-              if (ev.data.includes('attaching to apt action already in progress') && msg) {
-                msg.textContent = 'Reconnected to running apt action…';
-                msg.className = 'warn';
+              if (ev.data.includes('attaching to apt action already in progress')) {
+                setStatusMessage(msg, 'Reconnected to running apt action…', 'info');
               }
               appendAptLog(ev.data);
             }
@@ -7367,23 +7364,14 @@
     const successMsg = o.successMsg || 'Finished.';
     const successToast = o.successToast || 'Complete';
     if (exitCode === 0) {
-      if (msg) {
-        msg.textContent = successMsg;
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, successMsg, 'success');
       toast(successToast, 'ok');
     } else if (exitCode === -1 && exitErr) {
-      if (msg) {
-        msg.textContent = exitErr;
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, exitErr, 'warning');
       toast(exitErr, 'warn', 8000);
     } else {
       const detail = exitErr || ('apt exit code ' + exitCode);
-      if (msg) {
-        msg.textContent = detail;
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, detail, 'error');
       toast(detail, 'err', 10000);
     }
   }
@@ -7394,19 +7382,13 @@
     const successMsg = o.successMsg || 'Finished.';
     const successToast = o.successToast || 'Complete';
     if (exitCode === 0) {
-      if (msg) {
-        msg.textContent = successMsg;
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, successMsg, 'success');
       toast(successToast, 'ok');
     } else {
       const detail = exitErr || (exitCode === -1
         ? 'Package outcome is unavailable. Check the saved package log.'
         : 'apt exit code ' + exitCode);
-      if (msg) {
-        msg.textContent = detail;
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg, detail, exitCode === -1 ? 'warning' : 'error');
       toast(detail, exitCode === -1 ? 'warn' : 'err', 8000);
     }
   }
@@ -7424,10 +7406,7 @@
       out.textContent = '';
       out.style.display = 'block';
     }
-    if (msg && o.startMsg) {
-      msg.textContent = o.startMsg;
-      msg.className = 'warn';
-    }
+    if (o.startMsg) setStatusMessage(msg, o.startMsg, 'info');
     try {
       const resp = await fetch(streamUrl, {
         method: 'POST',
@@ -7437,10 +7416,7 @@
       });
       if (!resp.ok || !resp.body) {
         const detail = await apiMessage(resp);
-        if (msg) {
-          msg.textContent = detail;
-          msg.className = 'warn';
-        }
+        setStatusMessage(msg, detail, 'error');
         if (!o.reconnect) toast(detail, 'err');
         return { exitCode: -1, exitErr: detail };
       }
@@ -7450,17 +7426,11 @@
     } catch (e) {
       const transport = e && e.message ? e.message : 'network error';
       if (o.reconnect) {
-        if (msg) {
-          msg.textContent = 'Package log connection interrupted. Refresh status to reconnect.';
-          msg.className = 'warn';
-        }
+        setStatusMessage(msg, 'Package log connection interrupted. Refresh status to reconnect.', 'warning');
         return { exitCode: -1, exitErr: transport };
       }
-      if (msg) {
-        msg.textContent =
-          'Stream interrupted — apt may still be running on the host. Reopen System tab or retry to re-attach.';
-        msg.className = 'warn';
-      }
+      setStatusMessage(msg,
+        'Stream interrupted — apt may still be running on the host. Reopen System tab or retry to re-attach.', 'warning');
       toast('Stream interrupted: ' + transport, 'warn', 10000);
       return { exitCode: -1, exitErr: transport };
     } finally {
@@ -7472,10 +7442,7 @@
     const owner = beginAptInteraction();
     if (!owner) return;
     const msg = document.getElementById('sys-apt-msg');
-    if (msg) {
-      msg.textContent = 'Cleaning cache…';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, 'Cleaning cache…', 'info');
     try {
       const r = await fetch('/api/v1/host/updates/clean', {
         method: 'POST',
@@ -7483,16 +7450,15 @@
         body: '{}'
       });
       if (!r.ok) {
-        { const __m = await apiMessage(r); toast(__m, 'err'); if (msg) msg.textContent = __m; }
+        const __m = await apiMessage(r);
+        toast(__m, 'err');
+        setStatusMessage(msg, __m, 'error');
         return;
       }
       const j = await r.json().catch(() => ({}));
       const freed = Number(j.freed_bytes);
       toast('Freed ' + formatBytes(Number.isFinite(freed) ? freed : 0), 'ok');
-      if (msg) {
-        msg.textContent = 'Apt cache cleaned.';
-        msg.className = 'ok';
-      }
+      setStatusMessage(msg, 'Apt cache cleaned.', 'success');
       await loadHostDiskPanel();
     } finally {
       endAptInteraction(owner);

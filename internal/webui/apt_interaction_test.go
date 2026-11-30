@@ -67,6 +67,7 @@ const ids = ['btn-sys-apt-check', 'btn-sys-apt-upgrade', 'btn-sys-apt-autoremove
 const elements = new Map();
 const element = id => {
   if (!elements.has(id)) elements.set(id, {textContent: '', disabled: false,
+    setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
     className: '', dataset: {}, style: {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0});
   return elements.get(id);
 };
@@ -95,6 +96,9 @@ function include(from, until) {
   assert.ok(start >= 0 && end > start, 'embedded function region missing: ' + from);
   vm.runInContext(page.slice(start, end), context);
 }
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 include('  async function withBusy(', '  function tableState(');
 include('  function formatBytes(', '  let aptStatusRevision = 0;');
 include('  let aptStatusRevision = 0;', '  async function loadSystemServicesTable(');
