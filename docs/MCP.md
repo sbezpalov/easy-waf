@@ -137,6 +137,14 @@ allowlist determine which source networks can reach OAuth MCP. OAuth, TLS
 and the management firewall still apply. The loopback bearer-token service
 and application publications have their own access controls.
 
+MCP and OAuth requests are rate limited before they reach PostgreSQL: 120
+requests per one-minute sliding window, then a five-minute lockout. OAuth tool
+calls are bucketed by access-token digest; discovery, registration,
+authorization and token requests fall back to the client address. Calls through
+the loopback daemon's diagnostics API are bucketed by loopback source address.
+A limited call returns 429 with `Retry-After` and does not append an
+`mcp.diagnostics` audit row.
+
 For a private name, create an internal DNS record pointing to the management
 interface. In **System → Host and management identity**, enter that name (for
 example `waf.home.arpa`) and select **Generate certificate**. Download the

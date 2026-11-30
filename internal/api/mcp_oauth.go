@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -100,6 +101,7 @@ func (s *Server) managementMCPTransport() http.Handler {
 func (s *Server) mountOAuth(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
+			limited := s.rateLimitMCPOAuth(next)
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if !s.oauthAvailable(w, r) {
 					return
@@ -114,7 +116,7 @@ func (s *Server) mountOAuth(r chi.Router) {
 					http.Error(w, "origin rejected", http.StatusForbidden)
 					return
 				}
-				next.ServeHTTP(w, r)
+				limited.ServeHTTP(w, r)
 			})
 		})
 		r.Get(resourceMeta, func(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +143,49 @@ func (s *Server) mountOAuth(r chi.Router) {
 		r.Post("/oauth/token", s.oauthToken)
 		r.HandleFunc("/mcp", s.oauthResource)
 	})
+}
+
+// rateLimitMCPOAuth caps diagnostics amplification before OAuth or MCP handlers
+// touch PostgreSQL. Authenticated tool calls are bucketed by access-token
+// digest; discovery, authorization and unauthenticated calls fall back to the
+// client IP, so a spray of arbitrary bearer values cannot bypass the limit.
+func (s *Server) rateLimitMCPOAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.MCPRateLimiter == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		allowed, retryAfter := s.MCPRateLimiter.Allow(mcpOAuthRateKey(r))
+		if !allowed {
+			writeMCPRateLimited(w, retryAfter)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func mcpOAuthRateKey(r *http.Request) string {
+	if token, ok := oauthBearerToken(r.Header.Get("Authorization")); ok {
+		return "token:" + digest(token)
+	}
+	return "ip:" + clientRateKey(r)
+}
+
+func writeMCPRateLimited(w http.ResponseWriter, retryAfter int) {
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many MCP requests, try again later"})
+}
+
+// oauthBearerToken extracts a Bearer credential without requiring a particular
+// scheme case. Unlike AuthorizationCredential it requires the scheme: the OAuth
+// resource must not accept a raw token where a Bearer credential is required.
+func oauthBearerToken(header string) (string, bool) {
+	scheme, token, found := strings.Cut(strings.TrimSpace(header), " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+	token = strings.TrimSpace(token)
+	return token, token != ""
 }
 
 func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
@@ -276,7 +321,7 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) oauthResource(w http.ResponseWriter, r *http.Request) {
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	token, ok := oauthBearerToken(r.Header.Get("Authorization"))
 	if ok && len(token) == 43 {
 		grantID, err := s.Eng.Store.UseMCP(r.Context(), issuer(r), digest(token))
 		if err == nil {

@@ -1,12 +1,15 @@
 # ADR 0002 — An MCP server for management and diagnostic verbs
 
-- **Status:** proposed
+- **Status:** accepted (read-only diagnostics implemented; mutation tier deferred)
 - **Date:** 2026-08-16
 - **Deciders:** repository maintainer
 - **Context version:** 1.4.0
-- **Implementation:** the opt-in REST diagnostics boundary and packaged
-  Streamable HTTP daemon are implemented. The remaining diagnostic tools are
-  pending. See [MCP setup](../MCP.md).
+- **Implementation update (2026-12-01):** the opt-in REST diagnostics boundary,
+  packaged loopback Streamable HTTP daemon and management HTTPS OAuth surface
+  are implemented. Eleven read-only tools are registered, with OAuth dynamic
+  client registration, PKCE, operator-approved grants, rotating refresh tokens
+  and per-token/per-client rate limiting. Mutating verbs remain unimplemented
+  and must keep the propose/confirm design below. See [MCP setup](../MCP.md).
 
 ## Context
 
@@ -266,19 +269,25 @@ HTTP status from the PostgreSQL management audit. HAProxy request outcomes and
 Fail2Ban evidence for individual IPs are pending. Responses omit backend
 addresses, forward-auth URLs, raw ACME errors and HAProxy configuration previews.
 Access records use the `mcp.diagnostics` action and the `mcp` audit identity
-in the existing schema. The API credential is reserved for the local daemon;
-the client-facing MCP credential will be separate. Remove the API token and
-restart `easy-waf-api` to remove these routes.
+in the existing schema. The API credential is reserved for the local daemon.
+Remove the API token and restart `easy-waf-api` to remove these routes.
 
-1. `cmd/easy-waf-mcpd` + `internal/mcp`: transport, tool registry, and a thin
+The management HTTPS `/mcp` endpoint serves the same read-only registry in the
+API process. It uses OAuth dynamic client registration, exact redirect matching,
+PKCE S256, operator-approved grants and rotating refresh tokens. Both MCP paths
+are rate limited before PostgreSQL is touched: OAuth tool calls per access-token
+digest, other OAuth requests per client address, and local daemon diagnostics
+per loopback source. Refused requests return 429 with `Retry-After` and do not
+append diagnostics audit rows.
+
+1. `cmd/easy-waf-mcpd` + `internal/mcpd`: transport, tool registry, and a thin
    REST client that carries the token and nothing else.
 2. Diagnostics tier only, behind `EASY_WAF_MCP_LISTEN`, loopback, no mutation
    path compiled in reach of the registry.
-3. Audit actor as a **pair**: kind (`operator` / `automation` / `mcp`) *and* a
-   name. A migration, and the one piece that touches existing code — which is
-   exactly why the name goes in now. Today it is a constant; the day there is a
-   second caller it is a column that already exists rather than a second
-   migration against a live appliance. Half an hour now, a change window later.
+3. Audit identity as `mcp`. OAuth diagnostics records additionally carry the
+   server-issued grant ID, which identifies the approved client without logging
+   tokens or request data. A named-actor schema remains part of the deferred
+   mutation tier if it introduces callers that need that distinction.
 4. Pending changes: storage with a 15-minute expiry, the revision the diff was
    built against, a confirm endpoint, and the UI surface that shows a diff and
    confirms it. This is the prerequisite for step 5, not a follow-up to it.
@@ -334,28 +343,17 @@ complaint that `journal_tail` is visible to something it should not be.
 
 ### Identity of the caller
 
-`EASY_WAF_MCP_TOKEN` is one shared secret and therefore one implicit identity.
-Three things break it: a second client (laptop plus schedule plus a second
-person), a second appliance under one assistant, and any fleet arrangement —
-which is not hypothetical for anyone running this at more than one site.
+The two transports now make different choices. Management HTTPS MCP uses OAuth
+dynamic client registration, PKCE and operator-approved grants: each connected
+client has a grant row, and successful diagnostics audit records carry that
+server-issued grant ID. That answers "which client did this?" for the remote
+client path without adding another credential system.
 
-The options, by cost:
+The packaged loopback daemon still uses one shared `EASY_WAF_MCP_TOKEN`, so its
+implicit identity remains "somebody holding the daemon credential". If a second
+local service or caller needs that daemon, the low-cost next step is named
+client tokens — a table of `(name, hash, created, last used, revoked)` — with
+mTLS reserved for a deployment that already operates a small CA.
 
-- **Named tokens.** A table of `(name, hash, created, last used, revoked)`. Still
-  bearer, still shared secrets, but you know *which* one was used, you can revoke
-  one, and the audit record gains a caller. Roughly 80% of the value for very
-  little work.
-- **mTLS.** A client certificate per caller. Cleaner in principle; issuance and
-  rotation are real operational weight for a home appliance, and client-cert
-  support across MCP clients is uneven.
-- **OAuth with dynamic client registration.** Where the specification is heading
-  for HTTP transports, and the right long-run answer if third-party clients ever
-  connect. Premature now: the spec is still moving, and pinning to it early buys
-  a migration.
-
-Not deciding is fine. What is not fine is letting the *audit schema* assume a
-single caller, which is why the implementation sketch above makes the actor a
-(kind, name) pair from the start. That is the cheap insurance in the one place
-where retrofitting is expensive.
-
-**Trigger:** a second caller, a second appliance, or any non-loopback bind.
+**Trigger:** a second local caller sharing the daemon token, or a requirement to
+distinguish those callers in audit after the fact.

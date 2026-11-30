@@ -79,6 +79,15 @@ func (s *Server) requireMCPAPI(next http.Handler) http.Handler {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
+		if s.MCPRateLimiter != nil {
+			// The daemon token is shared, so local diagnostics are bucketed by
+			// source address. Refused requests stop here and do not append audit rows.
+			allowed, retryAfter := s.MCPRateLimiter.Allow("local:" + ip.String())
+			if !allowed {
+				writeMCPRateLimited(w, retryAfter)
+				return
+			}
+		}
 		s.serveAuditedDiagnostic(next, w, r, ip.String(), "")
 	})
 }

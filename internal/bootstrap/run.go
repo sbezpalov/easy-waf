@@ -198,6 +198,10 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 		HAProxyMetrics: metrics.NewHAProxyCollector(),
 		Prom:           prom,
 		LoginRL:        api.NewLoginRateLimiter(5*time.Minute, 10, 15*time.Minute),
+		// MCP diagnostics remain read-only, but every admitted call updates grant
+		// state and appends an audit record. Cap that amplification per access
+		// token and per local diagnostics source before the database is touched.
+		MCPRateLimiter: api.NewLoginRateLimiter(time.Minute, 120, 5*time.Minute),
 	}
 	ctxRefresh, stopPromRefresh := context.WithCancel(context.Background())
 	defer stopPromRefresh()

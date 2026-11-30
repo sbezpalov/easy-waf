@@ -46,6 +46,8 @@ type Server struct {
 	mcpTransport http.Handler
 	// LoginRL optional per-IP login rate limiter (nil skips limiting).
 	LoginRL *LoginRateLimiter
+	// MCPRateLimiter optional per-client/per-token limiter for diagnostics and OAuth MCP traffic (nil skips limiting).
+	MCPRateLimiter *LoginRateLimiter
 	// MgmtTLS optional: when set, PUT /settings/management-tls replaces cert on disk and in-memory (HTTPS listener).
 	MgmtTLS         *mgmttls.Manager
 	MgmtTLSCertPath string
