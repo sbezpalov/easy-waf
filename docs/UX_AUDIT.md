@@ -149,7 +149,7 @@ consistent with the audit log.
 
 | Step | Contents | Verification |
 |---|---|---|
-| UX-0 quick wins | F1 danger rule, F6 glyph hiding, F11 touch targets, F12 table wrappers, F5 global viewer banner | `go generate`, webui node behavior tests, stage contract tests |
+| UX-0 quick wins — **done** | F1 danger rule (`85c7d7c`), F6 glyph hiding (`bea1c68`), F11 touch targets (`6c01a7b`), F12 table wrappers (`c4545bb`), F5 global viewer banner (`380f0bf`) | `go generate`, webui node behavior tests, stage contract tests — all green |
 | UX-1 feedback semantics | F2 message component, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
