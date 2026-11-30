@@ -12,15 +12,17 @@
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Blocked requests</h3>
           <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
-          <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:center;margin:0.5rem 0">
-            <label>Period
-              <select id="blocked-period">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="blocked-period">Period</label>
+              <select id="blocked-period" aria-describedby="blocked-period-hint blocked-err blocked-total">
                 <option value="1h">Last hour</option>
                 <option value="24h" selected>Last 24 hours</option>
                 <option value="7d">Last 7 days</option>
               </select>
-            </label>
-            <button type="button" class="secondary" id="btn-blocked-refresh">Refresh</button>
+              <span class="field-hint" id="blocked-period-hint">Time window used for blocked-request totals and events.</span>
+            </div>
+            <div class="form-actions"><button type="button" class="secondary" id="btn-blocked-refresh">Refresh</button></div>
             <span id="blocked-total" class="msg dash-note" role="status"></span>
           </div>
           <p id="blocked-err" class="msg" role="status" style="min-height:1rem"></p>
@@ -38,17 +40,27 @@
         </div>
         <section class="panel" aria-labelledby="policy-matches-title" style="max-width:100%;overflow-x:auto">
           <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
-          <form id="policy-matches-filter" class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:center">
-            <label>Public hostname <input id="policy-matches-host" placeholder="All hosts" spellcheck="false" autocapitalize="none" maxlength="253" /></label>
-            <label>Period
-              <select id="policy-matches-period">
-                <option value="1h">Last hour</option>
-                <option value="24h" selected>Last 24 hours</option>
-                <option value="7d">Last 7 days</option>
-              </select>
-            </label>
-            <button type="submit" class="secondary" id="btn-policy-matches-refresh">Show matches</button>
-            <a id="policy-matches-all" href="#logs">All hosts</a>
+          <form id="policy-matches-filter" class="form-stack">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="policy-matches-host">Public hostname</label>
+                <input id="policy-matches-host" placeholder="All hosts" spellcheck="false" autocapitalize="none" maxlength="253" aria-describedby="policy-matches-host-hint policy-matches-status" />
+                <span class="field-hint" id="policy-matches-host-hint">Optional public hostname; leave empty to include all hosts.</span>
+              </div>
+              <div class="form-field">
+                <label for="policy-matches-period">Period</label>
+                <select id="policy-matches-period" aria-describedby="policy-matches-period-hint policy-matches-status">
+                  <option value="1h">Last hour</option>
+                  <option value="24h" selected>Last 24 hours</option>
+                  <option value="7d">Last 7 days</option>
+                </select>
+                <span class="field-hint" id="policy-matches-period-hint">Time window used to search publication rule matches.</span>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="secondary" id="btn-policy-matches-refresh">Show matches</button>
+              <a id="policy-matches-all" href="#logs">All hosts</a>
+            </div>
             <span id="policy-matches-status" class="msg dash-note" role="status"></span>
           </form>
           <table>
@@ -59,72 +71,89 @@
         <section class="panel admin-only" id="host-journal-panel" style="max-width:100%;margin-top:0.75rem" aria-labelledby="host-journal-title">
           <h3 id="host-journal-title">Service journal</h3>
           <p class="dash-note" id="host-journal-help" style="margin-top:0">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
-          <div class="journal-controls">
-            <label for="host-journal-unit">Service
-              <select id="host-journal-unit">
-                <option value="easy-waf-api.service">Management API</option>
-                <option value="easy-waf-acmed.service">ACME worker</option>
-                <option value="haproxy.service">HAProxy edge</option>
-                <option value="crowdsec.service">CrowdSec agent</option>
-                <option value="crowdsec-spoa-bouncer.service">CrowdSec bouncer</option>
-                <option value="fail2ban.service">Fail2Ban</option>
-                <option value="nftables.service">nftables</option>
-                <option value="postgresql.service">PostgreSQL</option>
-              </select>
-            </label>
-            <label for="host-journal-since">Time window
-              <select id="host-journal-since">
-                <option value="30m">Last 30 minutes</option>
-                <option value="1h" selected>Last hour</option>
-                <option value="6h">Last 6 hours</option>
-                <option value="24h">Last 24 hours</option>
-                <option value="7d">Last 7 days</option>
-              </select>
-            </label>
-            <label for="host-journal-priority">Priority
-              <select id="host-journal-priority">
-                <option value="">All priorities</option>
-                <option value="err">Error or more severe</option>
-                <option value="warning">Warning or more severe</option>
-                <option value="notice">Notice or more severe</option>
-                <option value="info">Info or more severe</option>
-              </select>
-            </label>
-            <label for="host-journal-lines">Maximum lines
-              <select id="host-journal-lines">
-                <option value="100">100</option>
-                <option value="200" selected>200</option>
-                <option value="500">500</option>
-                <option value="1000">1,000</option>
-                <option value="2000">2,000</option>
-              </select>
-            </label>
-            <button type="button" class="secondary" id="btn-host-journal-load">Load journal</button>
+          <div class="form-stack">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="host-journal-unit">Service</label>
+                <select id="host-journal-unit" aria-describedby="host-journal-unit-hint host-journal-status">
+                  <option value="easy-waf-api.service">Management API</option>
+                  <option value="easy-waf-acmed.service">ACME worker</option>
+                  <option value="haproxy.service">HAProxy edge</option>
+                  <option value="crowdsec.service">CrowdSec agent</option>
+                  <option value="crowdsec-spoa-bouncer.service">CrowdSec bouncer</option>
+                  <option value="fail2ban.service">Fail2Ban</option>
+                  <option value="nftables.service">nftables</option>
+                  <option value="postgresql.service">PostgreSQL</option>
+                </select>
+                <span class="field-hint" id="host-journal-unit-hint">One of the allowlisted appliance services.</span>
+              </div>
+              <div class="form-field">
+                <label for="host-journal-since">Time window</label>
+                <select id="host-journal-since" aria-describedby="host-journal-since-hint host-journal-status">
+                  <option value="30m">Last 30 minutes</option>
+                  <option value="1h" selected>Last hour</option>
+                  <option value="6h">Last 6 hours</option>
+                  <option value="24h">Last 24 hours</option>
+                  <option value="7d">Last 7 days</option>
+                </select>
+                <span class="field-hint" id="host-journal-since-hint">Include journal entries from this relative time window.</span>
+              </div>
+              <div class="form-field">
+                <label for="host-journal-priority">Priority</label>
+                <select id="host-journal-priority" aria-describedby="host-journal-priority-hint host-journal-status">
+                  <option value="">All priorities</option>
+                  <option value="err">Error or more severe</option>
+                  <option value="warning">Warning or more severe</option>
+                  <option value="notice">Notice or more severe</option>
+                  <option value="info">Info or more severe</option>
+                </select>
+                <span class="field-hint" id="host-journal-priority-hint">Minimum severity to include in the snapshot.</span>
+              </div>
+              <div class="form-field">
+                <label for="host-journal-lines">Maximum lines</label>
+                <select id="host-journal-lines" aria-describedby="host-journal-lines-hint host-journal-status">
+                  <option value="100">100</option>
+                  <option value="200" selected>200</option>
+                  <option value="500">500</option>
+                  <option value="1000">1,000</option>
+                  <option value="2000">2,000</option>
+                </select>
+                <span class="field-hint" id="host-journal-lines-hint">Upper bound for entries in the snapshot.</span>
+              </div>
+            </div>
+            <div class="form-actions"><button type="button" class="secondary" id="btn-host-journal-load">Load journal</button></div>
           </div>
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
         <p class="dash-note" style="margin-top:0">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
-        <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:center;margin:0.75rem 0">
-          <label>Action filter
-            <select id="audit-filter-action">
-              <option value="all">All</option>
-              <option value="apply">apply (engine / URL)</option>
-              <option value="rollback">rollback</option>
-              <option value="settings">settings</option>
-              <option value="/applications">applications</option>
-              <option value="/certificates">certificates</option>
-              <option value="ipbl">ipbl</option>
-              <option value="ipwl">ipwl</option>
-            <option value="blocked-ua">blocked-ua</option>
-            <option value="change-password">change-password</option>
-            <option value="crowdsec">crowdsec (decisions / LAPI)</option>
-            <option value="fail2ban">fail2ban (unban)</option>
-            <option value="diagnostics">diagnostics (support bundle)</option>
-          </select>
-          </label>
-          <label><input type="checkbox" id="audit-auto-refresh" /> Auto-refresh (15s)</label>
-          <button type="button" class="secondary" id="btn-audit-refresh">Refresh</button>
+        <div class="form-stack">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="audit-filter-action">Action filter</label>
+              <select id="audit-filter-action" aria-describedby="audit-filter-action-hint audit-err">
+                <option value="all">All</option>
+                <option value="apply">apply (engine / URL)</option>
+                <option value="rollback">rollback</option>
+                <option value="settings">settings</option>
+                <option value="/applications">applications</option>
+                <option value="/certificates">certificates</option>
+                <option value="ipbl">ipbl</option>
+                <option value="ipwl">ipwl</option>
+                <option value="blocked-ua">blocked-ua</option>
+                <option value="change-password">change-password</option>
+                <option value="crowdsec">crowdsec (decisions / LAPI)</option>
+                <option value="fail2ban">fail2ban (unban)</option>
+                <option value="diagnostics">diagnostics (support bundle)</option>
+              </select>
+              <span class="field-hint" id="audit-filter-action-hint">Limit entries to one administrative action.</span>
+            </div>
+            <div class="form-field">
+              <label class="form-check" for="audit-auto-refresh"><input type="checkbox" id="audit-auto-refresh" aria-describedby="audit-auto-refresh-hint audit-err" /> <span>Auto-refresh (15s)</span></label>
+              <span class="field-hint" id="audit-auto-refresh-hint">Reload the first audit page every 15 seconds.</span>
+            </div>
+          </div>
+          <div class="form-actions"><button type="button" class="secondary" id="btn-audit-refresh">Refresh</button></div>
         </div>
         <p id="audit-err" class="msg" role="status" style="min-height:1rem"></p>
         <div class="panel" style="max-width:100%;overflow-x:auto">
