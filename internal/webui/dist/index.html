@@ -168,6 +168,7 @@
     .dash-card h3 { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--muted); font-weight: 600; }
     .dash-stat { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
     .dash-note { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
+    .dash-note--flush { margin-top: 0; }
     .section-heading { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
     .attention-list { display: grid; gap: var(--space-2); }
     .alert { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); background: var(--panel); }
@@ -590,7 +591,7 @@
         </div>
         <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Support diagnostics</h3>
-          <p class="dash-note" style="margin-top:0">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
+          <p class="dash-note dash-note--flush">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
           <p id="dash-diag-msg" class="msg msg--reserved" role="status"></p>
           <div class="row" style="align-items:center;flex-wrap:wrap;gap:0.5rem">
             <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
@@ -631,7 +632,7 @@
         <div id="app-form-panel" class="hidden" style="margin-top:0.75rem">
         <h3 id="app-form-title">Add or update application</h3>
         <input type="hidden" id="app-edit-id" value="" />
-        <p id="apps-edit-hint" class="dash-note hidden" style="margin-top:0">Editing existing app — <button type="button" class="secondary" id="btn-cancel-edit">Cancel edit</button></p>
+        <p id="apps-edit-hint" class="dash-note dash-note--flush hidden">Editing existing app — <button type="button" class="secondary" id="btn-cancel-edit">Cancel edit</button></p>
         <div id="apps-form-error" role="alert" tabindex="-1" class="publication-form-error hidden"></div>
         <div class="publication-flow">
         <section class="publication-step" aria-labelledby="publication-routing-title">
@@ -1049,7 +1050,7 @@
 
         <div class="panel" style="max-width:42rem;margin-top:1rem">
           <h4>Trusted internal CIDRs for feed fetch</h4>
-          <p class="dash-note" style="margin-top:0">Allow IPBL feeds hosted on internal DNS names resolving to these private ranges (split-DNS). Loopback and metadata addresses are always blocked.</p>
+          <p class="dash-note dash-note--flush">Allow IPBL feeds hosted on internal DNS names resolving to these private ranges (split-DNS). Loopback and metadata addresses are always blocked.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="ipbl-fetch-allowed-cidrs">Trusted CIDRs</label>
@@ -1198,7 +1199,7 @@
             <button type="button" class="secondary" id="btn-cs-settings-load">Load saved settings</button>
           </div>
         </div>
-        <p class="dash-note" style="margin-top:0">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
+        <p class="dash-note dash-note--flush">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
 
         <div class="panel panel--wide">
           <h3>Connection &amp; SPOE</h3>
@@ -1235,7 +1236,7 @@
           <p id="cs-decisions-msg" class="msg msg--reserved"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Allow IP (LAPI whitelist)</h3>
-          <p class="dash-note" style="margin-top:0">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
+          <p class="dash-note dash-note--flush">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
           <div class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -1506,7 +1507,7 @@
         </div>
         <div class="panel panel--wide">
           <h3>Netplan <small>(Advanced)</small></h3>
-          <p class="dash-note" style="margin-top:0">Edit <code>/etc/netplan/99-easy-waf.yaml</code>, then review it before applying. If connectivity changes, reconnect and select <strong>Keep changes</strong> within 90 seconds.</p>
+          <p class="dash-note dash-note--flush">Edit <code>/etc/netplan/99-easy-waf.yaml</code>, then review it before applying. If connectivity changes, reconnect and select <strong>Keep changes</strong> within 90 seconds.</p>
           <div id="net-netplan-source" role="status" class="msg dash-note"></div>
           <div class="form-stack">
             <div class="form-field">
@@ -1520,7 +1521,7 @@
         </div>
         <div class="panel panel--wide">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
-          <p class="dash-note" style="margin-top:0">Managed file <code>/etc/nftables/easy-waf.nft</code>. Same safety window as netplan.</p>
+          <p class="dash-note dash-note--flush">Managed file <code>/etc/nftables/easy-waf.nft</code>. Same safety window as netplan.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="net-firewall-rules">nftables ruleset</label>
@@ -1547,7 +1548,7 @@
         </div>
         <div class="panel panel--wide admin-only">
           <h3>Panel users</h3>
-          <p class="dash-note" style="margin-top:0">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
+          <p class="dash-note dash-note--flush">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
           <div class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -1565,7 +1566,7 @@
           </div>
           <div id="pu-table" class="table-scroll" role="status"><div class="state-view" data-state="loading">Loading panel users…</div></div>
         </div>
-        <p class="dash-note" style="margin-top:0">Local UNIX accounts (uid ≥ 1000) and SSH authorized keys. Protected accounts: <code>root</code>, <code>easy-waf</code>.</p>
+        <p class="dash-note dash-note--flush">Local UNIX accounts (uid ≥ 1000) and SSH authorized keys. Protected accounts: <code>root</code>, <code>easy-waf</code>.</p>
         <div class="panel panel--wide">
           <h3>Accounts</h3>
           <div class="form-stack">
@@ -1622,7 +1623,7 @@
         </div>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
-          <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
+          <p class="msg dash-note dash-note--flush" id="totp-status" role="status"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
@@ -1639,7 +1640,7 @@
           <pre id="totp-recovery" class="hidden"></pre>
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
-        <p class="dash-note" style="margin-top:0">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
+        <p class="dash-note dash-note--flush">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Monitoring</h3>
           <div class="form-stack">
@@ -1661,7 +1662,7 @@
         </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Notifications</h3>
-          <p class="dash-note" style="margin-top:0">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
+          <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="notify-webhook-url">Webhook URL</label>
@@ -1705,7 +1706,7 @@
         </div>
         <div class="panel panel--wide" style="overflow-x:auto">
           <h3>Blocked requests</h3>
-          <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
+          <p class="dash-note dash-note--flush">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="blocked-period">Period</label>
@@ -1764,7 +1765,7 @@
         </section>
         <section class="panel panel--wide admin-only" id="host-journal-panel" style="margin-top:0.75rem" aria-labelledby="host-journal-title">
           <h3 id="host-journal-title">Service journal</h3>
-          <p class="dash-note" id="host-journal-help" style="margin-top:0">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
+          <p class="dash-note dash-note--flush" id="host-journal-help">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -1820,7 +1821,7 @@
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
-        <p class="dash-note" style="margin-top:0">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
+        <p class="dash-note dash-note--flush">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
         <div class="form-stack">
           <div class="form-grid">
             <div class="form-field">

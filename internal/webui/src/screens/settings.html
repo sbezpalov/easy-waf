@@ -11,7 +11,7 @@
         </div>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
-          <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
+          <p class="msg dash-note dash-note--flush" id="totp-status" role="status"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
@@ -28,7 +28,7 @@
           <pre id="totp-recovery" class="hidden"></pre>
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
         </div>
-        <p class="dash-note" style="margin-top:0">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
+        <p class="dash-note dash-note--flush">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Monitoring</h3>
           <div class="form-stack">
@@ -50,7 +50,7 @@
         </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Notifications</h3>
-          <p class="dash-note" style="margin-top:0">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
+          <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="notify-webhook-url">Webhook URL</label>

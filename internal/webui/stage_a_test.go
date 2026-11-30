@@ -313,6 +313,20 @@ func TestStageAReservedMessagesUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageAFlushNotesUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.dash-note--flush { margin-top: 0; }`) {
+		t.Error("flush-note modifier is missing")
+	}
+	if strings.Contains(html, `style="margin-top:0"`) {
+		t.Error("descriptive note still uses an inline top margin")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
