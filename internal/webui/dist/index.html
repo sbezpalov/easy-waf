@@ -575,7 +575,7 @@
         <div class="panel" style="max-width:100%;margin-top:1rem">
           <h3>Core services (systemd)</h3>
           <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
-          <div id="dash-services"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
+          <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
         </div>
         <div class="panel" style="max-width:100%;margin-top:1rem">
           <h3>Support diagnostics</h3>
@@ -589,12 +589,12 @@
           <h3>HAProxy backends (runtime)</h3>
           <p class="dash-note">Live rows from the HAProxy stats endpoint; unavailable data is not inferred from saved application settings.</p>
           <p id="dash-haproxy-err" class="warn" style="min-height:1rem"></p>
-          <div id="dash-haproxy-table"></div>
+          <div id="dash-haproxy-table" class="table-scroll"></div>
         </div>
         <div class="panel" style="max-width:100%">
           <h3>Published applications</h3>
           <p class="dash-note">Configured state comes from saved application data. Runtime backend state is shown only in the HAProxy table above.</p>
-          <div id="dash-backends"></div>
+          <div id="dash-backends" class="table-scroll"></div>
         </div>
       </div>
 
@@ -919,7 +919,7 @@
           <button type="button" class="secondary" id="btn-ipbl-load">Load blacklist</button>
           <button type="button" class="secondary" id="btn-ipbl-sync">Sync lists</button>
         </div>
-        <div id="ipbl-table"></div>
+        <div id="ipbl-table" class="table-scroll"></div>
         <div class="row" style="margin-top:0.5rem">
           <label>CIDR or IP <input id="ipbl-cidr" placeholder="203.0.113.0/24" /></label>
           <label>Note <input id="ipbl-note" placeholder="optional reason" /></label>
@@ -946,7 +946,7 @@
           <button type="button" class="secondary" id="btn-ipwl-settings-save">Save allowlist toggle</button>
           <button type="button" class="secondary" id="btn-ipwl-load">Load entries</button>
         </div>
-        <div id="ipwl-table"></div>
+        <div id="ipwl-table" class="table-scroll"></div>
         <div class="row" style="margin-top:0.5rem">
           <label>CIDR or IP <input id="ipwl-cidr" placeholder="192.168.0.0/16" /></label>
           <label>Comment <input id="ipwl-comment" placeholder="optional context" /></label>
@@ -962,7 +962,7 @@
           <button type="button" class="secondary" id="btn-ua-settings-save">Save bot protection toggles</button>
           <button type="button" class="secondary" id="btn-ua-load">Load patterns</button>
         </div>
-        <div id="ua-table"></div>
+        <div id="ua-table" class="table-scroll"></div>
         <div class="row" style="margin-top:0.5rem">
           <label>User-Agent substring <input id="ua-pattern" placeholder="scanner-name" /></label>
           <label>Comment <input id="ua-comment" placeholder="optional context" /></label>
@@ -1040,7 +1040,7 @@
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Active decisions</h3>
           <p id="cs-decisions-msg" class="warn" style="min-height:1rem"></p>
-          <div id="cs-decisions-table-wrap"></div>
+          <div id="cs-decisions-table-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Allow IP (LAPI whitelist)</h3>
           <p class="dash-note" style="margin-top:0">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-top:0.35rem">
@@ -1085,7 +1085,7 @@
             <button type="button" class="secondary" id="btn-f2b-refresh">Refresh jails</button>
           </div>
           <p id="f2b-status-msg" role="status" class="warn" style="min-height:1rem;margin-top:0.35rem"></p>
-          <div id="f2b-jails-wrap"></div>
+          <div id="f2b-jails-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Unban IP</h3>
           <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end">
             <label>Jail
@@ -1269,7 +1269,7 @@
             </label>
             <button type="button" id="btn-pu-create">Create panel user</button>
           </div>
-          <div id="pu-table"></div>
+          <div id="pu-table" class="table-scroll"></div>
         </div>
         <p class="dash-note" style="margin-top:0">Local UNIX accounts (uid ≥ 1000) and SSH authorized keys. Protected accounts: <code>root</code>, <code>easy-waf</code>.</p>
         <div class="panel" style="max-width:100%">
@@ -1282,7 +1282,7 @@
             <button type="button" class="secondary" id="btn-users-refresh">Refresh</button>
           </div>
           <p id="users-msg" class="warn" style="min-height:1rem"></p>
-          <div id="users-table" style="margin-top:0.35rem"></div>
+          <div id="users-table" class="table-scroll" style="margin-top:0.35rem"></div>
         </div>
       </div>
 
@@ -1301,7 +1301,7 @@
             <button type="button" class="secondary" id="btn-revisions-refresh">Refresh list</button>
           </div>
           <p id="revisions-msg" class="warn"></p>
-          <div id="revisions-table"></div>
+          <div id="revisions-table" class="table-scroll"></div>
         </div>
       </div>
 
