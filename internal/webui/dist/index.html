@@ -598,7 +598,7 @@
       </div>
 
       <div id="tab-apps" class="tab-panel">
-        <h2>◇ Applications</h2>
+        <h2><span aria-hidden="true">◇ </span>Applications</h2>
         <p><small>Per-hostname <strong>security layers</strong> (WAF, GeoIP, CrowdSec, …). Application changes apply automatically by default. For pending changes, use <a href="#config">Edge changes</a> → <strong>Apply HAProxy</strong>.</small></p>
         <div id="apps-pending-banner" class="apps-pending-banner hidden" data-state="pending" role="status" aria-live="polite">
           <span id="apps-edge-state"></span> <a href="#config">Open Edge changes</a>
@@ -801,7 +801,7 @@
       </div>
 
       <div id="tab-certs" class="tab-panel">
-        <h2>▤ Certificates</h2>
+        <h2><span aria-hidden="true">▤ </span>Certificates</h2>
         <p class="dash-note" style="margin-top:0">TLS material metadata from PostgreSQL, <strong>ACME</strong> for issuance (<code>acmed</code> picks up after <strong>Request issue</strong> / <strong>Renew</strong>), and <strong>management HTTPS</strong> for the UI.</p>
 
         <div class="panel" style="max-width:100%">
@@ -855,7 +855,7 @@
       </div>
 
       <div id="tab-security" class="tab-panel">
-        <h2>◎ Security</h2>
+        <h2><span aria-hidden="true">◎ </span>Security</h2>
         <button type="button" class="secondary" id="btn-security-settings-load">Load saved settings</button>
         <span id="security-settings-status" class="dash-note" role="status"></span>
 
@@ -1018,7 +1018,7 @@
       </div>
 
       <div id="tab-crowdsec" class="tab-panel">
-        <h2>⚑ CrowdSec</h2>
+        <h2><span aria-hidden="true">⚑ </span>CrowdSec</h2>
         <p class="dash-note" style="margin-top:0">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
 
         <div class="panel" style="max-width:100%">
@@ -1077,7 +1077,7 @@
       </div>
 
       <div id="tab-fail2ban" class="tab-panel">
-        <h2>⛔ Fail2Ban</h2>
+        <h2><span aria-hidden="true">⛔ </span>Fail2Ban</h2>
         <p class="dash-note" style="margin-top:0">SSH and optional jails installed with the appliance. Status is read via <code>fail2ban-client</code> through the <code>easy-waf-hostd</code> broker.</p>
         <div class="panel" style="max-width:100%">
           <div class="row">
@@ -1098,7 +1098,7 @@
       </div>
 
       <div id="tab-system" class="tab-panel">
-        <h2>▦ System</h2>
+        <h2><span aria-hidden="true">▦ </span>System</h2>
         <p class="dash-note" style="margin-top:0">Host services, package updates, and power control (requires privileged helper on the appliance).</p>
         <section class="panel" aria-labelledby="system-identity-title">
           <h3 id="system-identity-title">Host and management identity</h3>
@@ -1227,7 +1227,7 @@
         </section>
       </section>
       <div id="tab-network" class="tab-panel">
-        <h2>⇄ Network</h2>
+        <h2><span aria-hidden="true">⇄ </span>Network</h2>
         <div class="panel" style="max-width:100%">
           <h3>Overview</h3>
           <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="dash-note" style="color:#e6edf3;white-space:pre-wrap;max-height:50vh;overflow:auto">Loading…</div>
@@ -1257,7 +1257,7 @@
       </div>
 
       <div id="tab-users" class="tab-panel">
-        <h2>☺ Users</h2>
+        <h2><span aria-hidden="true">☺ </span>Users</h2>
         <div class="panel admin-only" style="max-width:100%">
           <h3>Panel users</h3>
           <p class="dash-note" style="margin-top:0">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
@@ -1286,7 +1286,7 @@
       </div>
 
       <div id="tab-config" class="tab-panel">
-        <h2>⚙ Edge changes</h2>
+        <h2><span aria-hidden="true">⚙ </span>Edge changes</h2>
         <p id="config-edge-state" role="status">Checking the applied configuration…</p>
         <p><small>Apply renders from the database, validates with <code>haproxy -c</code>, writes the live config, and records a revision.</small></p>
         <div class="row">
@@ -1305,7 +1305,7 @@
       </div>
 
       <div id="tab-settings" class="tab-panel">
-        <h2>✎ Settings</h2>
+        <h2><span aria-hidden="true">✎ </span>Settings</h2>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="dash-note" id="totp-status" style="margin-top:0"></p>
@@ -1365,7 +1365,7 @@
       </div>
 
       <div id="tab-logs" class="tab-panel">
-        <h2>◈ Events &amp; audit</h2>
+        <h2><span aria-hidden="true">◈ </span>Events &amp; audit</h2>
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Blocked requests</h3>
           <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
