@@ -607,7 +607,7 @@
   async function loadBlocked() {
     const errEl = document.getElementById('blocked-err');
     const tbody = document.getElementById('blocked-tbody');
-    if (!tbody || panelFromHash() !== 'logs') return;
+    if (!tbody || panelFromHash() !== 'logs') return false;
     const gen = ++blockedGen;
     const total = document.getElementById('blocked-total');
     const ruleRows = document.getElementById('blocked-rules');
@@ -626,28 +626,28 @@
     let data;
     try {
       const r = await fetch('/api/v1/security/blocked?period=' + encodeURIComponent(period), { headers: hdr() });
-      if (gen !== blockedGen) return;
-      if (r.status === 401) { setTok(''); refreshSession(); return; }
+      if (gen !== blockedGen) return false;
+      if (r.status === 401) { setTok(''); refreshSession(); return false; }
       if (!r.ok) {
         const message = await apiMessage(r);
-        if (gen !== blockedGen) return;
+        if (gen !== blockedGen) return false;
         showState('error', message);
         setStatusMessage(errEl, message, 'error');
-        return;
+        return false;
       }
       data = await r.json();
     } catch (e) {
-      if (gen !== blockedGen) return;
+      if (gen !== blockedGen) return false;
       const message = 'Request failed: ' + (e && e.message ? e.message : String(e));
       showState('error', message);
       setStatusMessage(errEl, message, 'error');
-      return;
+      return false;
     }
-    if (gen !== blockedGen) return;
+    if (gen !== blockedGen) return false;
     if (!data || typeof data !== 'object') {
       showState('error', 'Unexpected response from the server');
       setStatusMessage(errEl, 'Unexpected response from the server', 'error');
-      return;
+      return false;
     }
     const sum = data.summary || {};
     const events = Array.isArray(data.events) ? data.events : [];
@@ -668,6 +668,7 @@
       esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td>' +
       ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
     if (!events.length) showState('empty', empty);
+    return true;
   }
 
   function policyMatchesHost() {
@@ -675,7 +676,7 @@
   }
 
   async function loadPolicyMatches() {
-    if (panelFromHash() !== 'logs') return;
+    if (panelFromHash() !== 'logs') return false;
     const tbody = document.getElementById('policy-matches-tbody');
     const status = document.getElementById('policy-matches-status');
     const period = document.getElementById('policy-matches-period').value;
@@ -690,11 +691,11 @@
       const host = policyMatchesHost();
       if (host) query.set('host', host);
       const response = await fetch('/api/v1/security/policy-matches?' + query, { headers: hdr() });
-      if (gen !== policyMatchesGen) return;
-      if (response.status === 401) { setTok(''); refreshSession(); return; }
+      if (gen !== policyMatchesGen) return false;
+      if (response.status === 401) { setTok(''); refreshSession(); return false; }
       if (!response.ok) throw new Error(await apiMessage(response));
       const data = await response.json();
-      if (gen !== policyMatchesGen) return;
+      if (gen !== policyMatchesGen) return false;
       if (!data || !Array.isArray(data.events)) throw new Error('Unexpected response from the server');
       tbody.innerHTML = data.events.map((event) => {
         const matches = event.matches.map((match) => esc(match.id) + ' (' + esc(match.action) + ')').join(', ');
@@ -709,12 +710,14 @@
         setStatusMessage(status, 'Showing ' + data.events.length +
           (data.truncated ? ' most recent requests with matches.' : ' requests with matches.'), 'success');
       }
+      return true;
     } catch (error) {
       if (gen === policyMatchesGen) {
         const message = error.message || 'Could not load publication rule matches.';
         showState('error', message);
         setStatusMessage(status, message, 'error');
       }
+      return false;
     }
   }
 
@@ -723,9 +726,9 @@
     const tbody = document.getElementById('audit-tbody');
     const moreBtn = document.getElementById('btn-audit-more');
     const shownEl = document.getElementById('audit-shown');
-    if (!tbody || !errEl) return;
-    if (document.getElementById('view-app').classList.contains('hidden')) return;
-    if (panelFromHash() !== 'logs') return;
+    if (!tbody || !errEl) return false;
+    if (document.getElementById('view-app').classList.contains('hidden')) return false;
+    if (panelFromHash() !== 'logs') return false;
     const showState = (state, message) => {
       tbody.innerHTML = '<tr><td colspan="5">' + stateView(state, message) + '</td></tr>';
     };
@@ -753,35 +756,35 @@
       r = await fetch('/api/v1/audit?' + params.toString(), { headers: hdr() });
     } catch (e) {
       // Network failure: report it and leave Load more usable for a retry.
-      if (gen !== auditGen) return;
+      if (gen !== auditGen) return false;
       const message = 'Request failed: ' + (e && e.message ? e.message : String(e));
       if (reset) showState('error', message);
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
       setStatusMessage(errEl, message, 'error');
-      return;
+      return false;
     }
-    if (gen !== auditGen) return; // superseded by a reset
+    if (gen !== auditGen) return false; // superseded by a reset
     if (r.status === 401) {
       setTok('');
       refreshSession();
-      return;
+      return false;
     }
     if (!r.ok) {
       const msg = await apiMessage(r);
-      if (gen !== auditGen) return;
+      if (gen !== auditGen) return false;
       if (reset) showState('error', msg);
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0; // allow a retry
       setStatusMessage(errEl, msg, 'error');
-      return;
+      return false;
     }
     const data = await r.json().catch(() => null);
-    if (gen !== auditGen) return;
+    if (gen !== auditGen) return false;
     if (!data || typeof data !== 'object') {
       // Unreadable reply: keep the list and cursor, allow a retry.
       if (reset) showState('error', 'Unexpected response from the server');
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
       setStatusMessage(errEl, 'Unexpected response from the server', 'error');
-      return;
+      return false;
     }
     const entries = Array.isArray(data.entries) ? data.entries : [];
     const hasMore = data.has_more === true;
@@ -791,7 +794,7 @@
       auditShown = 0;
       if (shownEl) shownEl.textContent = 'Showing 0';
       if (moreBtn) moreBtn.disabled = true;
-      return;
+      return true;
     }
     if (reset) tbody.innerHTML = '';
 
@@ -824,7 +827,22 @@
     auditBeforeId = hasMore && typeof data.next_before_id === 'number' ? data.next_before_id : 0;
     if (shownEl) shownEl.textContent = 'Showing ' + auditShown + (hasMore ? ' (more available)' : '');
     if (moreBtn) moreBtn.disabled = !hasMore;
+    return true;
   }
+
+  let eventsPanelGeneration = 0;
+  async function loadEventsTab() {
+    const generation = ++eventsPanelGeneration;
+    const freshness = document.getElementById('events-loaded-at');
+    freshness.textContent = 'Loading…';
+    const loads = [loadBlocked(), loadPolicyMatches(), loadAuditPage(true)];
+    const results = await Promise.all(loads.map(load => load.catch(() => false)));
+    if (generation !== eventsPanelGeneration) return;
+    const loaded = results.filter(result => result === true).length;
+    freshness.textContent = loaded === results.length ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded > 0 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+  }
+  document.getElementById('btn-events-refresh').onclick = loadEventsTab;
 
   async function dashboardRequest(path, signal, includeError = false) {
     if (signal.aborted) return { failure: 'canceled' };

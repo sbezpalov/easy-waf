@@ -351,13 +351,19 @@ const elements = {
   'btn-audit-more': {disabled: false},
   'audit-shown': {textContent: ''},
   'audit-filter-action': {value: 'all'},
+  'btn-events-refresh': {},
+  'events-loaded-at': {textContent: ''},
   'view-app': {classList: {contains: () => false}}
 };
-let responder;
+let responder, blockedResult = true, matchesResult = true;
+let blockedLoads = 0, matchLoads = 0;
 const context = {
   document: {getElementById: id => elements[id]}, panelFromHash: () => 'logs',
   hdr: () => ({}), URLSearchParams, AUDIT_PAGE: 50, esc: String,
   auditGen: 0, auditShown: 0, auditBeforeId: 0,
+  formatHostTime: value => 'T(' + value + ')',
+  loadBlocked: async () => {blockedLoads++; return blockedResult},
+  loadPolicyMatches: async () => {matchLoads++; return matchesResult},
   apiMessage: response => response.text(), fetch: () => responder()
 };
 vm.createContext(context);
@@ -398,6 +404,30 @@ async function run() {
   assert.equal(errorElement.getAttribute('data-state'), undefined);
   assert.equal(elements['audit-shown'].textContent, 'Showing 0');
   assert.match(elements['audit-tbody'].innerHTML, /data-state="empty">No audit entries yet/);
+
+  blockedResult = matchesResult = true;
+  blockedLoads = matchLoads = 0;
+  const combined = elements['btn-events-refresh'].onclick();
+  assert.equal(elements['events-loaded-at'].textContent, 'Loading…');
+  await combined;
+  assert.match(elements['events-loaded-at'].textContent, /^Loaded at T\(/);
+  assert.equal(blockedLoads, 1);
+  assert.equal(matchLoads, 1);
+
+  responder = async () => ({ok: false, status: 503, text: async () => 'Audit unavailable.'});
+  await context.loadEventsTab();
+  assert.match(elements['events-loaded-at'].textContent, /^Partial data at T\(/);
+
+  responder = async () => ({ok: true, status: 200,
+    json: async () => ({entries: [], has_more: false})});
+  blockedResult = false;
+  await context.loadEventsTab();
+  assert.match(elements['events-loaded-at'].textContent, /^Partial data at T\(/);
+
+  matchesResult = false;
+  responder = async () => {throw Error('network unavailable')};
+  await context.loadEventsTab();
+  assert.equal(elements['events-loaded-at'].textContent, 'Not loaded');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

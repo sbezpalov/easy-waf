@@ -1,5 +1,14 @@
       <div id="tab-logs" class="tab-panel">
-        <h2><span aria-hidden="true">◈ </span>Events &amp; audit</h2>
+        <div class="page-header">
+          <div>
+            <h2>Events &amp; audit</h2>
+            <p>Inspect blocked requests, publication rule matches and the administrative audit trail.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="events-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <h3>Blocked requests</h3>
           <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>

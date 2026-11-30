@@ -195,9 +195,7 @@
       case 'logs':
         document.getElementById('policy-matches-host').value = policyMatchesHost();
         if (policyMatchesHost()) document.getElementById('policy-matches-title').focus();
-        loadBlocked();
-        loadPolicyMatches();
-        loadAuditPage(true);
+        void loadEventsTab();
         syncAuditAutoRefresh();
         break;
       case 'about':
@@ -339,7 +337,7 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
+    'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
   ]);
 
   function applyRoleCapabilities(role) {
