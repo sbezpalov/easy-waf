@@ -785,6 +785,93 @@ func TestStageADashboardOperationsGrid(t *testing.T) {
 	}
 }
 
+func TestStageASectionNavigation(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.section-nav {`,
+		`.section-scroll-target { scroll-margin-top: var(--space-4); }`,
+		`<nav class="section-nav" aria-label="Security sections">`,
+		`<nav class="section-nav" aria-label="Events and audit sections">`,
+		`document.querySelectorAll('[data-scroll-target]')`,
+		`class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("section navigation contract missing %q", want)
+		}
+	}
+	for _, target := range []string{
+		"security-profiles-title",
+		"security-waf-title",
+		"security-edge-title",
+		"security-blacklist-title",
+		"security-allowlist-title",
+		"security-bot-title",
+		"security-geoip-title",
+		"blocked-requests-title",
+		"policy-matches-title",
+		"host-journal-title",
+		"audit-log-title",
+	} {
+		for _, want := range []string{
+			`data-scroll-target="` + target + `" data-viewer-action="true"`,
+			`<h3 id="` + target + `" class="section-scroll-target" tabindex="-1">`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("section navigation target %q missing %q", target, want)
+			}
+		}
+	}
+}
+
+func TestStageASectionNavigationBehavior(t *testing.T) {
+	runStageANodeTest(t, `
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+const start = page.indexOf('  function scrollToSection(');
+const end = page.indexOf('  function markPendingApply(', start);
+assert.ok(start >= 0 && end > start, 'section navigation handler is missing');
+let click;
+let scrollOptions;
+let focusOptions;
+const target = {
+  scrollIntoView(options) { scrollOptions = options; },
+  focus(options) { focusOptions = options; }
+};
+const button = {
+  dataset: {scrollTarget: 'security-geoip-title'},
+  addEventListener(type, handler) {
+    assert.equal(type, 'click');
+    click = handler;
+  }
+};
+const document = {
+  getElementById(id) { return id === 'security-geoip-title' ? target : null; },
+  querySelectorAll(selector) {
+    assert.equal(selector, '[data-scroll-target]');
+    return [button];
+  }
+};
+const window = {location: {hash: '#security'}};
+const context = vm.createContext({document, window});
+vm.runInContext(page.slice(start, end), context);
+context.initSectionNavigation();
+assert.equal(typeof click, 'function');
+assert.equal(click(), true);
+assert.equal(scrollOptions.block, 'start');
+assert.equal(scrollOptions.behavior, undefined);
+assert.equal(focusOptions.preventScroll, true);
+assert.equal(window.location.hash, '#security');
+button.dataset.scrollTarget = 'missing-section';
+assert.equal(click(), false);
+assert.equal(context.scrollToSection('missing-section'), false);
+assert.equal(window.location.hash, '#security');
+`)
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

@@ -198,6 +198,11 @@
     .page-header h2 { margin: 0; font-size: var(--text-xl); }
     .page-header p { margin: var(--space-1) 0 0; color: var(--muted); }
     .page-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+    .section-nav {
+      display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4);
+      padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel);
+    }
+    .section-scroll-target { scroll-margin-top: var(--space-4); }
     .freshness { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
     .dash-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin-top: var(--space-3);
@@ -1008,15 +1013,24 @@
           </div>
         </div>
         <span id="security-settings-status" class="msg dash-note" role="status"></span>
+        <nav class="section-nav" aria-label="Security sections">
+          <button type="button" class="secondary" data-scroll-target="security-profiles-title" data-viewer-action="true">Profiles</button>
+          <button type="button" class="secondary" data-scroll-target="security-waf-title" data-viewer-action="true">WAF rules</button>
+          <button type="button" class="secondary" data-scroll-target="security-edge-title" data-viewer-action="true">Edge network</button>
+          <button type="button" class="secondary" data-scroll-target="security-blacklist-title" data-viewer-action="true">IP blacklist</button>
+          <button type="button" class="secondary" data-scroll-target="security-allowlist-title" data-viewer-action="true">IP allowlist</button>
+          <button type="button" class="secondary" data-scroll-target="security-bot-title" data-viewer-action="true">Bot protection</button>
+          <button type="button" class="secondary" data-scroll-target="security-geoip-title" data-viewer-action="true">GeoIP</button>
+        </nav>
 
         <div class="panel panel--wide">
-          <h3>Profile presets</h3>
+          <h3 id="security-profiles-title" class="section-scroll-target" tabindex="-1">Profile presets</h3>
           <p><small>Reference for <strong>Applications</strong> → profile dropdown. Data from <code>GET /api/v1/profiles</code>.</small></p>
           <div id="profiles-doc" class="dash-note dash-note--value">Open this tab to load presets…</div>
         </div>
 
         <div class="panel panel--wide">
-          <h3>WAF rules</h3>
+          <h3 id="security-waf-title" class="section-scroll-target" tabindex="-1">WAF rules</h3>
           <div class="form-stack">
             <div class="form-field">
               <label class="form-check" for="waf-basic-enabled"><input id="waf-basic-enabled" type="checkbox" checked aria-describedby="waf-basic-enabled-hint waf-security-msg" /> <span>Basic WAF rules (SQLi / XSS / traversal)</span></label>
@@ -1028,7 +1042,7 @@
         </div>
 
         <div class="panel panel--wide">
-          <h3>Edge network</h3>
+          <h3 id="security-edge-title" class="section-scroll-target" tabindex="-1">Edge network</h3>
           <p><small>Takes effect on the next <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
           <div class="form-stack">
             <div class="form-field">
@@ -1085,7 +1099,7 @@
           <p id="edge-network-msg" role="status" class="msg msg--form"></p>
         </div>
 
-        <h3>IP Blacklist</h3>
+        <h3 id="security-blacklist-title" class="section-scroll-target" tabindex="-1">IP Blacklist</h3>
         <p><small>Local CIDRs and optional external lists → <code>ip_blacklist.map</code>. <strong>Sync</strong> refreshes the map; use <a href="#config">Edge changes</a> for a new HAProxy config.</small></p>
         <div class="row">
           <button type="button" class="secondary" id="btn-ipbl-load">Load blacklist</button>
@@ -1123,7 +1137,7 @@
           <p id="ipbl-fetch-cidrs-msg" role="status" class="msg msg--form-compact"></p>
         </div>
 
-        <h3>IP Allowlist</h3>
+        <h3 id="security-allowlist-title" class="section-scroll-target" tabindex="-1">IP Allowlist</h3>
         <p><small>Trusted CIDRs bypass IP blacklist and per-app HTTP rate limits when enabled.</small></p>
         <div class="form-stack">
           <div class="form-field">
@@ -1153,7 +1167,7 @@
         </div>
         <p id="ipwl-msg" role="status" class="msg"></p>
 
-        <h3>Bot protection</h3>
+        <h3 id="security-bot-title" class="section-scroll-target" tabindex="-1">Bot protection</h3>
         <p><small>Blocked UA map is written on <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
         <div class="form-stack">
           <div class="form-field">
@@ -1187,7 +1201,7 @@
         </div>
         <p id="ua-msg" role="status" class="msg"></p>
 
-        <h3>GeoIP</h3>
+        <h3 id="security-geoip-title" class="section-scroll-target" tabindex="-1">GeoIP</h3>
         <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>
         <p id="geoip-providers-note" class="dash-note dash-note--tight"></p>
         <div class="form-stack">
@@ -1765,8 +1779,14 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
+        <nav class="section-nav" aria-label="Events and audit sections">
+          <button type="button" class="secondary" data-scroll-target="blocked-requests-title" data-viewer-action="true">Blocked requests</button>
+          <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
+          <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
+          <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
+        </nav>
         <div class="panel panel--wide panel--scroll">
-          <h3>Blocked requests</h3>
+          <h3 id="blocked-requests-title" class="section-scroll-target" tabindex="-1">Blocked requests</h3>
           <p class="dash-note dash-note--flush">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
             <div class="form-field">
@@ -1795,7 +1815,7 @@
           </table>
         </div>
         <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
-          <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
+          <h3 id="policy-matches-title" class="section-scroll-target" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -1825,7 +1845,7 @@
           </table>
         </section>
         <section class="panel panel--wide section-gap admin-only" id="host-journal-panel" aria-labelledby="host-journal-title">
-          <h3 id="host-journal-title">Service journal</h3>
+          <h3 id="host-journal-title" class="section-scroll-target" tabindex="-1">Service journal</h3>
           <p class="dash-note dash-note--flush" id="host-journal-help">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
             <div class="form-grid">
@@ -1882,6 +1902,7 @@
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
+        <h3 id="audit-log-title" class="section-scroll-target" tabindex="-1">Administrative audit</h3>
         <p class="dash-note dash-note--flush">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
         <div class="form-stack">
           <div class="form-grid">
@@ -2525,6 +2546,20 @@
     el.setAttribute('role', state === 'error' ? 'alert' : 'status');
   }
 
+  function scrollToSection(targetId) {
+    const target = document.getElementById(targetId);
+    if (!target) return false;
+    target.scrollIntoView({ block: 'start' });
+    target.focus({ preventScroll: true });
+    return true;
+  }
+
+  function initSectionNavigation() {
+    document.querySelectorAll('[data-scroll-target]').forEach((button) => {
+      button.addEventListener('click', () => scrollToSection(button.dataset.scrollTarget));
+    });
+  }
+
   function markPendingApply(on, status) {
     pendingApply = on === true;
     const dot = document.getElementById('nav-config-pending');
@@ -2970,6 +3005,7 @@
   window.addEventListener('hashchange', () => {
     showTabFromHash();
   });
+  initSectionNavigation();
 
   function renderApplicationVersion(value) {
     const version = typeof value === 'string' ? value.trim() : '';

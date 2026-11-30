@@ -212,6 +212,7 @@ consistent with the audit log.
 | UX-2 shared structure — **done** | F1–F9 are complete; static markup and renderer styles use named classes, with only the clamped computed disk-bar width intentionally inline | behavior and class contracts, full webui tests, `go vet` — all green |
 | UX-3a Dashboard configuration grid — **done** | F10 pairs saved application policy and edge configuration state in an auto-fit two-column grid that collapses without overflow; Needs attention, Overview and all element IDs remain unchanged | Dashboard grid contract, webui tests, `go vet` — all green |
 | UX-3b Dashboard operations grid — **done** | F10 pairs Core services with Support diagnostics using the same responsive grid; HAProxy runtime and Published applications remain full-width with their existing separation | Dashboard operations contract, diagnostics/runtime behavior tests, webui tests, `go vet` — all green |
+| UX-3c Long-screen section navigation — **done** | F10 adds keyboard-accessible, URL-neutral section navigation to Security and Events/Audit; targets receive focus without smooth motion, and Service journal navigation remains admin-only | section-navigation contract and Node behavior tests, full webui tests, `go vet` — all green |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 

@@ -544,3 +544,17 @@
     el.setAttribute('role', state === 'error' ? 'alert' : 'status');
   }
 
+  function scrollToSection(targetId) {
+    const target = document.getElementById(targetId);
+    if (!target) return false;
+    target.scrollIntoView({ block: 'start' });
+    target.focus({ preventScroll: true });
+    return true;
+  }
+
+  function initSectionNavigation() {
+    document.querySelectorAll('[data-scroll-target]').forEach((button) => {
+      button.addEventListener('click', () => scrollToSection(button.dataset.scrollTarget));
+    });
+  }
+

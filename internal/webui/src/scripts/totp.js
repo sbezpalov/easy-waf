@@ -227,6 +227,7 @@
   window.addEventListener('hashchange', () => {
     showTabFromHash();
   });
+  initSectionNavigation();
 
   function renderApplicationVersion(value) {
     const version = typeof value === 'string' ? value.trim() : '';

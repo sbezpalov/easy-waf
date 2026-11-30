@@ -10,15 +10,24 @@
           </div>
         </div>
         <span id="security-settings-status" class="msg dash-note" role="status"></span>
+        <nav class="section-nav" aria-label="Security sections">
+          <button type="button" class="secondary" data-scroll-target="security-profiles-title" data-viewer-action="true">Profiles</button>
+          <button type="button" class="secondary" data-scroll-target="security-waf-title" data-viewer-action="true">WAF rules</button>
+          <button type="button" class="secondary" data-scroll-target="security-edge-title" data-viewer-action="true">Edge network</button>
+          <button type="button" class="secondary" data-scroll-target="security-blacklist-title" data-viewer-action="true">IP blacklist</button>
+          <button type="button" class="secondary" data-scroll-target="security-allowlist-title" data-viewer-action="true">IP allowlist</button>
+          <button type="button" class="secondary" data-scroll-target="security-bot-title" data-viewer-action="true">Bot protection</button>
+          <button type="button" class="secondary" data-scroll-target="security-geoip-title" data-viewer-action="true">GeoIP</button>
+        </nav>
 
         <div class="panel panel--wide">
-          <h3>Profile presets</h3>
+          <h3 id="security-profiles-title" class="section-scroll-target" tabindex="-1">Profile presets</h3>
           <p><small>Reference for <strong>Applications</strong> → profile dropdown. Data from <code>GET /api/v1/profiles</code>.</small></p>
           <div id="profiles-doc" class="dash-note dash-note--value">Open this tab to load presets…</div>
         </div>
 
         <div class="panel panel--wide">
-          <h3>WAF rules</h3>
+          <h3 id="security-waf-title" class="section-scroll-target" tabindex="-1">WAF rules</h3>
           <div class="form-stack">
             <div class="form-field">
               <label class="form-check" for="waf-basic-enabled"><input id="waf-basic-enabled" type="checkbox" checked aria-describedby="waf-basic-enabled-hint waf-security-msg" /> <span>Basic WAF rules (SQLi / XSS / traversal)</span></label>
@@ -30,7 +39,7 @@
         </div>
 
         <div class="panel panel--wide">
-          <h3>Edge network</h3>
+          <h3 id="security-edge-title" class="section-scroll-target" tabindex="-1">Edge network</h3>
           <p><small>Takes effect on the next <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
           <div class="form-stack">
             <div class="form-field">
@@ -87,7 +96,7 @@
           <p id="edge-network-msg" role="status" class="msg msg--form"></p>
         </div>
 
-        <h3>IP Blacklist</h3>
+        <h3 id="security-blacklist-title" class="section-scroll-target" tabindex="-1">IP Blacklist</h3>
         <p><small>Local CIDRs and optional external lists → <code>ip_blacklist.map</code>. <strong>Sync</strong> refreshes the map; use <a href="#config">Edge changes</a> for a new HAProxy config.</small></p>
         <div class="row">
           <button type="button" class="secondary" id="btn-ipbl-load">Load blacklist</button>
@@ -125,7 +134,7 @@
           <p id="ipbl-fetch-cidrs-msg" role="status" class="msg msg--form-compact"></p>
         </div>
 
-        <h3>IP Allowlist</h3>
+        <h3 id="security-allowlist-title" class="section-scroll-target" tabindex="-1">IP Allowlist</h3>
         <p><small>Trusted CIDRs bypass IP blacklist and per-app HTTP rate limits when enabled.</small></p>
         <div class="form-stack">
           <div class="form-field">
@@ -155,7 +164,7 @@
         </div>
         <p id="ipwl-msg" role="status" class="msg"></p>
 
-        <h3>Bot protection</h3>
+        <h3 id="security-bot-title" class="section-scroll-target" tabindex="-1">Bot protection</h3>
         <p><small>Blocked UA map is written on <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
         <div class="form-stack">
           <div class="form-field">
@@ -189,7 +198,7 @@
         </div>
         <p id="ua-msg" role="status" class="msg"></p>
 
-        <h3>GeoIP</h3>
+        <h3 id="security-geoip-title" class="section-scroll-target" tabindex="-1">GeoIP</h3>
         <p><small>When enabled, Sync / Apply resolve blacklist CIDRs to countries. <strong>ipinfo:</strong> optional <code>GEOIP_IPINFO_TOKEN</code> on the API host. <strong>maxmind:</strong> local GeoLite2-Country MMDB — see repository file <code>docs/GEOIP.md</code>.</small></p>
         <p id="geoip-providers-note" class="dash-note dash-note--tight"></p>
         <div class="form-stack">

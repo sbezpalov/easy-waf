@@ -9,8 +9,14 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
+        <nav class="section-nav" aria-label="Events and audit sections">
+          <button type="button" class="secondary" data-scroll-target="blocked-requests-title" data-viewer-action="true">Blocked requests</button>
+          <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
+          <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
+          <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
+        </nav>
         <div class="panel panel--wide panel--scroll">
-          <h3>Blocked requests</h3>
+          <h3 id="blocked-requests-title" class="section-scroll-target" tabindex="-1">Blocked requests</h3>
           <p class="dash-note dash-note--flush">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
             <div class="form-field">
@@ -39,7 +45,7 @@
           </table>
         </div>
         <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
-          <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
+          <h3 id="policy-matches-title" class="section-scroll-target" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -69,7 +75,7 @@
           </table>
         </section>
         <section class="panel panel--wide section-gap admin-only" id="host-journal-panel" aria-labelledby="host-journal-title">
-          <h3 id="host-journal-title">Service journal</h3>
+          <h3 id="host-journal-title" class="section-scroll-target" tabindex="-1">Service journal</h3>
           <p class="dash-note dash-note--flush" id="host-journal-help">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
             <div class="form-grid">
@@ -126,6 +132,7 @@
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
+        <h3 id="audit-log-title" class="section-scroll-target" tabindex="-1">Administrative audit</h3>
         <p class="dash-note dash-note--flush">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
         <div class="form-stack">
           <div class="form-grid">
