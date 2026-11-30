@@ -123,7 +123,6 @@ internal/webui/src/
     management-tls.js
     security-lists.js
     applications.js
-    application-before-host-users.js
     host-users.js
     host-rollback.js
     mcp.js
@@ -253,10 +252,9 @@ reverse-proxy-only danger confirm, conflict reload and API-unavailable
 fallback. The host users module owns the local users table (sorting, protected
 accounts without a delete button), the SSH key editor dialog with comment and
 blank-line filtering, and the user create/delete flows with username validation
-and the destructive delete confirm, behind the transitional
-`application-before-host-users.js` fragment that still carries the host
-critical-units constants and the rollback capability state. The host rollback
-module owns the safety-window machinery: the capability persisted in session
+and the destructive delete confirm; its head also carries the host
+critical-units constants used by the apt services table and the rollback
+capability state owned by the host rollback module. The host rollback module owns the safety-window machinery: the capability persisted in session
 storage, the countdown banner with expiry transition, pending-change polling
 with 503 retry and single connectivity warning, the keep-changes commit and the
 apply-with-rollback flow behind the review confirm. The MCP panel module owns

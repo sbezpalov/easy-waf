@@ -52,7 +52,6 @@ var defaultManifest = []string{
 	"scripts/management-tls.js",
 	"scripts/security-lists.js",
 	"scripts/applications.js",
-	"scripts/application-before-host-users.js",
 	"scripts/host-users.js",
 	"scripts/host-rollback.js",
 	"scripts/mcp.js",
