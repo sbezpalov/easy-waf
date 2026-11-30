@@ -293,6 +293,8 @@
     }
     .form-stack { display: grid; gap: var(--space-3); }
     .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    .form-check { display: flex; align-items: center; gap: var(--space-2); }
+    .compact-input { max-width: 10rem; }
     .form-field { display: grid; gap: var(--space-1); min-width: 0; }
     .form-field > label, .field-label { font-weight: 600; font-size: var(--text-sm); }
     .form-field input:not([type="checkbox"]):not([type="radio"]), .form-field select, .form-field textarea { width: 100%; min-width: 0; }
@@ -1287,9 +1289,13 @@
         </section>
         <section class="panel" aria-labelledby="mcp-network-title">
           <h3 id="mcp-network-title">Network access</h3>
-          <label><input type="checkbox" id="mcp-local-only" checked disabled aria-describedby="mcp-network-help"> Allow MCP only from local networks</label>
-          <p id="mcp-network-help">Allows loopback, private IPv4 and IPv6 unique local addresses. The management network allowlist and OAuth apply in both modes.</p>
-          <button type="button" id="mcp-save-network" disabled>Save network access</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="mcp-local-only"><input type="checkbox" id="mcp-local-only" checked disabled aria-describedby="mcp-network-help mcp-network-status"> Allow MCP only from local networks</label>
+              <span class="field-hint" id="mcp-network-help">Allows loopback, private IPv4 and IPv6 unique local addresses. The management network allowlist and OAuth apply in both modes.</span>
+            </div>
+            <div class="form-actions"><button type="button" id="mcp-save-network" disabled>Save network access</button></div>
+          </div>
           <p id="mcp-network-status" role="status" class="msg"></p>
         </section>
         <section class="panel" aria-labelledby="mcp-connect-title">
@@ -1301,15 +1307,21 @@
             <section id="mcp-consent" hidden>
               <h4>Approve diagnostic access</h4>
               <p id="mcp-consent-detail"></p>
-              <label>Approval duration
-                <select id="mcp-approval-lifetime">
-                  <option value="1d">1 day</option><option value="7d">7 days</option>
-                  <option value="30d" selected>30 days</option><option value="90d">90 days</option>
-                  <option value="until_revoked">Until revoked</option>
-                </select>
-              </label>
-              <button type="button" id="mcp-approve">Approve read-only access</button>
-              <button type="button" class="secondary" id="mcp-deny">Deny access</button>
+              <div class="form-stack">
+                <div class="form-field">
+                  <label for="mcp-approval-lifetime">Approval duration</label>
+                  <select id="mcp-approval-lifetime" aria-describedby="mcp-approval-lifetime-hint">
+                    <option value="1d">1 day</option><option value="7d">7 days</option>
+                    <option value="30d" selected>30 days</option><option value="90d">90 days</option>
+                    <option value="until_revoked">Until revoked</option>
+                  </select>
+                  <span class="field-hint" id="mcp-approval-lifetime-hint">How long this client may use diagnostic access.</span>
+                </div>
+                <div class="form-actions">
+                  <button type="button" id="mcp-approve">Approve read-only access</button>
+                  <button type="button" class="secondary" id="mcp-deny">Deny access</button>
+                </div>
+              </div>
             </section>
             <h4>Approved connections</h4>
             <div id="mcp-grants" role="status"><div class="state-view" data-state="loading">Checking approved connections…</div></div>
@@ -1452,7 +1464,14 @@
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
             <p><code id="totp-secret"></code> · <a id="totp-uri" href="#">otpauth link</a></p>
-            <div class="row"><label>Code <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" /></label> <button type="button" id="btn-totp-enable">Turn on</button></div>
+            <div class="form-stack">
+              <div class="form-field">
+                <label for="totp-code">Authentication code</label>
+                <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" aria-describedby="totp-code-hint totp-status" />
+                <span class="field-hint" id="totp-code-hint">Enter the current code from your authenticator.</span>
+              </div>
+              <div class="form-actions"><button type="button" id="btn-totp-enable">Turn on</button></div>
+            </div>
           </div>
           <pre id="totp-recovery" class="hidden"></pre>
           <button type="button" class="secondary hidden" id="btn-totp-dismiss">I saved my recovery codes</button>
@@ -1460,44 +1479,54 @@
         <p class="dash-note" style="margin-top:0">Service-specific options live under <strong>Certificates</strong> (ACME, management TLS), <strong>CrowdSec</strong> (LAPI / SPOE), and <strong>Security</strong> (WAF, IP lists, GeoIP). Use <strong>Load from server</strong> here to fill all tabs from <code>GET /api/v1/settings</code>.</p>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Monitoring</h3>
-          <p class="dash-note" style="margin-top:0">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</p>
-          <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0">
-            <input type="checkbox" id="prometheus-enabled" />
-            Enable Prometheus <code>/metrics</code>
-          </label>
-          <p class="dash-note">For passive polling of a Zabbix agent installed on this host, the managed rule allows <strong>TCP 10050</strong> from RFC1918 and loopback. Keep the port off the WAN.</p>
-          <label style="display:flex;align-items:center;gap:0.5rem;margin:0.5rem 0">
-            <input type="checkbox" id="firewall-zabbix-agent" />
-            Allow Zabbix agent port <code>TCP 10050</code> (saved preference)
-          </label>
-          <p class="msg dash-note" id="zabbix-firewall-status" role="status"></p>
-          <div class="row" style="margin-top:0.5rem;gap:0.5rem">
-            <button type="button" class="secondary" id="btn-prometheus-save">Save Prometheus toggle</button>
-            <button type="button" class="secondary" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label class="form-check" for="prometheus-enabled"><input type="checkbox" id="prometheus-enabled" aria-describedby="prometheus-enabled-hint" /> <span>Enable Prometheus <code>/metrics</code></span></label>
+              <span class="field-hint" id="prometheus-enabled-hint">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</span>
+            </div>
+            <div class="form-field">
+              <label class="form-check" for="firewall-zabbix-agent"><input type="checkbox" id="firewall-zabbix-agent" aria-describedby="firewall-zabbix-agent-hint zabbix-firewall-status" /> <span>Allow Zabbix agent port <code>TCP 10050</code> (saved preference)</span></label>
+              <span class="field-hint" id="firewall-zabbix-agent-hint">For passive polling of a Zabbix agent installed on this host, the managed rule allows <strong>TCP 10050</strong> from RFC1918 and loopback. Keep the port off the WAN.</span>
+            </div>
+            <p class="msg dash-note" id="zabbix-firewall-status" role="status"></p>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="btn-prometheus-save">Save Prometheus toggle</button>
+              <button type="button" class="secondary" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
+            </div>
           </div>
           <p class="dash-note" style="margin-top:0.35rem">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
         </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Notifications</h3>
           <p class="dash-note" style="margin-top:0">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
-          <label>Webhook URL
-            <input id="notify-webhook-url" type="url" placeholder="https://ntfy.example/easy-waf" style="width:100%;min-width:0" />
-          </label>
-          <label>Telegram chat ID
-            <input id="notify-telegram-chat" type="text" placeholder="-1001234567890 or @channel" style="width:100%;min-width:0" />
-          </label>
-          <label>Telegram bot token
-            <input id="notify-telegram-token" type="password" autocomplete="off" placeholder="123456:ABC... from @BotFather" style="width:100%;min-width:0" />
-          </label>
-          <label>Blocked-requests spike alert (refused requests per 5 minutes, 0 = off)
-            <input id="notify-spike-threshold" type="number" min="0" max="1000000" step="1" style="width:10rem" />
-          </label>
-          <div class="row" style="margin-top:0.5rem;gap:0.5rem">
-            <button type="button" class="secondary" id="btn-notify-save">Save notifications</button>
-            <button type="button" class="secondary" id="btn-notify-test">Send test</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="notify-webhook-url">Webhook URL</label>
+              <input id="notify-webhook-url" type="url" placeholder="https://ntfy.example/easy-waf" autocapitalize="none" spellcheck="false" aria-describedby="notify-webhook-url-hint settings-msg" />
+              <span class="field-hint" id="notify-webhook-url-hint">Endpoint that receives JSON notifications.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-telegram-chat">Telegram chat ID</label>
+              <input id="notify-telegram-chat" type="text" placeholder="-1001234567890 or @channel" autocapitalize="none" spellcheck="false" aria-describedby="notify-telegram-chat-hint settings-msg" />
+              <span class="field-hint" id="notify-telegram-chat-hint">Numeric chat ID or @channel name.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-telegram-token">Telegram bot token</label>
+              <input id="notify-telegram-token" type="password" autocomplete="off" placeholder="123456:ABC... from @BotFather" aria-describedby="notify-telegram-token-hint settings-msg" />
+              <span class="field-hint" id="notify-telegram-token-hint">Bot token from @BotFather; it is not written to the log.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-spike-threshold">Blocked-requests spike alert</label>
+              <input id="notify-spike-threshold" class="compact-input" type="number" min="0" max="1000000" step="1" aria-describedby="notify-spike-threshold-hint settings-msg" />
+              <span class="field-hint" id="notify-spike-threshold-hint">Refused requests per 5 minutes; 0 disables this alert.</span>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="btn-notify-save">Save notifications</button>
+              <button type="button" class="secondary" id="btn-notify-test">Send test</button>
+            </div>
           </div>
         </div>
-        <p id="settings-msg" class="msg"></p>
+        <p id="settings-msg" class="msg" role="status"></p>
       </div>
 
       <div id="tab-logs" class="tab-panel">
