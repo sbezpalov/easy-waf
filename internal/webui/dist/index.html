@@ -78,6 +78,7 @@
     .msg[data-state="warning"] { color: var(--color-warning); }
     .msg[data-state="error"] { color: var(--color-danger); }
     .msg--reserved { min-height: 1rem; }
+    .msg--compact { margin-top: 0.35rem; }
     .net-overview { color: var(--color-text); }
     .disk-bar-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 0.25rem; }
     .disk-bar-fill { height: 100%; background: #3fb950; border-radius: 4px; transition: width 0.2s; }
@@ -573,7 +574,7 @@
           <h3>Saved application policy</h3>
           <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
           <p id="dash-sec-line" class="dash-note dash-note--value">Unknown</p>
-          <p id="dash-http-line" class="dash-note dash-note--value" style="margin-top:0.35rem">Unknown</p>
+          <p id="dash-http-line" class="dash-note dash-note--value">Unknown</p>
         </div>
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
@@ -892,7 +893,7 @@
             </div>
           </div>
           <p id="acme-configuration-status" class="msg dash-note" aria-live="polite">Saved ACME configuration has not loaded. Automatic renewal readiness is unknown.</p>
-          <p id="certs-settings-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="certs-settings-msg" role="status" class="msg msg--reserved msg--compact"></p>
         </div>
 
         <div class="panel panel--wide">
@@ -1233,7 +1234,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-cs-settings-save">Save CrowdSec</button></div>
           </div>
-          <p id="cs-settings-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="cs-settings-msg" role="status" class="msg msg--reserved msg--compact"></p>
         </div>
 
         <div class="panel panel--wide panel--scroll">
@@ -1257,7 +1258,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-cs-allow">Allow IP</button></div>
           </div>
-          <p id="cs-allow-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="cs-allow-msg" role="status" class="msg msg--reserved msg--compact"></p>
           <h3 class="subsection-heading">Manual ban</h3>
           <div class="form-stack">
             <div class="form-grid">
@@ -1285,7 +1286,7 @@
             </div>
             <div class="form-actions"><button type="button" class="danger" id="btn-cs-ban">Ban IP</button></div>
           </div>
-          <p id="cs-ban-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="cs-ban-msg" role="status" class="msg msg--reserved msg--compact"></p>
         </div>
 
         <div class="panel panel--wide">
@@ -1310,7 +1311,7 @@
           </div>
         </div>
         <div class="panel panel--wide">
-          <p id="f2b-status-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="f2b-status-msg" role="status" class="msg msg--reserved msg--compact"></p>
           <div id="f2b-jails-wrap" class="table-scroll"></div>
           <h3 class="subsection-heading">Unban IP</h3>
           <div class="form-stack">
@@ -1328,7 +1329,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-f2b-unban" disabled>Unban</button></div>
           </div>
-          <p id="f2b-unban-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
+          <p id="f2b-unban-msg" role="status" class="msg msg--reserved msg--compact"></p>
         </div>
       </div>
 
@@ -1522,7 +1523,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-net-netplan-apply">Review Netplan configuration</button></div>
           </div>
-          <p id="net-netplan-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
+          <p id="net-netplan-msg" role="status" class="msg msg--compact"></p>
         </div>
         <div class="panel panel--wide">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
@@ -1536,7 +1537,7 @@
             <div id="net-firewall-load-status" role="status" class="msg"></div>
             <div class="form-actions"><button type="button" id="btn-net-firewall-apply">Review firewall rules</button></div>
           </div>
-          <p id="net-firewall-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
+          <p id="net-firewall-msg" role="status" class="msg msg--compact"></p>
         </div>
       </div>
 
@@ -1663,7 +1664,7 @@
               <button type="button" id="btn-zabbix-firewall-apply">Save &amp; apply Zabbix firewall</button>
             </div>
           </div>
-          <p class="dash-note" style="margin-top:0.35rem">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
+          <p class="dash-note">Zabbix firewall changes use the same 90s safety window as <a href="#network">Network → Firewall</a>: click <strong>Keep changes</strong> after apply, or the previous ruleset returns.</p>
         </div>
         <div class="panel" style="max-width:42rem;margin-top:0.75rem">
           <h3>Notifications</h3>

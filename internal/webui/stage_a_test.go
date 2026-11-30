@@ -401,6 +401,27 @@ func TestStageADashboardValuesUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageACompactStatusSpacingUsesNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.msg--compact { margin-top: 0.35rem; }`) {
+		t.Error("compact-status modifier is missing")
+	}
+	for _, inline := range []string{
+		`class="msg msg--reserved" style="margin-top:0.35rem"`,
+		`class="msg" style="margin-top:0.35rem"`,
+		`class="dash-note" style="margin-top:0.35rem"`,
+		`class="dash-note dash-note--value" style="margin-top:0.35rem"`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("compact status or note still uses inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
