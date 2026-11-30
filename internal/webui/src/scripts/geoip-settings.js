@@ -663,8 +663,11 @@
     const status = document.getElementById('policy-matches-status');
     const period = document.getElementById('policy-matches-period').value;
     const gen = ++policyMatchesGen;
-    setStatusMessage(status, 'Loading…', 'info');
-    tbody.replaceChildren();
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="4">' + stateView(state, message) + '</td></tr>';
+    };
+    setStatusMessage(status, 'Loading publication rule matches…', 'info');
+    showState('loading', 'Loading publication rule matches…');
     try {
       const query = new URLSearchParams({period});
       const host = policyMatchesHost();
@@ -675,19 +678,26 @@
       if (!response.ok) throw new Error(await apiMessage(response));
       const data = await response.json();
       if (gen !== policyMatchesGen) return;
+      if (!data || !Array.isArray(data.events)) throw new Error('Unexpected response from the server');
       tbody.innerHTML = data.events.map((event) => {
         const matches = event.matches.map((match) => esc(match.id) + ' (' + esc(match.action) + ')').join(', ');
         return '<tr><td>' + esc(formatHostTime(event.time)) + '</td><td>' + esc(event.host) +
           '</td><td>' + matches + '</td><td>' + esc(String(event.status)) + '</td></tr>';
       }).join('');
       if (data.events.length === 0) {
-        setStatusMessage(status, data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.', 'info');
+        const message = data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.';
+        showState('empty', message);
+        setStatusMessage(status, message, 'info');
       } else {
         setStatusMessage(status, 'Showing ' + data.events.length +
           (data.truncated ? ' most recent requests with matches.' : ' requests with matches.'), 'success');
       }
     } catch (error) {
-      if (gen === policyMatchesGen) setStatusMessage(status, error.message || 'Could not load publication rule matches.', 'error');
+      if (gen === policyMatchesGen) {
+        const message = error.message || 'Could not load publication rule matches.';
+        showState('error', message);
+        setStatusMessage(status, message, 'error');
+      }
     }
   }
 

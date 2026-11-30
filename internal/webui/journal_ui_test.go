@@ -187,9 +187,12 @@ async function run() {
     assert.equal(url,'/api/v1/security/policy-matches?period=24h&host=app.example');
     return success({truncated: true, events: []});
   };
-  await context.loadPolicyMatches();
+  const matching = context.loadPolicyMatches();
+  assert.match(elements['policy-matches-tbody'].innerHTML, /data-state="loading">Loading publication rule matches/);
+  await matching;
   assert.match(elements['policy-matches-status'].textContent, /available journal sample/);
   assert.equal(elements['policy-matches-status'].getAttribute('data-state'), 'info');
+  assert.match(elements['policy-matches-tbody'].innerHTML, /data-state="empty">No matches in the available journal sample/);
   context.location.hash='#logs';
   context.fetch = async url => {
     assert.equal(url,'/api/v1/security/policy-matches?period=24h');
@@ -197,11 +200,24 @@ async function run() {
   };
   await context.loadPolicyMatches();
   assert.equal(elements['policy-matches-status'].textContent, 'No matches in this period.');
+  assert.match(elements['policy-matches-tbody'].innerHTML, /data-state="empty">No matches in this period/);
+
+  context.fetch = async () => success({events: [{time: 'fixture', host: 'app.example', status: 403,
+    matches: [{id: 'rule', action: 'log'}]}]});
+  await context.loadPolicyMatches();
+  assert.match(elements['policy-matches-tbody'].innerHTML, /rule \(log\)/);
+  assert.doesNotMatch(elements['policy-matches-tbody'].innerHTML, /state-view/);
+  assert.equal(elements['policy-matches-status'].getAttribute('data-state'), 'success');
+
+  context.fetch = async () => success({});
+  await context.loadPolicyMatches();
+  assert.match(elements['policy-matches-tbody'].innerHTML, /data-state="error">Unexpected response/);
   context.fetch = async () => httpError(async () => 'Matches unavailable.');
   await context.loadPolicyMatches();
   assert.equal(elements['policy-matches-status'].textContent, 'Matches unavailable.');
   assert.equal(elements['policy-matches-status'].getAttribute('data-state'), 'error');
   assert.equal(elements['policy-matches-status'].getAttribute('role'), 'alert');
+  assert.match(elements['policy-matches-tbody'].innerHTML, /data-state="error">Matches unavailable/);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
