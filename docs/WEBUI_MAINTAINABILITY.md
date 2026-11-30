@@ -131,6 +131,7 @@ internal/webui/src/
     host-rollback.js
     mcp.js
     application.js
+    network-tab.js
     system-identity.js
   document-after-script.html
 ```
@@ -150,7 +151,8 @@ wiring and its save handler, the host local-users table with its SSH key
 editor dialog, the host safety-window rollback machinery (capability
 persistence, countdown banner, status polling with retry, keep-changes
 confirm), the MCP Gateway panel (approved connections, consent flow, network
-restrictions, service status), the system identity
+restrictions, service status), the network overview with the
+netplan and firewall editors behind the rollback guard, the system identity
 and hostname editors with the certificate download, and
 the TOTP self-setup
 handlers, between
@@ -264,7 +266,10 @@ consent approve/deny flow, the local-only network restriction toggle and the
 service status refresh. The system identity module owns the hostname and
 management-identity forms (parallel load with stale-read protection, rename
 confirm, certificate generate/renew/remove with the SHA-256 precondition
-header, PEM download) behind the TLS-generation session guard. The TOTP module owns the self-setup handlers
+header, PEM download) behind the TLS-generation session guard. The network
+module owns the host overview renderer, the managed netplan and firewall
+editor loads with changed-on-host detection, and the apply buttons routed
+through the rollback machinery. The TOTP module owns the self-setup handlers
 (setup, enable, dismiss, disable) behind the transitional
 `application-before-totp.js` fragment that still carries the shared
 `totpGeneration` state and status helpers.
