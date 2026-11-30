@@ -108,7 +108,6 @@ internal/webui/src/
     application-before-renderers.js
     renderers.js
     edge-status.js
-    application-before-clipboard.js
     clipboard.js
     publication-form.js
     users.js
