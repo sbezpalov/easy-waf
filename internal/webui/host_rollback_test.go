@@ -56,7 +56,8 @@ const makeClassList = () => {
     contains: c => classes.has(c), _classes: classes};
 };
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
-  disabled: false, classList: makeClassList()};
+  disabled: false, setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
+  classList: makeClassList()};
 el('tab-settings').classList.add('active');
 const context = {
   hostRollback: { kind: null, token: null, operationID: null, commitUrl: null, phase: null,
@@ -83,6 +84,9 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 const rb = context.hostRollback;
 
@@ -228,6 +232,8 @@ async function run() {
   await context.applyHostWithRollback({kind: 'netplan', applyUrl: '/apply', commitUrl: '/commit',
     body: {yaml: '   '}, msgEl});
   assert.equal(msgEl.textContent, 'Enter the Netplan configuration before applying.');
+  assert.equal(msgEl['data-state'], 'warning');
+  assert.equal(msgEl.role, 'status');
   assert.equal(requests.filter(r => r.method === 'POST').length, 0, 'empty preview posts nothing');
 
   requests.length = 0;
@@ -242,7 +248,8 @@ async function run() {
   const saved = JSON.parse(sessionStorage.getItem(context.HOST_ROLLBACK_STORAGE_KEY));
   assert.equal(saved.operation_id, 'op-3', 'capability persists across the safety window');
   assert.equal(msgEl.textContent, 'Applied. Click “Keep changes” before the timer ends.');
-  assert.equal(msgEl.className, 'ok');
+  assert.equal(msgEl['data-state'], 'warning');
+  assert.equal(msgEl.role, 'status');
 
   context.hideHostRollbackBanner(true);
   rb.statusUnknown = false;
@@ -252,7 +259,17 @@ async function run() {
     body: {ruleset: 'nft add rule x'}, msgEl});
   assert.equal(msgEl.textContent,
     'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.');
-  assert.equal(msgEl.className, 'warn');
+  assert.equal(msgEl['data-state'], 'warning');
+  assert.equal(msgEl.role, 'status');
+
+  context.hideHostRollbackBanner(true);
+  rb.statusUnknown = false;
+  applyResponse = {ok: false, status: 500, json: async () => null};
+  await context.applyHostWithRollback({kind: 'firewall', applyUrl: '/apply2', commitUrl: '/commit2',
+    body: {ruleset: 'nft add rule x'}, msgEl});
+  assert.equal(msgEl.textContent, 'api-msg:500');
+  assert.equal(msgEl['data-state'], 'error');
+  assert.equal(msgEl.role, 'alert');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

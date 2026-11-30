@@ -187,8 +187,9 @@
     const netplan = opts.kind === 'netplan';
     const name = netplan ? 'Netplan configuration' : 'firewall rules';
     const preview = netplan ? opts.body.yaml : opts.body.ruleset;
+    setStatusMessage(opts.msgEl, '');
     if (!preview.trim()) {
-      opts.msgEl.textContent = 'Enter the ' + name + ' before applying.';
+      setStatusMessage(opts.msgEl, 'Enter the ' + name + ' before applying.', 'warning');
       return;
     }
     const ok = await confirmDialog(
@@ -202,7 +203,9 @@
       body: JSON.stringify(opts.body)
     });
     if (!r.ok) {
-      { const __m = await apiMessage(r); toast(__m, 'err'); if (opts.msgEl) opts.msgEl.textContent = __m; }
+      const __m = await apiMessage(r);
+      toast(__m, 'err');
+      setStatusMessage(opts.msgEl, __m, 'error');
       return;
     }
     const editor = document.getElementById(netplan ? 'net-netplan-yaml' : 'net-firewall-rules');
@@ -210,10 +213,7 @@
     const j = await r.json();
     if (!j || !j.token || !j.operation_id || !j.expires_at) {
       clearHostRollbackCapability();
-      if (opts.msgEl) {
-        opts.msgEl.textContent = 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.';
-        opts.msgEl.className = 'warn';
-      }
+      setStatusMessage(opts.msgEl, 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.', 'warning');
       toast('Applied, but confirmation cannot be verified. Waiting for the safety rollback.', 'err', 12000);
       await refreshHostRollbackStatus(true);
       return;
@@ -234,18 +234,12 @@
       confirmable: true,
       total: 1
     }, capability)) {
-      if (opts.msgEl) {
-        opts.msgEl.textContent = 'Safety window expired. Verifying the current configuration.';
-        opts.msgEl.className = 'warn';
-      }
+      setStatusMessage(opts.msgEl, 'Safety window expired. Verifying the current configuration.', 'warning');
       await refreshHostRollbackStatus(true);
       return;
     }
     await refreshHostRollbackStatus(false);
     toast('Applied — confirm within the safety window.', 'warn', 8000);
-    if (opts.msgEl) {
-      opts.msgEl.textContent = 'Applied. Click “Keep changes” before the timer ends.';
-      opts.msgEl.className = 'ok';
-    }
+    setStatusMessage(opts.msgEl, 'Applied. Click “Keep changes” before the timer ends.', 'warning');
   }
 

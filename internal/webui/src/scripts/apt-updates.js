@@ -487,10 +487,18 @@
       { danger: true, okLabel: 'Reboot' }
     );
     if (!ok) return;
+    const msg = document.getElementById('sys-power-msg');
+    setStatusMessage(msg, 'Requesting reboot…', 'info');
     await withBusy(document.getElementById('btn-sys-reboot'), async () => {
       const r = await fetch('/api/v1/host/power/reboot', { method: 'POST', headers: hdr(), body: '{}' });
-      if (!r.ok) toast(await apiMessage(r), 'err');
-      else toast('Rebooting…', 'warn', 10000);
+      if (!r.ok) {
+        const detail = await apiMessage(r);
+        setStatusMessage(msg, detail, 'error');
+        toast(detail, 'err');
+      } else {
+        setStatusMessage(msg, 'Rebooting…', 'warning');
+        toast('Rebooting…', 'warn', 10000);
+      }
     });
   };
 
@@ -500,9 +508,17 @@
       { danger: true, okLabel: 'Shutdown' }
     );
     if (!ok) return;
+    const msg = document.getElementById('sys-power-msg');
+    setStatusMessage(msg, 'Requesting shutdown…', 'info');
     await withBusy(document.getElementById('btn-sys-shutdown'), async () => {
       const r = await fetch('/api/v1/host/power/shutdown', { method: 'POST', headers: hdr(), body: '{}' });
-      if (!r.ok) toast(await apiMessage(r), 'err');
-      else toast('Shutting down…', 'warn', 10000);
+      if (!r.ok) {
+        const detail = await apiMessage(r);
+        setStatusMessage(msg, detail, 'error');
+        toast(detail, 'err');
+      } else {
+        setStatusMessage(msg, 'Shutting down…', 'warning');
+        toast('Shutting down…', 'warn', 10000);
+      }
     });
   };

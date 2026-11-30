@@ -1181,7 +1181,7 @@
             <button type="button" class="secondary" id="btn-sys-reboot">Reboot</button>
             <button type="button" class="secondary" id="btn-sys-shutdown">Shutdown</button>
           </div>
-          <p id="sys-power-msg" class="warn" style="min-height:1rem;margin-top:0.5rem"></p>
+          <p id="sys-power-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
         </div>
       </div>
 
@@ -1246,7 +1246,7 @@
           <div class="row" style="margin-top:0.5rem">
             <button type="button" id="btn-net-netplan-apply">Review Netplan configuration</button>
           </div>
-          <p id="net-netplan-msg" role="status" class="warn" style="margin-top:0.35rem"></p>
+          <p id="net-netplan-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>
         <div class="panel" style="max-width:100%">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
@@ -1257,7 +1257,7 @@
           <div class="row" style="margin-top:0.5rem">
             <button type="button" id="btn-net-firewall-apply">Review firewall rules</button>
           </div>
-          <p id="net-firewall-msg" role="status" class="warn" style="margin-top:0.35rem"></p>
+          <p id="net-firewall-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>
       </div>
 
@@ -6582,8 +6582,9 @@
     const netplan = opts.kind === 'netplan';
     const name = netplan ? 'Netplan configuration' : 'firewall rules';
     const preview = netplan ? opts.body.yaml : opts.body.ruleset;
+    setStatusMessage(opts.msgEl, '');
     if (!preview.trim()) {
-      opts.msgEl.textContent = 'Enter the ' + name + ' before applying.';
+      setStatusMessage(opts.msgEl, 'Enter the ' + name + ' before applying.', 'warning');
       return;
     }
     const ok = await confirmDialog(
@@ -6597,7 +6598,9 @@
       body: JSON.stringify(opts.body)
     });
     if (!r.ok) {
-      { const __m = await apiMessage(r); toast(__m, 'err'); if (opts.msgEl) opts.msgEl.textContent = __m; }
+      const __m = await apiMessage(r);
+      toast(__m, 'err');
+      setStatusMessage(opts.msgEl, __m, 'error');
       return;
     }
     const editor = document.getElementById(netplan ? 'net-netplan-yaml' : 'net-firewall-rules');
@@ -6605,10 +6608,7 @@
     const j = await r.json();
     if (!j || !j.token || !j.operation_id || !j.expires_at) {
       clearHostRollbackCapability();
-      if (opts.msgEl) {
-        opts.msgEl.textContent = 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.';
-        opts.msgEl.className = 'warn';
-      }
+      setStatusMessage(opts.msgEl, 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.', 'warning');
       toast('Applied, but confirmation cannot be verified. Waiting for the safety rollback.', 'err', 12000);
       await refreshHostRollbackStatus(true);
       return;
@@ -6629,19 +6629,13 @@
       confirmable: true,
       total: 1
     }, capability)) {
-      if (opts.msgEl) {
-        opts.msgEl.textContent = 'Safety window expired. Verifying the current configuration.';
-        opts.msgEl.className = 'warn';
-      }
+      setStatusMessage(opts.msgEl, 'Safety window expired. Verifying the current configuration.', 'warning');
       await refreshHostRollbackStatus(true);
       return;
     }
     await refreshHostRollbackStatus(false);
     toast('Applied — confirm within the safety window.', 'warn', 8000);
-    if (opts.msgEl) {
-      opts.msgEl.textContent = 'Applied. Click “Keep changes” before the timer ends.';
-      opts.msgEl.className = 'ok';
-    }
+    setStatusMessage(opts.msgEl, 'Applied. Click “Keep changes” before the timer ends.', 'warning');
   }
 
   let mcpConnectionsGeneration = 0;
@@ -7557,10 +7551,18 @@
       { danger: true, okLabel: 'Reboot' }
     );
     if (!ok) return;
+    const msg = document.getElementById('sys-power-msg');
+    setStatusMessage(msg, 'Requesting reboot…', 'info');
     await withBusy(document.getElementById('btn-sys-reboot'), async () => {
       const r = await fetch('/api/v1/host/power/reboot', { method: 'POST', headers: hdr(), body: '{}' });
-      if (!r.ok) toast(await apiMessage(r), 'err');
-      else toast('Rebooting…', 'warn', 10000);
+      if (!r.ok) {
+        const detail = await apiMessage(r);
+        setStatusMessage(msg, detail, 'error');
+        toast(detail, 'err');
+      } else {
+        setStatusMessage(msg, 'Rebooting…', 'warning');
+        toast('Rebooting…', 'warn', 10000);
+      }
     });
   };
 
@@ -7570,10 +7572,18 @@
       { danger: true, okLabel: 'Shutdown' }
     );
     if (!ok) return;
+    const msg = document.getElementById('sys-power-msg');
+    setStatusMessage(msg, 'Requesting shutdown…', 'info');
     await withBusy(document.getElementById('btn-sys-shutdown'), async () => {
       const r = await fetch('/api/v1/host/power/shutdown', { method: 'POST', headers: hdr(), body: '{}' });
-      if (!r.ok) toast(await apiMessage(r), 'err');
-      else toast('Shutting down…', 'warn', 10000);
+      if (!r.ok) {
+        const detail = await apiMessage(r);
+        setStatusMessage(msg, detail, 'error');
+        toast(detail, 'err');
+      } else {
+        setStatusMessage(msg, 'Shutting down…', 'warning');
+        toast('Shutting down…', 'warn', 10000);
+      }
     });
   };
 

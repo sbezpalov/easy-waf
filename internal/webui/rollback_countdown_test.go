@@ -95,6 +95,9 @@ const context = {assert, hostRollback: state, Date: class extends Date {static n
     return {ok: true, json: async () => url === '/api/v1/host/changes/pending' ? statusPayload : applyPayload};
   }};
 vm.createContext(context);
+const rollbackStatusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(rollbackStatusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(rollbackStatusHelperStart, page.indexOf('\n  }', rollbackStatusHelperStart) + 4), context);
 vm.runInContext(page.slice(zabbixStart, zabbixEnd), context);
 vm.runInContext(page.slice(start, end), context);
 const operationID = 'a'.repeat(64);
@@ -154,9 +157,11 @@ context.saveHostRollbackCapability(capability);
     assert.equal(options.okLabel, 'Apply Netplan configuration');
     return true;
   };
-  await context.applyHostWithRollback({kind: 'netplan', applyUrl: '/apply', commitUrl: '/commit', body: {yaml}, msgEl: {}});
+  await context.applyHostWithRollback({kind: 'netplan', applyUrl: '/apply', commitUrl: '/commit', body: {yaml}, msgEl: element('net-netplan-msg')});
   assert.equal(state.token, null, 'expired apply response exposed confirmation');
   assert.ok(notices.some(args => String(args[0]).includes('expired')), 'expired response advertised success');
+  assert.equal(element('net-netplan-msg')['data-state'], 'warning');
+  assert.equal(element('net-netplan-msg').role, 'status');
 
   const rule = element('zabbix-firewall-status');
   await context.loadZabbixFirewallStatus();

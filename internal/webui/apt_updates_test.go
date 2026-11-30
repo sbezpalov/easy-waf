@@ -98,6 +98,9 @@ const context = {
   document: {getElementById: id => el(id), createElement: makeNode},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, regionEnd), context);
 
 async function run() {
@@ -188,9 +191,24 @@ async function run() {
 
   requests.length = 0;
   confirmNext = true;
+  const powerFetch = context.fetch;
   await elements['btn-sys-reboot'].onclick();
   assert.equal(requests[0].url, '/api/v1/host/power/reboot');
   assert.deepEqual(toasts[toasts.length - 1], ['Rebooting…', 'warn', 10000]);
+  assert.equal(el('sys-power-msg').textContent, 'Rebooting…');
+  assert.equal(el('sys-power-msg').getAttribute('data-state'), 'warning');
+  assert.equal(el('sys-power-msg').getAttribute('role'), 'status');
+
+  context.fetch = async () => ({ok: false, status: 500});
+  await elements['btn-sys-reboot'].onclick();
+  assert.equal(el('sys-power-msg').textContent, 'api-msg:500');
+  assert.equal(el('sys-power-msg').getAttribute('data-state'), 'error');
+  assert.equal(el('sys-power-msg').getAttribute('role'), 'alert');
+
+  context.fetch = powerFetch;
+  await elements['btn-sys-shutdown'].onclick();
+  assert.equal(el('sys-power-msg').textContent, 'Shutting down…');
+  assert.equal(el('sys-power-msg').getAttribute('data-state'), 'warning');
   requests.length = 0;
   confirmNext = false;
   await elements['btn-sys-shutdown'].onclick();
