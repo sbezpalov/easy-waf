@@ -114,7 +114,6 @@ internal/webui/src/
     application-before-totp.js
     totp.js
     users-admin.js
-    application-before-revisions.js
     revisions.js
     application-before-geoip.js
     geoip-settings.js
@@ -234,9 +233,8 @@ The users module owns `loadPanelUsers` with the role-change, password-reset,
 2FA-reset and delete handlers; the companion `users-admin.js` owns the
 user-creation handler with the one-time temporary password dialog. The
 revisions module owns `shortSha`, `esc`, `loadRevisions` and the rollback
-confirm flow with pending-apply status refresh, behind the transitional
-`application-before-revisions.js` fragment carrying the apps-refresh and apply
-handlers. The GeoIP settings module owns the save, provider-change, MMDB
+confirm flow with pending-apply status refresh; the fragment's apps-refresh
+and apply handlers move with it. The GeoIP settings module owns the save, provider-change, MMDB
 validate, upload and lookup handlers behind `application-before-geoip.js`,
 which still carries the shared settings state and GeoIP helpers. The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
