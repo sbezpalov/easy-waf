@@ -69,6 +69,7 @@
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
     .panel--wide { max-width: 100%; }
     .panel--spaced { margin-top: var(--space-4); }
+    .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
@@ -921,7 +922,7 @@
           <div class="cert-stat-card cert-stat-expiring"><div class="lab">Expiring soon</div><div class="num" id="cert-sum-expiring">—</div></div>
           <div class="cert-stat-card cert-stat-expired"><div class="lab">Expired</div><div class="num" id="cert-sum-expired">—</div></div>
         </div>
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <table>
             <thead>
               <tr>
@@ -1234,7 +1235,7 @@
           <p id="cs-settings-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
         </div>
 
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <h3>Active decisions</h3>
           <p id="cs-decisions-msg" class="msg msg--reserved"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
@@ -1707,7 +1708,7 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <h3>Blocked requests</h3>
           <p class="dash-note dash-note--flush">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
@@ -1736,7 +1737,7 @@
             <tbody id="blocked-tbody"></tbody>
           </table>
         </div>
-        <section class="panel panel--wide" aria-labelledby="policy-matches-title" style="overflow-x:auto">
+        <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
           <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
@@ -1854,7 +1855,7 @@
           <div class="form-actions"><button type="button" class="secondary" id="btn-audit-refresh">Refresh</button></div>
         </div>
         <p id="audit-err" class="msg msg--reserved" role="status"></p>
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <table>
             <thead>
               <tr><th>Time</th><th>User</th><th>Action</th><th>IP</th><th>Details</th></tr>

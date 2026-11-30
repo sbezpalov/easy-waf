@@ -9,7 +9,7 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <h3>Blocked requests</h3>
           <p class="dash-note dash-note--flush">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
@@ -38,7 +38,7 @@
             <tbody id="blocked-tbody"></tbody>
           </table>
         </div>
-        <section class="panel panel--wide" aria-labelledby="policy-matches-title" style="overflow-x:auto">
+        <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
           <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
@@ -156,7 +156,7 @@
           <div class="form-actions"><button type="button" class="secondary" id="btn-audit-refresh">Refresh</button></div>
         </div>
         <p id="audit-err" class="msg msg--reserved" role="status"></p>
-        <div class="panel panel--wide" style="overflow-x:auto">
+        <div class="panel panel--wide panel--scroll">
           <table>
             <thead>
               <tr><th>Time</th><th>User</th><th>Action</th><th>IP</th><th>Details</th></tr>

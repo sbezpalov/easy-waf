@@ -21,6 +21,7 @@
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
     .panel--wide { max-width: 100%; }
     .panel--spaced { margin-top: var(--space-4); }
+    .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }

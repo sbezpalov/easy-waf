@@ -366,6 +366,20 @@ func TestStageAPublicationSpacingUsesNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageAScrollingPanelsUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.panel--scroll { overflow-x: auto; }`) {
+		t.Error("scrolling-panel modifier is missing")
+	}
+	if strings.Contains(html, `style="overflow-x:auto"`) {
+		t.Error("panel still uses inline horizontal overflow")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
