@@ -90,18 +90,28 @@
 
   async function loadSystemServicesTable() {
     const box = document.getElementById('sys-services-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/host/services', { headers: hdr() });
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, j;
+    try {
+      r = await fetch('/api/v1/host/services', { headers: hdr() });
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      j = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load host services. Use Refresh to retry.' });
+      return false;
     }
-    const j = await r.json();
-    const list = Array.isArray(j.services) ? j.services : [];
+    if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.services)) {
+      tableState(box, 'error', { message: 'The host services API returned an invalid response.' });
+      return false;
+    }
+    const list = j.services;
     if (!list.length) {
       tableState(box, 'empty', { message: 'No services.' });
-      return;
+      return true;
     }
     const actionBtns = (unit) => HOST_SERVICE_ACTIONS.map((act) =>
       `<button type="button" class="secondary sys-svc-act" data-unit="${esc(unit)}" data-action="${esc(act)}">${esc(act)}</button>`
@@ -116,6 +126,7 @@
     box.querySelectorAll('.sys-svc-act').forEach((btn) => {
       btn.onclick = () => withBusy(btn, () => runHostServiceAction(btn.getAttribute('data-unit'), btn.getAttribute('data-action')));
     });
+    return true;
   }
 
   async function runHostServiceAction(unit, action) {

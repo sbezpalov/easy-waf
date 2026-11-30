@@ -22,20 +22,25 @@
     lastBackupStatus = null;
     setStatusMessage(label, 'Checking the backup service…', 'info');
     let result;
+    let loaded = false;
     try {
       const response = await fetch('/api/v1/host/backup/status', {headers: hdr(), cache: 'no-store'});
-      if (response.ok) result = await response.json();
+      if (!response.ok) throw new Error(await apiMessage(response));
+      result = await response.json();
+      if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Invalid backup status');
+      loaded = true;
     } catch (_) { /* Keep the unavailable state on connection failure. */ }
-    if (generation !== backupStatusGeneration) return;
-    lastBackupStatus = result || {state: 'unavailable'};
+    if (generation !== backupStatusGeneration) return false;
+    lastBackupStatus = loaded ? result : {state: 'unavailable'};
     renderBackupStatus();
+    return loaded;
   }
 
   async function loadHostTimezone() {
     const select = document.getElementById('system-timezone');
     const save = document.getElementById('btn-sys-timezone-save');
     const status = document.getElementById('system-timezone-status');
-    if (save.getAttribute('aria-busy') === 'true') return;
+    if (save.getAttribute('aria-busy') === 'true') return false;
     const generation = ++hostTimezoneLoadGeneration;
     select.disabled = save.disabled = true;
     setStatusMessage(status, 'Loading host time zone…', 'info');
@@ -43,7 +48,7 @@
       const response = await fetch('/api/v1/host/timezone', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error(await apiMessage(response));
       const data = await response.json();
-      if (generation !== hostTimezoneLoadGeneration) return;
+      if (generation !== hostTimezoneLoadGeneration) return false;
       const zones = new Set([data.timezone, ...data.available]);
       select.replaceChildren(...Array.from(zones).sort().map(zone => new Option(zone, zone)));
       select.value = data.timezone;
@@ -51,10 +56,12 @@
       renderBackupStatus();
       select.disabled = save.disabled = false;
       setStatusMessage(status, supported ? '' : 'This browser displays panel times in UTC for the selected zone.', supported ? undefined : 'warning');
+      return true;
     } catch (err) {
       if (generation === hostTimezoneLoadGeneration) {
         setStatusMessage(status, err.message || 'The host time zone could not be loaded.', 'error');
       }
+      return false;
     }
   }
 
@@ -111,11 +118,14 @@
     mountsEl.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
   }
 
+  let hostDiskLoadGeneration = 0;
+
   async function loadHostDiskPanel() {
     const mountsEl = document.getElementById('sys-disk-mounts');
     const reclaimEl = document.getElementById('sys-disk-reclaim');
     const cleanBtn = document.getElementById('btn-sys-apt-clean');
-    if (!mountsEl) return;
+    if (!mountsEl) return false;
+    const generation = ++hostDiskLoadGeneration;
     aptCacheSmall = true;
     if (reclaimEl) reclaimEl.textContent = '';
     if (cleanBtn) {
@@ -128,6 +138,7 @@
       if (!r.ok) throw new Error('Disk request failed');
       const j = await r.json().catch(() => null);
       if (!j || !Array.isArray(j.mounts)) throw new Error('Invalid disk response');
+      if (generation !== hostDiskLoadGeneration) return false;
       const mounts = j.mounts;
       mountsEl.setAttribute('role', 'status');
       mountsEl.innerHTML = mounts.length ? mounts.map((m) => {
@@ -157,8 +168,11 @@
         cleanBtn.disabled = !!aptInteraction || aptCacheSmall;
         cleanBtn.title = aptCacheSmall ? 'Package cache is already small' : 'Remove downloaded .deb files from /var/cache/apt/archives';
       }
+      return true;
     } catch (_) {
+      if (generation !== hostDiskLoadGeneration) return false;
       setDiskPanelState(mountsEl, 'error', 'Disk info unavailable. Reopen System to retry.');
       if (cleanBtn) cleanBtn.title = 'Disk information is unavailable';
+      return false;
     }
   }

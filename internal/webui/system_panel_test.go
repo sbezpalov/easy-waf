@@ -198,3 +198,89 @@ async function run() {
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
+
+func TestSystemPanelRefresh(t *testing.T) {
+	runVersionUI(t, systemPanelRefreshTest)
+}
+
+const systemPanelRefreshTest = `
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+const start = page.indexOf('  let systemPanelGeneration = 0;');
+const binding = "  document.getElementById('btn-system-refresh').onclick = loadSystemTab;";
+const end = page.indexOf(binding, start) + binding.length;
+assert.ok(start >= 0 && end > start, 'system panel refresh region is missing');
+const freshness = {textContent: 'Not loaded'};
+const aptOutput = {textContent: ''};
+const refresh = {};
+const elements = {
+  'system-loaded-at': freshness,
+  'sys-apt-output': aptOutput,
+  'btn-system-refresh': refresh,
+};
+const names = ['identity', 'timezone', 'backup', 'services', 'disk'];
+const calls = [], requests = [];
+let outcomes = [true, true, true, true, true];
+let errors = [false, false, false, false, false];
+let gates = [null, null, null, null, null];
+let attachments = 0;
+const makeLoader = index => () => {
+  calls.push(names[index]);
+  if (errors[index]) return Promise.reject(new Error(names[index] + ' failed'));
+  const outcome = outcomes[index];
+  return (gates[index] || Promise.resolve()).then(() => outcome);
+};
+const context = vm.createContext({
+  document: {getElementById: id => elements[id]},
+  formatHostTime: value => 'T(' + value + ')',
+  Date: {now: () => 12345},
+  loadSystemIdentity: makeLoader(0),
+  loadHostTimezone: makeLoader(1),
+  loadBackupStatus: makeLoader(2),
+  loadSystemServicesTable: makeLoader(3),
+  loadHostDiskPanel: makeLoader(4),
+  tryAttachRunningAptUpgrade: async () => {attachments++;},
+  fetch: (...args) => {requests.push(args); return Promise.reject(new Error('unexpected direct request'));},
+});
+vm.runInContext(page.slice(start, end), context);
+
+async function run() {
+  const initial = refresh.onclick();
+  assert.equal(freshness.textContent, 'Loading…');
+  assert.deepEqual(calls, names, 'all read-only loaders start together');
+  assert.equal(attachments, 1, 'only an existing package operation may be attached');
+  await initial;
+  assert.equal(freshness.textContent, 'Loaded at T(12345)');
+  assert.equal(aptOutput.textContent, 'Start a package action or show the saved package log.');
+  assert.equal(requests.length, 0, 'combined refresh performs no direct or mutating request');
+
+  aptOutput.textContent = 'existing package log';
+  outcomes = [true, false, true, false, true];
+  await context.loadSystemTab();
+  assert.equal(freshness.textContent, 'Partial data at T(12345)');
+  assert.equal(aptOutput.textContent, 'existing package log');
+
+  outcomes = [false, false, false, false, false];
+  errors = [false, true, false, false, false];
+  await context.loadSystemTab();
+  assert.equal(freshness.textContent, 'Not loaded', 'rejected loaders are included as failures');
+
+  let releaseOld;
+  const oldGate = new Promise(resolve => {releaseOld = resolve;});
+  outcomes = [true, true, true, true, true];
+  errors = [false, false, false, false, false];
+  gates = [oldGate, null, null, null, null];
+  const oldLoad = context.loadSystemTab();
+  assert.equal(freshness.textContent, 'Loading…');
+  outcomes = [false, false, false, false, false];
+  gates = [null, null, null, null, null];
+  await context.loadSystemTab();
+  assert.equal(freshness.textContent, 'Not loaded');
+  releaseOld();
+  await oldLoad;
+  assert.equal(freshness.textContent, 'Not loaded', 'stale refresh cannot replace newer freshness');
+  assert.equal(requests.length, 0);
+}
+run().catch(error => {console.error(error); process.exitCode = 1});
+`

@@ -1134,9 +1134,17 @@
         </div>
       </div>
 
-      <div id="tab-system" class="tab-panel">
-        <h2><span aria-hidden="true">▦ </span>System</h2>
-        <p class="dash-note" style="margin-top:0">Host services, package updates, and power control (requires privileged helper on the appliance).</p>
+      <div id="tab-system" class="tab-panel" aria-labelledby="system-title">
+        <div class="page-header">
+          <div>
+            <h2 id="system-title">System</h2>
+            <p>Host services, package updates, and power control (requires privileged helper on the appliance).</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="system-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-system-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <section class="panel" aria-labelledby="system-identity-title">
           <h3 id="system-identity-title">Host and management identity</h3>
           <form id="host-name-form" class="row">
@@ -2735,7 +2743,7 @@
 
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
-    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh',
+    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
@@ -7179,16 +7187,29 @@
   }
   document.getElementById('btn-mcp-refresh').onclick = loadMCPTab;
 
+  let systemPanelGeneration = 0;
+
   async function loadSystemTab() {
-    void loadSystemIdentity();
-    void loadHostTimezone();
-    void loadBackupStatus();
-    await loadSystemServicesTable();
+    const generation = ++systemPanelGeneration;
+    const freshness = document.getElementById('system-loaded-at');
+    freshness.textContent = 'Loading…';
+    const loads = [
+      loadSystemIdentity(),
+      loadHostTimezone(),
+      loadBackupStatus(),
+      loadSystemServicesTable(),
+      loadHostDiskPanel()
+    ];
     const aptOut = document.getElementById('sys-apt-output');
     if (aptOut && !aptOut.textContent) aptOut.textContent = 'Start a package action or show the saved package log.';
-    void loadHostDiskPanel();
     void tryAttachRunningAptUpgrade();
+    const results = await Promise.all(loads.map(load => load.catch(() => false)));
+    if (generation !== systemPanelGeneration) return;
+    const loaded = results.filter(result => result === true).length;
+    freshness.textContent = loaded === results.length ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded > 0 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
   }
+  document.getElementById('btn-system-refresh').onclick = loadSystemTab;
 
   let hostTimezoneLoadGeneration = 0;
 
@@ -7214,20 +7235,25 @@
     lastBackupStatus = null;
     setStatusMessage(label, 'Checking the backup service…', 'info');
     let result;
+    let loaded = false;
     try {
       const response = await fetch('/api/v1/host/backup/status', {headers: hdr(), cache: 'no-store'});
-      if (response.ok) result = await response.json();
+      if (!response.ok) throw new Error(await apiMessage(response));
+      result = await response.json();
+      if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Invalid backup status');
+      loaded = true;
     } catch (_) { /* Keep the unavailable state on connection failure. */ }
-    if (generation !== backupStatusGeneration) return;
-    lastBackupStatus = result || {state: 'unavailable'};
+    if (generation !== backupStatusGeneration) return false;
+    lastBackupStatus = loaded ? result : {state: 'unavailable'};
     renderBackupStatus();
+    return loaded;
   }
 
   async function loadHostTimezone() {
     const select = document.getElementById('system-timezone');
     const save = document.getElementById('btn-sys-timezone-save');
     const status = document.getElementById('system-timezone-status');
-    if (save.getAttribute('aria-busy') === 'true') return;
+    if (save.getAttribute('aria-busy') === 'true') return false;
     const generation = ++hostTimezoneLoadGeneration;
     select.disabled = save.disabled = true;
     setStatusMessage(status, 'Loading host time zone…', 'info');
@@ -7235,7 +7261,7 @@
       const response = await fetch('/api/v1/host/timezone', {headers: hdr(), cache: 'no-store'});
       if (!response.ok) throw new Error(await apiMessage(response));
       const data = await response.json();
-      if (generation !== hostTimezoneLoadGeneration) return;
+      if (generation !== hostTimezoneLoadGeneration) return false;
       const zones = new Set([data.timezone, ...data.available]);
       select.replaceChildren(...Array.from(zones).sort().map(zone => new Option(zone, zone)));
       select.value = data.timezone;
@@ -7243,10 +7269,12 @@
       renderBackupStatus();
       select.disabled = save.disabled = false;
       setStatusMessage(status, supported ? '' : 'This browser displays panel times in UTC for the selected zone.', supported ? undefined : 'warning');
+      return true;
     } catch (err) {
       if (generation === hostTimezoneLoadGeneration) {
         setStatusMessage(status, err.message || 'The host time zone could not be loaded.', 'error');
       }
+      return false;
     }
   }
 
@@ -7303,11 +7331,14 @@
     mountsEl.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
   }
 
+  let hostDiskLoadGeneration = 0;
+
   async function loadHostDiskPanel() {
     const mountsEl = document.getElementById('sys-disk-mounts');
     const reclaimEl = document.getElementById('sys-disk-reclaim');
     const cleanBtn = document.getElementById('btn-sys-apt-clean');
-    if (!mountsEl) return;
+    if (!mountsEl) return false;
+    const generation = ++hostDiskLoadGeneration;
     aptCacheSmall = true;
     if (reclaimEl) reclaimEl.textContent = '';
     if (cleanBtn) {
@@ -7320,6 +7351,7 @@
       if (!r.ok) throw new Error('Disk request failed');
       const j = await r.json().catch(() => null);
       if (!j || !Array.isArray(j.mounts)) throw new Error('Invalid disk response');
+      if (generation !== hostDiskLoadGeneration) return false;
       const mounts = j.mounts;
       mountsEl.setAttribute('role', 'status');
       mountsEl.innerHTML = mounts.length ? mounts.map((m) => {
@@ -7349,9 +7381,12 @@
         cleanBtn.disabled = !!aptInteraction || aptCacheSmall;
         cleanBtn.title = aptCacheSmall ? 'Package cache is already small' : 'Remove downloaded .deb files from /var/cache/apt/archives';
       }
+      return true;
     } catch (_) {
+      if (generation !== hostDiskLoadGeneration) return false;
       setDiskPanelState(mountsEl, 'error', 'Disk info unavailable. Reopen System to retry.');
       if (cleanBtn) cleanBtn.title = 'Disk information is unavailable';
+      return false;
     }
   }
 
@@ -7446,18 +7481,28 @@
 
   async function loadSystemServicesTable() {
     const box = document.getElementById('sys-services-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/host/services', { headers: hdr() });
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, j;
+    try {
+      r = await fetch('/api/v1/host/services', { headers: hdr() });
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      j = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load host services. Use Refresh to retry.' });
+      return false;
     }
-    const j = await r.json();
-    const list = Array.isArray(j.services) ? j.services : [];
+    if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.services)) {
+      tableState(box, 'error', { message: 'The host services API returned an invalid response.' });
+      return false;
+    }
+    const list = j.services;
     if (!list.length) {
       tableState(box, 'empty', { message: 'No services.' });
-      return;
+      return true;
     }
     const actionBtns = (unit) => HOST_SERVICE_ACTIONS.map((act) =>
       `<button type="button" class="secondary sys-svc-act" data-unit="${esc(unit)}" data-action="${esc(act)}">${esc(act)}</button>`
@@ -7472,6 +7517,7 @@
     box.querySelectorAll('.sys-svc-act').forEach((btn) => {
       btn.onclick = () => withBusy(btn, () => runHostServiceAction(btn.getAttribute('data-unit'), btn.getAttribute('data-action')));
     });
+    return true;
   }
 
   async function runHostServiceAction(unit, action) {
@@ -8024,7 +8070,7 @@
   }
 
   async function loadSystemIdentity() {
-    if (identityBusy) return;
+    if (identityBusy) return false;
     const read = ++identityRead;
     const session = managementTLSGeneration;
     const current = () => read === identityRead && session === managementTLSGeneration;
@@ -8037,20 +8083,23 @@
         const response = await fetch(path, {headers:hdr(), cache:'no-store'});
         if (!response.ok) throw Error(await apiMessage(response));
         const data = await response.json();
-        if (!current()) return;
+        if (!current()) return false;
         if (field.value === original && original === field.defaultValue) field.value = data?.hostname || '';
         field.defaultValue = data?.hostname || '';
         if (named) showIdentity(data);
         setStatusMessage(identityField(status), '');
         identityField(button).disabled = false;
+        return true;
       } catch (err) {
         if (current()) setStatusMessage(identityField(status), 'Could not load the current configuration. ' + err.message, 'error');
+        return false;
       }
     }
-    await Promise.all([
+    const results = await Promise.all([
       load('/api/v1/host/hostname', 'host-name', 'host-name-status', 'host-name-save', false),
       load(identityPath, 'mgmt-name', 'mgmt-name-status', 'mgmt-name-save', true)
     ]);
+    return results.every(result => result === true);
   }
 
   identityField('host-name-form').onsubmit = async event => {

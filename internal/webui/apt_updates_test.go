@@ -84,7 +84,10 @@ const context = {
     const stream = () => Promise.resolve(streamResp);
     const bad = () => Promise.resolve({ok: false, status: 400, json: async () => null,
       text: async () => '"bad"', body: null});
-    if (url === '/api/v1/host/services' && method === 'GET') return api.failServices ? bad() : ok(api.services);
+    if (url === '/api/v1/host/services' && method === 'GET') {
+      if (api.failServices === 'network') return Promise.reject(new Error('fixture network failure'));
+      return api.failServices ? bad() : ok(api.services);
+    }
     if (url.startsWith('/api/v1/host/services/') && method === 'POST') return ok({});
     if (url === '/api/v1/host/updates/upgrade/status') return ok(api.upgradeStatus);
     if (url === '/api/v1/host/updates' && method === 'GET') return ok(api.updates);
@@ -104,16 +107,31 @@ vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelper
 vm.runInContext(page.slice(start, regionEnd), context);
 
 async function run() {
-  await context.loadSystemServicesTable();
+  assert.equal(await context.loadSystemServicesTable(), true);
   assert.deepEqual(states[states.length - 1], [true, 'loading', undefined], 'services table enters loading');
   const box = el('sys-services-table');
   assert.ok(box.innerHTML.includes('<table>'), 'services render as a table');
   assert.ok(box.innerHTML.includes('haproxy.service'), 'unit row renders');
   assert.ok(box.innerHTML.includes('data-action="restart"'), 'action buttons render');
   api.failServices = true;
-  await context.loadSystemServicesTable();
+  assert.equal(await context.loadSystemServicesTable(), false);
   assert.deepEqual(states[states.length - 1][1], 'error');
   api.failServices = false;
+  api.services = {};
+  assert.equal(await context.loadSystemServicesTable(), false);
+  assert.equal(states[states.length - 1][1], 'error');
+  assert.equal(states[states.length - 1][2].message, 'The host services API returned an invalid response.');
+  api.services = {services: []};
+  assert.equal(await context.loadSystemServicesTable(), true);
+  assert.equal(states[states.length - 1][1], 'empty');
+  assert.equal(states[states.length - 1][2].message, 'No services.');
+  api.failServices = 'network';
+  assert.equal(await context.loadSystemServicesTable(), false);
+  assert.equal(states[states.length - 1][1], 'error');
+  assert.equal(states[states.length - 1][2].message, 'Could not load host services. Use Refresh to retry.');
+  api.failServices = false;
+  api.services = services;
+  assert.equal(await context.loadSystemServicesTable(), true);
 
   confirmNext = true;
   requests.length = 0;

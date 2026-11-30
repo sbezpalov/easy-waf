@@ -87,7 +87,7 @@ vm.runInContext(page.slice(start, end), context);
 async function run() {
   assert.deepEqual(sessions, ['refresh'], 'region refreshes the session once at load');
 
-  await context.loadSystemIdentity();
+  assert.equal(await context.loadSystemIdentity(), true);
   assert.equal(el('host-name').value, 'waf-box', 'hostname field filled');
   assert.equal(el('host-name').defaultValue, 'waf-box');
   assert.equal(el('host-name-save').disabled, false);
@@ -103,14 +103,14 @@ async function run() {
   assert.equal(el('mgmt-name-status').attrs['data-state'], undefined);
 
   api.failHostname = true;
-  await context.loadSystemIdentity();
+  assert.equal(await context.loadSystemIdentity(), false, 'one failed identity request makes the combined load partial');
   assert.equal(el('host-name-status').textContent,
     'Could not load the current configuration. api-msg:400');
   assert.equal(el('host-name-status').attrs['data-state'], 'error');
   assert.equal(el('host-name-status').attrs.role, 'alert');
   assert.equal(el('mgmt-name-status').textContent, '', 'parallel identity load still succeeds');
   api.failHostname = false;
-  await context.loadSystemIdentity();
+  assert.equal(await context.loadSystemIdentity(), true);
   assert.equal(el('host-name-save').disabled, false, 'successful load re-enables the save button');
   assert.equal(el('host-name-status').attrs['data-state'], undefined);
 

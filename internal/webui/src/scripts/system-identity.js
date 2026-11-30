@@ -31,7 +31,7 @@
   }
 
   async function loadSystemIdentity() {
-    if (identityBusy) return;
+    if (identityBusy) return false;
     const read = ++identityRead;
     const session = managementTLSGeneration;
     const current = () => read === identityRead && session === managementTLSGeneration;
@@ -44,20 +44,23 @@
         const response = await fetch(path, {headers:hdr(), cache:'no-store'});
         if (!response.ok) throw Error(await apiMessage(response));
         const data = await response.json();
-        if (!current()) return;
+        if (!current()) return false;
         if (field.value === original && original === field.defaultValue) field.value = data?.hostname || '';
         field.defaultValue = data?.hostname || '';
         if (named) showIdentity(data);
         setStatusMessage(identityField(status), '');
         identityField(button).disabled = false;
+        return true;
       } catch (err) {
         if (current()) setStatusMessage(identityField(status), 'Could not load the current configuration. ' + err.message, 'error');
+        return false;
       }
     }
-    await Promise.all([
+    const results = await Promise.all([
       load('/api/v1/host/hostname', 'host-name', 'host-name-status', 'host-name-save', false),
       load(identityPath, 'mgmt-name', 'mgmt-name-status', 'mgmt-name-save', true)
     ]);
+    return results.every(result => result === true);
   }
 
   identityField('host-name-form').onsubmit = async event => {
