@@ -809,9 +809,7 @@
       c1.textContent = e.user_name || '';
       c2.innerHTML = '<code>' + esc(e.action || '') + '</code>';
       c3.textContent = e.source_ip || '';
-      c4.style.maxWidth = '28rem';
-      c4.style.wordBreak = 'break-word';
-      c4.style.fontSize = '0.8rem';
+      c4.className = 'audit-details';
       const pre = document.createElement('code');
       pre.textContent = formatAuditDetails(e.details);
       c4.appendChild(pre);

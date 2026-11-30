@@ -18,10 +18,8 @@
         label.textContent = 'Public keys';
         const ta = document.createElement('textarea');
         ta.id = 'ssh-keys-editor';
+        ta.className = 'ssh-keys-editor';
         ta.rows = 10;
-        ta.style.width = '100%';
-        ta.style.fontFamily = 'ui-monospace, monospace';
-        ta.style.fontSize = '12px';
         ta.value = Array.isArray(initialKeys) ? initialKeys.join('\n') : '';
         const cancel = document.createElement('button');
         cancel.type = 'button';

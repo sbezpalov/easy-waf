@@ -170,7 +170,6 @@
   function appendAptLog(line) {
     const out = document.getElementById('sys-apt-output');
     if (!out) return;
-    out.style.display = 'block';
     const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
     if (!atBottom) aptLogStickBottom = false;
     const text = out.textContent + (out.textContent ? '\n' : '') + line;
@@ -238,7 +237,6 @@
     const text = await r.text();
     if (out && revision === aptStatusRevision) {
       out.textContent = text || '(no package log saved yet)';
-      out.style.display = 'block';
     }
   };
 
@@ -351,7 +349,6 @@
     if (packages && o.checking) packages.textContent = 'Available packages will appear after a successful check.';
     if (out && !o.reconnect) {
       out.textContent = '';
-      out.style.display = 'block';
     }
     if (o.startMsg) setStatusMessage(msg, o.startMsg, 'info');
     try {

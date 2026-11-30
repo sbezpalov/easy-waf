@@ -705,6 +705,37 @@ func TestStageAJavaScriptTemplatesUseNamedClasses(t *testing.T) {
 	}
 }
 
+func TestStageADirectStyleAssignmentsUseClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.ssh-keys-editor { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }`,
+		`.audit-details { max-width: 28rem; word-break: break-word; font-size: 0.8rem; }`,
+		`ta.className = 'ssh-keys-editor';`,
+		`c4.className = 'audit-details';`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("direct-style class contract missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`ta.style.width = '100%'`,
+		`ta.style.fontFamily = 'ui-monospace, monospace'`,
+		`ta.style.fontSize = '12px'`,
+		`c4.style.maxWidth = '28rem'`,
+		`c4.style.wordBreak = 'break-word'`,
+		`c4.style.fontSize = '0.8rem'`,
+		`out.style.display = 'block'`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("renderer still uses direct inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

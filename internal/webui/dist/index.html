@@ -105,6 +105,8 @@
     .app-card-mode { margin: 0; }
     .app-mode-label { font-size: 0.82rem; color: var(--muted); }
     .app-mode-sel { font-size: 0.85rem; }
+    .ssh-keys-editor { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+    .audit-details { max-width: 28rem; word-break: break-word; font-size: 0.8rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -5306,9 +5308,7 @@
       c1.textContent = e.user_name || '';
       c2.innerHTML = '<code>' + esc(e.action || '') + '</code>';
       c3.textContent = e.source_ip || '';
-      c4.style.maxWidth = '28rem';
-      c4.style.wordBreak = 'break-word';
-      c4.style.fontSize = '0.8rem';
+      c4.className = 'audit-details';
       const pre = document.createElement('code');
       pre.textContent = formatAuditDetails(e.details);
       c4.appendChild(pre);
@@ -6783,10 +6783,8 @@
         label.textContent = 'Public keys';
         const ta = document.createElement('textarea');
         ta.id = 'ssh-keys-editor';
+        ta.className = 'ssh-keys-editor';
         ta.rows = 10;
-        ta.style.width = '100%';
-        ta.style.fontFamily = 'ui-monospace, monospace';
-        ta.style.fontSize = '12px';
         ta.value = Array.isArray(initialKeys) ? initialKeys.join('\n') : '';
         const cancel = document.createElement('button');
         cancel.type = 'button';
@@ -7882,7 +7880,6 @@
   function appendAptLog(line) {
     const out = document.getElementById('sys-apt-output');
     if (!out) return;
-    out.style.display = 'block';
     const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
     if (!atBottom) aptLogStickBottom = false;
     const text = out.textContent + (out.textContent ? '\n' : '') + line;
@@ -7950,7 +7947,6 @@
     const text = await r.text();
     if (out && revision === aptStatusRevision) {
       out.textContent = text || '(no package log saved yet)';
-      out.style.display = 'block';
     }
   };
 
@@ -8063,7 +8059,6 @@
     if (packages && o.checking) packages.textContent = 'Available packages will appear after a successful check.';
     if (out && !o.reconnect) {
       out.textContent = '';
-      out.style.display = 'block';
     }
     if (o.startMsg) setStatusMessage(msg, o.startMsg, 'info');
     try {

@@ -57,6 +57,8 @@
     .app-card-mode { margin: 0; }
     .app-mode-label { font-size: 0.82rem; color: var(--muted); }
     .app-mode-sel { font-size: 0.85rem; }
+    .ssh-keys-editor { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+    .audit-details { max-width: 28rem; word-break: break-word; font-size: 0.8rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }

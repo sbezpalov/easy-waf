@@ -208,7 +208,8 @@ consistent with the audit log.
 | UX-2ag Shorthand margin classes — **done** | F9 moves nine repeated Security and Events/Audit shorthand margins into `msg--form`, `msg--form-compact`, `form-subheading` and `summary-heading`, preserving every margin side | shorthand-margin contract, webui tests, `go vet` — all green |
 | UX-2ah Static presentation classes — **done** | F9 removes the seven remaining static inline attributes from screen templates across Security, Dashboard, Network, Events/Audit, About and Applications, reusing existing design tokens and `dash-note--value` | static-presentation contract, webui tests, `go vet` — all green |
 | UX-2ai JavaScript template classes — **done** | F9 extracts thirteen static style attributes and three direct style assignments from application, certificate, revision and disk renderers; only the clamped computed disk width remains an inline attribute | JavaScript-template contract, webui tests, `go vet` — all green |
-| UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-2aj Direct style assignment removal — **done** | F9 moves SSH key editor and Audit detail styling into classes and removes three redundant APT `display` assignments; no direct `.style.*` assignments remain in script sources | direct-style contract, APT/host-user behavior tests, webui tests, `go vet` — all green |
+| UX-2 shared structure — **done** | F1–F9 are complete; static markup and renderer styles use named classes, with only the clamped computed disk-bar width intentionally inline | behavior and class contracts, full webui tests, `go vet` — all green |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 
