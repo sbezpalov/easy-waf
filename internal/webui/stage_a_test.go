@@ -327,6 +327,31 @@ func TestStageAFlushNotesUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageASectionSpacingUsesNamedClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.panel--spaced { margin-top: var(--space-4); }`,
+		`.subsection-heading { margin-top: 1.25rem; }`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("section spacing class missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`class="panel panel--wide" style="margin-top:1rem"`,
+		`style="max-width:42rem;margin-top:1rem"`,
+		`<h3 style="margin-top:1.25rem">`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("section spacing still uses inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

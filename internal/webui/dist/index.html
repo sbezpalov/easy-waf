@@ -68,6 +68,8 @@
     .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
     .panel--wide { max-width: 100%; }
+    .panel--spaced { margin-top: var(--space-4); }
+    .subsection-heading { margin-top: 1.25rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -564,7 +566,7 @@
           <div class="dash-card"><h3>API version</h3><div class="dash-stat" id="dash-version" style="font-size:1rem">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
         </div>
         </section>
-        <div id="dash-sec-overview-wrap" class="panel panel--wide" style="margin-top:1rem">
+        <div id="dash-sec-overview-wrap" class="panel panel--wide panel--spaced">
           <h3>Saved application policy</h3>
           <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
           <p id="dash-sec-line" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -573,7 +575,7 @@
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-http-warn" class="dash-sec-warn hidden"></div>
-        <div class="panel panel--wide" style="margin-top:1rem">
+        <div class="panel panel--wide panel--spaced">
           <h3>Edge configuration state</h3>
           <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
           <p id="dash-edge-state" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -584,12 +586,12 @@
           <h3 style="margin-top:1rem">Recorded revision evidence</h3>
           <p id="dash-revision-line" class="dash-note" style="color:#e6edf3">Unknown</p>
         </div>
-        <div class="panel panel--wide" style="margin-top:1rem">
+        <div class="panel panel--wide panel--spaced">
           <h3>Core services (systemd)</h3>
           <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
           <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
         </div>
-        <div class="panel panel--wide" style="margin-top:1rem">
+        <div class="panel panel--wide panel--spaced">
           <h3>Support diagnostics</h3>
           <p class="dash-note dash-note--flush">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
           <p id="dash-diag-msg" class="msg msg--reserved" role="status"></p>
@@ -1048,7 +1050,7 @@
         </div>
         <p id="ipbl-msg" role="status" class="msg"></p>
 
-        <div class="panel" style="max-width:42rem;margin-top:1rem">
+        <div class="panel panel--spaced" style="max-width:42rem">
           <h4>Trusted internal CIDRs for feed fetch</h4>
           <p class="dash-note dash-note--flush">Allow IPBL feeds hosted on internal DNS names resolving to these private ranges (split-DNS). Loopback and metadata addresses are always blocked.</p>
           <div class="form-stack">
@@ -1235,7 +1237,7 @@
           <h3>Active decisions</h3>
           <p id="cs-decisions-msg" class="msg msg--reserved"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
-          <h3 style="margin-top:1.25rem">Allow IP (LAPI whitelist)</h3>
+          <h3 class="subsection-heading">Allow IP (LAPI whitelist)</h3>
           <p class="dash-note dash-note--flush">Adds a <code>whitelist</code> decision in CrowdSec LAPI (long duration). Use for trusted IPs that should bypass bouncer blocks.</p>
           <div class="form-stack">
             <div class="form-grid">
@@ -1253,7 +1255,7 @@
             <div class="form-actions"><button type="button" id="btn-cs-allow">Allow IP</button></div>
           </div>
           <p id="cs-allow-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
-          <h3 style="margin-top:1.25rem">Manual ban</h3>
+          <h3 class="subsection-heading">Manual ban</h3>
           <div class="form-stack">
             <div class="form-grid">
               <div class="form-field">
@@ -1307,7 +1309,7 @@
         <div class="panel panel--wide">
           <p id="f2b-status-msg" role="status" class="msg msg--reserved" style="margin-top:0.35rem"></p>
           <div id="f2b-jails-wrap" class="table-scroll"></div>
-          <h3 style="margin-top:1.25rem">Unban IP</h3>
+          <h3 class="subsection-heading">Unban IP</h3>
           <div class="form-stack">
             <div class="form-grid">
               <div class="form-field">
