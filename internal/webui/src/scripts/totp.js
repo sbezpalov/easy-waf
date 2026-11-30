@@ -460,6 +460,19 @@
     }
   });
 
+  const loginPassToggle = document.getElementById('btn-login-pass-toggle');
+  if (loginPassToggle) {
+    loginPassToggle.onclick = () => {
+      const input = document.getElementById('login-pass');
+      const showPassword = input.type === 'password';
+      input.type = showPassword ? 'text' : 'password';
+      loginPassToggle.setAttribute('aria-pressed', String(showPassword));
+      loginPassToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+      loginPassToggle.title = showPassword ? 'Hide password' : 'Show password';
+      input.focus();
+    };
+  }
+
   bindAuthForm('enroll', async () => {
     const err = document.getElementById('enroll-err');
     err.textContent = '';

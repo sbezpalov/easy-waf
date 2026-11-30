@@ -4,41 +4,87 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
 <div id="view-login" class="login-wrap">
-  <form id="login-form" method="post" class="panel" style="max-width:420px">
-    <h2>Sign in</h2>
-    <p class="warn">Use <strong>https://this-host:8443</strong>. Your browser may warn until you install a trusted management certificate in the panel.</p>
-    <div class="row"><label>Username <input required id="login-user" autocomplete="username" /></label></div>
-    <div class="row"><label>Password <input required id="login-pass" type="password" autocomplete="current-password" /></label></div>
-    <div class="row hidden" id="login-totp-row"><label>Code <input id="login-totp" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 or a recovery code" /></label></div>
-    <div class="row"><button type="submit" id="btn-login">Sign in</button></div>
-    <p id="login-err" role="alert" class="warn"></p>
+  <form id="login-form" method="post" class="panel">
+    <div class="login-brand">
+      <svg viewBox="0 0 16 16" width="30" height="30" fill="#3fb950" aria-hidden="true"><path d="M8 0 1 2.5v4.7C1 12 4 15 8 16c4-1 7-4 7-8.8V2.5L8 0zm0 2.2 5 1.7v3.3c0 3.5-2.1 5.9-5 6.7-2.9-.8-5-3.2-5-6.7V3.9l5-1.7z"/></svg>
+      <span class="login-brand-name">Easy Home WAF</span>
+    </div>
+    <h2 class="login-subtitle">Sign in to the management console</h2>
+    <div class="login-field">
+      <label for="login-user">Username</label>
+      <input required id="login-user" autocomplete="username" />
+    </div>
+    <div class="login-field">
+      <label for="login-pass">Password</label>
+      <div class="login-pass-wrap">
+        <input required id="login-pass" type="password" autocomplete="current-password" />
+        <button type="button" id="btn-login-pass-toggle" class="login-pass-toggle" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 3C4.5 3 1.7 5.1.5 8c1.2 2.9 4 5 7.5 5s6.3-2.1 7.5-5C14.3 5.1 11.5 3 8 3zm0 8.5A3.5 3.5 0 1 1 8 4.5a3.5 3.5 0 0 1 0 7zM8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></button>
+      </div>
+    </div>
+    <div class="login-field hidden" id="login-totp-row">
+      <label for="login-totp">Authenticator or recovery code</label>
+      <input id="login-totp" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 or a recovery code" />
+    </div>
+    <button type="submit" id="btn-login" class="login-submit">Sign in</button>
+    <p id="login-err" role="alert" class="err login-err"></p>
   </form>
+  <p class="login-cert-note">Use <strong>https://this-host:8443</strong>. First visit? The browser may warn about a self-signed certificate — you can install a trusted one later in System → TLS.</p>
+  <p class="login-foot">Lost access? Run <code>easy-waf-admin reset-control-panel-access</code> on the host.</p>
 </div>
 
 <div id="view-enroll" class="login-wrap hidden">
-  <form id="enroll-form" method="post" class="panel" style="max-width:420px">
+  <form id="enroll-form" method="post" class="panel">
+    <div class="login-brand">
+      <svg viewBox="0 0 16 16" width="30" height="30" fill="#3fb950" aria-hidden="true"><path d="M8 0 1 2.5v4.7C1 12 4 15 8 16c4-1 7-4 7-8.8V2.5L8 0zm0 2.2 5 1.7v3.3c0 3.5-2.1 5.9-5 6.7-2.9-.8-5-3.2-5-6.7V3.9l5-1.7z"/></svg>
+      <span class="login-brand-name">Easy Home WAF</span>
+    </div>
     <h2>Create the operator account</h2>
     <p>This appliance has no account yet. Get the one-time secret on the appliance:</p>
     <p><code>sudo easy-waf-admin print-enrollment</code></p>
-    <div class="row"><label>Enrollment secret <input required id="enroll-secret" type="password" autocomplete="off" /></label></div>
-    <div class="row"><label>Username <input required id="enroll-user" value="admin" autocomplete="username" /></label></div>
-    <div class="row"><label>Password <input required id="enroll-pass" type="password" minlength="8" maxlength="72" autocomplete="new-password" /></label></div>
-    <div class="row"><label>Confirm password <input required id="enroll-pass2" type="password" minlength="8" maxlength="72" autocomplete="new-password" /></label></div>
-    <div class="row"><button type="submit" id="btn-enroll">Create account</button></div>
-    <p id="enroll-err" role="alert" class="warn"></p>
+    <div class="login-field">
+      <label for="enroll-secret">Enrollment secret</label>
+      <input required id="enroll-secret" type="password" autocomplete="off" />
+    </div>
+    <div class="login-field">
+      <label for="enroll-user">Username</label>
+      <input required id="enroll-user" value="admin" autocomplete="username" />
+    </div>
+    <div class="login-field">
+      <label for="enroll-pass">Password</label>
+      <input required id="enroll-pass" type="password" minlength="8" maxlength="72" autocomplete="new-password" />
+    </div>
+    <div class="login-field">
+      <label for="enroll-pass2">Confirm password</label>
+      <input required id="enroll-pass2" type="password" minlength="8" maxlength="72" autocomplete="new-password" />
+    </div>
+    <button type="submit" id="btn-enroll" class="login-submit">Create account</button>
+    <p id="enroll-err" role="alert" class="err login-err"></p>
   </form>
 </div>
 
 <div id="view-pass" class="login-wrap hidden">
-  <form id="pass-form" method="post" class="panel" style="max-width:420px">
+  <form id="pass-form" method="post" class="panel">
+    <div class="login-brand">
+      <svg viewBox="0 0 16 16" width="30" height="30" fill="#3fb950" aria-hidden="true"><path d="M8 0 1 2.5v4.7C1 12 4 15 8 16c4-1 7-4 7-8.8V2.5L8 0zm0 2.2 5 1.7v3.3c0 3.5-2.1 5.9-5 6.7-2.9-.8-5-3.2-5-6.7V3.9l5-1.7z"/></svg>
+      <span class="login-brand-name">Easy Home WAF</span>
+    </div>
     <h2>Change password</h2>
     <p>You must set a new password (min 8 characters) before using the control plane.</p>
     <p><small>Until this step is done, the main tabs stay hidden.</small></p>
-    <div class="row"><label>Current <input required id="old-pass" type="password" autocomplete="current-password" /></label></div>
-    <div class="row"><label>New <input required id="new-pass" type="password" minlength="8" autocomplete="new-password" /></label></div>
-    <div class="row"><label>Confirm new <input required id="new-pass2" type="password" minlength="8" autocomplete="new-password" /></label></div>
-    <div class="row"><button type="submit" id="btn-pass">Save</button></div>
-    <p id="pass-err" role="alert" class="warn"></p>
+    <div class="login-field">
+      <label for="old-pass">Current</label>
+      <input required id="old-pass" type="password" autocomplete="current-password" />
+    </div>
+    <div class="login-field">
+      <label for="new-pass">New</label>
+      <input required id="new-pass" type="password" minlength="8" autocomplete="new-password" />
+    </div>
+    <div class="login-field">
+      <label for="new-pass2">Confirm new</label>
+      <input required id="new-pass2" type="password" minlength="8" autocomplete="new-password" />
+    </div>
+    <button type="submit" id="btn-pass" class="login-submit">Save</button>
+    <p id="pass-err" role="alert" class="err login-err"></p>
   </form>
 </div>
 
