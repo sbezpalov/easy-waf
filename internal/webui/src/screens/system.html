@@ -11,16 +11,24 @@
         </div>
         <section class="panel" aria-labelledby="system-identity-title">
           <h3 id="system-identity-title">Host and management identity</h3>
-          <form id="host-name-form" class="row">
-            <label>Ubuntu hostname <input id="host-name" maxlength="64" required autocapitalize="none" spellcheck="false"></label>
-            <button id="host-name-save" type="submit" disabled>Rename host</button>
+          <form id="host-name-form" class="form-stack">
+            <div class="form-field">
+              <label for="host-name">Ubuntu hostname</label>
+              <input id="host-name" maxlength="64" required autocapitalize="none" spellcheck="false" aria-describedby="host-name-hint host-name-status">
+              <span class="field-hint" id="host-name-hint">Lowercase hostname used by Ubuntu and monitoring.</span>
+            </div>
+            <div class="form-actions"><button id="host-name-save" type="submit" disabled>Rename host</button></div>
           </form>
           <p id="host-name-status" role="status" class="msg"></p>
-          <form id="mgmt-name-form" class="row">
-            <label>Management DNS name <input id="mgmt-name" maxlength="253" required autocapitalize="none" spellcheck="false" placeholder="waf.home.arpa"></label>
-            <button id="mgmt-name-save" type="submit" disabled>Generate certificate</button>
+          <form id="mgmt-name-form" class="form-stack">
+            <div class="form-field">
+              <label for="mgmt-name">Management DNS name</label>
+              <input id="mgmt-name" maxlength="253" required autocapitalize="none" spellcheck="false" placeholder="waf.home.arpa" aria-describedby="mgmt-name-hint mgmt-name-status">
+              <span class="field-hint" id="mgmt-name-hint">Point this name to the appliance in your LAN or VPN DNS.</span>
+            </div>
+            <div class="form-actions"><button id="mgmt-name-save" type="submit" disabled>Generate certificate</button></div>
           </form>
-          <p>Point this name to the appliance in your LAN or VPN DNS. The appliance generates a self-signed certificate valid for one year. Download it over a trusted connection and add it to the clients that use the panel or MCP.</p>
+          <p>The appliance generates a self-signed certificate valid for one year. Download it over a trusted connection and add it to the clients that use the panel or MCP.</p>
           <div id="mgmt-identity-details" hidden>
             <p id="mgmt-identity-summary"></p>
             <p>Management panel: <a id="mgmt-identity-link"></a></p>
@@ -33,14 +41,14 @@
         </section>
         <section class="panel" aria-labelledby="system-timezone-title" style="max-width:100%">
           <h3 id="system-timezone-title">Date and time</h3>
-          <form id="system-timezone-form">
-            <div class="row" style="flex-wrap:wrap">
+          <form id="system-timezone-form" class="form-stack">
+            <div class="form-field">
               <label for="system-timezone">Host time zone</label>
-              <select id="system-timezone" required disabled aria-describedby="system-timezone-status"></select>
-              <button type="submit" class="secondary" id="btn-sys-timezone-save" disabled>Save time zone</button>
+              <select id="system-timezone" required disabled aria-describedby="system-timezone-hint system-timezone-status"></select>
+              <span class="field-hint" id="system-timezone-hint">Used for host journals and dates in the panel.</span>
             </div>
+            <div class="form-actions"><button type="submit" class="secondary" id="btn-sys-timezone-save" disabled>Save time zone</button></div>
           </form>
-          <p class="dash-note">Used for host journals and dates in the panel.</p>
           <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
         <div class="panel" style="max-width:100%">

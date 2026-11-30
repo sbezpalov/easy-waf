@@ -181,7 +181,8 @@ consistent with the audit log.
 | UX-2f MCP header — **done** | F3 MCP gains a shared header and read-only refresh action; service, network and connection results drive freshness without stale parallel updates | MCP service/network/consent behavior and header contract tests, webui tests, `go vet` — all green |
 | UX-2g Events header — **done** | F3 Events gains a shared header and read-only refresh action; blocked requests, publication matches and audit results drive freshness, while the filtered service journal remains an explicit action | journal/audit behavior and header contract tests, webui tests, `go vet` — all green |
 | UX-2h System header — **done** | F3 is complete: System gains a shared header and read-only refresh action; identity, time zone, backup, services and disk results drive freshness, while APT and power operations remain explicit actions | System/identity/APT behavior and header contract tests, webui tests, `go vet` — all green |
-| UX-2 shared structure | F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-2i System forms — **done** | F7 hostname, management DNS and time zone forms adopt `form-field` with explicit labels, associated hints/statuses and shared stack/action layout; submit behavior is unchanged | System form contract and identity/time zone behavior tests, webui tests, `go vet` — all green |
+| UX-2 shared structure | F7 remaining screen form migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 
