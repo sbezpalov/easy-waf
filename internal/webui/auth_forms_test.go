@@ -142,7 +142,8 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 const elements = new Map();
 function element(id) {
-  if (!elements.has(id)) elements.set(id, {value:'',textContent:'',focus(){},removeAttribute(name){delete this[name];},
+  if (!elements.has(id)) elements.set(id, {value:'',textContent:'',focus(){},
+    setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];},
     classList:{add(){},remove(){},toggle(){}}});
   return elements.get(id);
 }
@@ -154,6 +155,9 @@ function include(start,end) {
   vm.runInContext(page.slice(a,b),ctx);
 }
 include('  const TOK =','  const hdr =');
+const statusStart=page.indexOf('  function setStatusMessage(');
+assert.ok(statusStart>=0,'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusStart,page.indexOf('\n  }',statusStart)+4),ctx);
 include('  let totpGeneration','  function fillAppMaintenance');
 include("  document.getElementById('btn-totp-setup').onclick","  document.getElementById('btn-pu-create').onclick");
 const response={ok:true,json:async()=>({secret:'fixture',otpauth_uri:'otpauth://fixture',recovery_codes:['test-recovery']})};
@@ -167,6 +171,10 @@ async function run() {
   assert.equal(element('totp-code').value,'');
   assert.equal(element('totp-secret').textContent,'');
   assert.match(element('totp-recovery').textContent,/test-recovery/);
+  assert.equal(element('totp-status')['data-state'],'success');
+  assert.equal(element('totp-status').role,'status');
+  ctx.renderTOTPStatus(false);
+  assert.equal(element('totp-status')['data-state'],'info');
   element('btn-totp-dismiss').onclick();
   assert.equal(element('totp-recovery').textContent,'');
   for(const action of ['setup','enable']) {

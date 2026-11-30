@@ -585,7 +585,7 @@
         <div class="panel" style="max-width:100%;margin-top:1rem">
           <h3>Support diagnostics</h3>
           <p class="dash-note" style="margin-top:0">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
-          <p id="dash-diag-msg" class="warn" style="min-height:1rem"></p>
+          <p id="dash-diag-msg" class="msg" role="status" style="min-height:1rem"></p>
           <div class="row" style="align-items:center;flex-wrap:wrap;gap:0.5rem">
             <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
           </div>
@@ -593,7 +593,7 @@
         <div class="panel" style="max-width:100%">
           <h3>HAProxy backends (runtime)</h3>
           <p class="dash-note">Live rows from the HAProxy stats endpoint; unavailable data is not inferred from saved application settings.</p>
-          <p id="dash-haproxy-err" class="warn" style="min-height:1rem"></p>
+          <p id="dash-haproxy-err" class="msg" role="status" style="min-height:1rem"></p>
           <div id="dash-haproxy-table" class="table-scroll"></div>
         </div>
         <div class="panel" style="max-width:100%">
@@ -1314,7 +1314,7 @@
         <h2><span aria-hidden="true">✎ </span>Settings</h2>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
-          <p class="dash-note" id="totp-status" style="margin-top:0"></p>
+          <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="secondary hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>
@@ -1384,9 +1384,9 @@
               </select>
             </label>
             <button type="button" class="secondary" id="btn-blocked-refresh">Refresh</button>
-            <span id="blocked-total" class="dash-note" role="status"></span>
+            <span id="blocked-total" class="msg dash-note" role="status"></span>
           </div>
-          <p id="blocked-err" class="warn" role="status" style="min-height:1rem"></p>
+          <p id="blocked-err" class="msg" role="status" style="min-height:1rem"></p>
           <div class="row" style="flex-wrap:wrap;gap:1.5rem;align-items:flex-start">
             <div><h4 style="margin:0.3rem 0">By rule</h4><table><tbody id="blocked-rules"></tbody></table></div>
             <div><h4 style="margin:0.3rem 0">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
@@ -1412,7 +1412,7 @@
             </label>
             <button type="submit" class="secondary" id="btn-policy-matches-refresh">Show matches</button>
             <a id="policy-matches-all" href="#logs">All hosts</a>
-            <span id="policy-matches-status" class="dash-note" role="status"></span>
+            <span id="policy-matches-status" class="msg dash-note" role="status"></span>
           </form>
           <table>
             <thead><tr><th>Time</th><th>Host</th><th>Matched rules, in order</th><th>HTTP status</th></tr></thead>
@@ -1464,7 +1464,7 @@
             </label>
             <button type="button" class="secondary" id="btn-host-journal-load">Load journal</button>
           </div>
-          <p id="host-journal-status" class="dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
+          <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
         <p class="dash-note" style="margin-top:0">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
@@ -1489,7 +1489,7 @@
           <label><input type="checkbox" id="audit-auto-refresh" /> Auto-refresh (15s)</label>
           <button type="button" class="secondary" id="btn-audit-refresh">Refresh</button>
         </div>
-        <p id="audit-err" class="warn" style="min-height:1rem"></p>
+        <p id="audit-err" class="msg" role="status" style="min-height:1rem"></p>
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <table>
             <thead>
@@ -2314,7 +2314,7 @@
   function renderTOTPStatus(on) {
     const st = document.getElementById('totp-status');
     if (!st) return;
-    st.textContent = on ? 'On: sign-in asks for a code from your authenticator app.' : 'Off: sign-in needs only the password.';
+    setStatusMessage(st, on ? 'On: sign-in asks for a code from your authenticator app.' : 'Off: sign-in needs only the password.', on ? 'success' : 'info');
     document.getElementById('btn-totp-setup').classList.toggle('hidden', on);
     document.getElementById('btn-totp-disable').classList.toggle('hidden', !on);
     document.getElementById('totp-setup-box').classList.add('hidden');
@@ -2879,10 +2879,7 @@
       if (!ok) return;
       await withBusy(btnDiag, async () => {
         const msg = document.getElementById('dash-diag-msg');
-        if (msg) {
-          msg.textContent = '';
-          msg.className = 'warn';
-        }
+        setStatusMessage(msg, '');
         try {
           const r = await fetch('/api/v1/diagnostics/bundle', { method: 'POST', headers: hdr(), body: '{}' });
           if (r.status === 401) {
@@ -2891,7 +2888,9 @@
             return;
           }
           if (!r.ok) {
-            toast(await apiMessage(r), 'err');
+            const message = await apiMessage(r);
+            setStatusMessage(msg, message, 'error');
+            toast(message, 'err');
             return;
           }
           const blob = await r.blob();
@@ -2908,14 +2907,11 @@
           a.remove();
           URL.revokeObjectURL(url);
           toast('Download started.', 'ok');
-          if (msg) {
-            msg.textContent = 'Download started.';
-            msg.className = 'ok';
-          }
+          setStatusMessage(msg, 'Download started.', 'success');
         } catch (e) {
           const errMsg = e && e.message ? e.message : String(e);
           toast(errMsg, 'err');
-          if (msg) msg.textContent = errMsg;
+          setStatusMessage(msg, errMsg, 'error');
         }
       });
     };
@@ -4502,7 +4498,7 @@
       output.removeAttribute('aria-busy');
       output.textContent = 'Not loaded.';
     }
-    if (status) status.textContent = message || 'Choose filters and load a journal snapshot.';
+    if (status) setStatusMessage(status, message || 'Choose filters and load a journal snapshot.', message ? 'warning' : 'info');
   }
 
   function hostJournalRequest() {
@@ -4522,7 +4518,7 @@
     const status = document.getElementById('host-journal-status');
     if (button) button.removeAttribute('aria-busy');
     if (output) output.removeAttribute('aria-busy');
-    if (status && hostJournalLoaded) status.textContent = 'Filters changed. Load a new snapshot to refresh the output.';
+    if (status && hostJournalLoaded) setStatusMessage(status, 'Filters changed. Load a new snapshot to refresh the output.', 'warning');
   }
 
   function hostJournalLineCount(log) {
@@ -4539,7 +4535,7 @@
     const gen = ++hostJournalGen;
     button.setAttribute('aria-busy', 'true');
     output.setAttribute('aria-busy', 'true');
-    status.textContent = 'Loading ' + request.unit + '…';
+    setStatusMessage(status, 'Loading ' + request.unit + '…', 'info');
     let response, text;
     try {
       response = await fetch('/api/v1/host/journal?' + request.query, {headers: hdr()});
@@ -4547,7 +4543,7 @@
     } catch (_) {
       if (gen !== hostJournalGen) return;
       output.textContent = 'Journal unavailable.';
-      status.textContent = 'The journal could not be loaded because the API is unavailable.';
+      setStatusMessage(status, 'The journal could not be loaded because the API is unavailable.', 'error');
       button.removeAttribute('aria-busy');
       output.removeAttribute('aria-busy');
       return;
@@ -4559,23 +4555,23 @@
     try { payload = JSON.parse(text); } catch (_) { /* invalid response handled below */ }
     if (!response.ok) {
       output.textContent = 'Journal unavailable.';
-      status.textContent = payload && (payload.error || payload.message) || text || ('HTTP ' + response.status);
+      setStatusMessage(status, payload && (payload.error || payload.message) || text || ('HTTP ' + response.status), 'error');
       return;
     }
     if (!payload || typeof payload.log !== 'string') {
       output.textContent = 'Journal unavailable.';
-      status.textContent = 'The journal API returned an invalid response.';
+      setStatusMessage(status, 'The journal API returned an invalid response.', 'error');
       return;
     }
     hostJournalLoaded = true;
     const count = hostJournalLineCount(payload.log);
     if (count === 0) {
       output.textContent = 'No journal entries matched these filters.';
-      status.textContent = 'Loaded ' + request.unit + ': no matching entries.';
+      setStatusMessage(status, 'Loaded ' + request.unit + ': no matching entries.', 'info');
       return;
     }
     output.textContent = payload.log;
-    status.textContent = 'Loaded ' + count + ' line' + (count === 1 ? '' : 's') + ' from ' + request.unit + '. This is a read-only snapshot.';
+    setStatusMessage(status, 'Loaded ' + count + ' line' + (count === 1 ? '' : 's') + ' from ' + request.unit + '. This is a read-only snapshot.', 'success');
   }
 
   function blockedRuleLabel(r) {
@@ -4605,7 +4601,7 @@
     const ruleRows = document.getElementById('blocked-rules');
     const ipRows = document.getElementById('blocked-ips');
     const hostRows = document.getElementById('blocked-hosts');
-    errEl.textContent = '';
+    setStatusMessage(errEl, '');
     total.textContent = '';
     ruleRows.replaceChildren();
     ipRows.replaceChildren();
@@ -4621,14 +4617,14 @@
         const message = await apiMessage(r);
         if (gen !== blockedGen) return;
         tbody.replaceChildren();
-        errEl.textContent = message;
+        setStatusMessage(errEl, message, 'error');
         return;
       }
       data = await r.json();
     } catch (e) {
       if (gen !== blockedGen) return;
       tbody.innerHTML = '';
-      errEl.textContent = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
       return;
     }
     if (gen !== blockedGen) return;
@@ -4663,7 +4659,7 @@
     const status = document.getElementById('policy-matches-status');
     const period = document.getElementById('policy-matches-period').value;
     const gen = ++policyMatchesGen;
-    status.textContent = 'Loading…';
+    setStatusMessage(status, 'Loading…', 'info');
     tbody.replaceChildren();
     try {
       const query = new URLSearchParams({period});
@@ -4681,13 +4677,13 @@
           '</td><td>' + matches + '</td><td>' + esc(String(event.status)) + '</td></tr>';
       }).join('');
       if (data.events.length === 0) {
-        status.textContent = data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.';
+        setStatusMessage(status, data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.', 'info');
       } else {
-        status.textContent = 'Showing ' + data.events.length +
-          (data.truncated ? ' most recent requests with matches.' : ' requests with matches.');
+        setStatusMessage(status, 'Showing ' + data.events.length +
+          (data.truncated ? ' most recent requests with matches.' : ' requests with matches.'), 'success');
       }
     } catch (error) {
-      if (gen === policyMatchesGen) status.textContent = error.message || 'Could not load publication rule matches.';
+      if (gen === policyMatchesGen) setStatusMessage(status, error.message || 'Could not load publication rule matches.', 'error');
     }
   }
 
@@ -4711,7 +4707,7 @@
       tbody.innerHTML = '<tr><td colspan="5" class="dash-note">Loading…</td></tr>';
     }
 
-    errEl.textContent = '';
+    setStatusMessage(errEl, '');
     // One page at a time: a double click would fetch the same cursor twice.
     if (moreBtn) moreBtn.disabled = true;
     const params = new URLSearchParams({ limit: String(AUDIT_PAGE) });
@@ -4726,7 +4722,7 @@
       if (gen !== auditGen) return;
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
-      errEl.textContent = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
       return;
     }
     if (gen !== auditGen) return; // superseded by a reset
@@ -4740,7 +4736,7 @@
       if (gen !== auditGen) return;
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0; // allow a retry
-      errEl.textContent = msg;
+      setStatusMessage(errEl, msg, 'error');
       return;
     }
     const data = await r.json().catch(() => null);
@@ -4749,7 +4745,7 @@
       // Unreadable reply: keep the list and cursor, allow a retry.
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
-      errEl.textContent = 'Unexpected response from the server';
+      setStatusMessage(errEl, 'Unexpected response from the server', 'error');
       return;
     }
     const entries = Array.isArray(data.entries) ? data.entries : [];
@@ -4841,9 +4837,10 @@
     document.getElementById('dash-backends').innerHTML = stateView('loading', 'Loading saved applications…');
     document.getElementById('dash-services').innerHTML = stateView('loading', 'Loading systemd state…');
     document.getElementById('dash-haproxy-table').innerHTML = stateView('loading', 'Loading HAProxy runtime…');
-    document.getElementById('dash-haproxy-err').textContent = '';
+    setStatusMessage(document.getElementById('dash-haproxy-err'), '');
     document.getElementById('dash-attention-list').innerHTML = stateView('loading', 'Checking current data…');
     document.getElementById('dash-status').dataset.state = 'loading';
+    document.getElementById('dash-status').setAttribute('role', 'status');
     document.getElementById('dash-status').textContent = 'Loading dashboard…';
     for (const id of ['dash-cert-warn', 'dash-sec-warn', 'dash-http-warn']) {
       const el = document.getElementById(id);
@@ -4921,7 +4918,7 @@
     const active = document.getElementById('dash-active-sessions');
     rr.textContent = 'Unknown';
     active.textContent = 'Unknown';
-    if (errEl) errEl.textContent = '';
+    setStatusMessage(errEl, '');
     if (table) table.innerHTML = stateView('loading', 'Loading HAProxy runtime…');
 
     const [summaryResult, runtimeResult] = await Promise.all([
@@ -4972,7 +4969,7 @@
       table.innerHTML = stateView('offline', 'HAProxy runtime is unavailable. Use Refresh after checking the stats socket and API logs.');
     }
 
-    if (failures.length && errEl) errEl.textContent = failures.join(' · ');
+    if (failures.length) setStatusMessage(errEl, failures.join(' · '), 'error');
     return { success, failures };
   }
 
@@ -5200,6 +5197,7 @@
       freshness = 'Loaded at ' + snapshot.loadedAt;
     }
     statusEl.dataset.state = state;
+    statusEl.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
     if (statusEl.textContent !== message) statusEl.textContent = message;
     if (loadedAt.textContent !== freshness) loadedAt.textContent = freshness;
   }

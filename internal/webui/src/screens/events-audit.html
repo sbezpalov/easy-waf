@@ -12,9 +12,9 @@
               </select>
             </label>
             <button type="button" class="secondary" id="btn-blocked-refresh">Refresh</button>
-            <span id="blocked-total" class="dash-note" role="status"></span>
+            <span id="blocked-total" class="msg dash-note" role="status"></span>
           </div>
-          <p id="blocked-err" class="warn" role="status" style="min-height:1rem"></p>
+          <p id="blocked-err" class="msg" role="status" style="min-height:1rem"></p>
           <div class="row" style="flex-wrap:wrap;gap:1.5rem;align-items:flex-start">
             <div><h4 style="margin:0.3rem 0">By rule</h4><table><tbody id="blocked-rules"></tbody></table></div>
             <div><h4 style="margin:0.3rem 0">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
@@ -40,7 +40,7 @@
             </label>
             <button type="submit" class="secondary" id="btn-policy-matches-refresh">Show matches</button>
             <a id="policy-matches-all" href="#logs">All hosts</a>
-            <span id="policy-matches-status" class="dash-note" role="status"></span>
+            <span id="policy-matches-status" class="msg dash-note" role="status"></span>
           </form>
           <table>
             <thead><tr><th>Time</th><th>Host</th><th>Matched rules, in order</th><th>HTTP status</th></tr></thead>
@@ -92,7 +92,7 @@
             </label>
             <button type="button" class="secondary" id="btn-host-journal-load">Load journal</button>
           </div>
-          <p id="host-journal-status" class="dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
+          <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
         <p class="dash-note" style="margin-top:0">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
@@ -117,7 +117,7 @@
           <label><input type="checkbox" id="audit-auto-refresh" /> Auto-refresh (15s)</label>
           <button type="button" class="secondary" id="btn-audit-refresh">Refresh</button>
         </div>
-        <p id="audit-err" class="warn" style="min-height:1rem"></p>
+        <p id="audit-err" class="msg" role="status" style="min-height:1rem"></p>
         <div class="panel" style="max-width:100%;overflow-x:auto">
           <table>
             <thead>

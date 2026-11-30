@@ -117,8 +117,11 @@ const end = page.indexOf("  document.getElementById('btn-settings-load').onclick
 assert.ok(start >= 0 && end > start, 'missing dashboard loader');
 
 function makeElement(id) {
-  const classes = new Set();
+  const classes = new Set(), attrs = {};
   return {id, textContent: '', innerHTML: '', dataset: {}, disabled: false,
+    setAttribute(name, value) {attrs[name] = value},
+    removeAttribute(name) {delete attrs[name]},
+    getAttribute(name) {return attrs[name]},
     classList: {add: value => classes.add(value), remove: value => classes.delete(value),
       toggle: (value, on) => on ? classes.add(value) : classes.delete(value), contains: value => classes.has(value)}};
 }
@@ -221,6 +224,9 @@ async function scenario(mode) {
     setTimeout: (callback, delay) => { timeouts.set(++timeoutID, {callback, delay}); return timeoutID; },
     clearTimeout: id => { timeouts.delete(id); }};
   vm.createContext(context);
+  const statusHelperStart = page.indexOf('  function setStatusMessage(');
+  assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+  vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
   const countStart = page.indexOf('  function decisionsCount(');
   const countEnd = page.indexOf('  let dashStatsTimer', countStart);
   const timerEnd = page.indexOf('  const AUDIT_PAGE', countEnd);
@@ -304,6 +310,7 @@ async function scenario(mode) {
     assert.equal(elements['dash-req-rate'].textContent, 'Unknown');
     assert.equal(elements['dash-loaded-at'].textContent, 'Not loaded');
     assert.equal(elements['dash-status'].dataset.state, 'offline');
+    assert.equal(elements['dash-status'].getAttribute('role'), 'alert');
     assert.match(elements['dash-attention-list'].innerHTML, /incomplete/);
     assert.doesNotMatch(elements['dash-ipbl-stat'].textContent, /0/);
     disconnected = false;
@@ -325,9 +332,12 @@ async function scenario(mode) {
       assert.match(elements['dash-cs-sub'].textContent, /Decisions unavailable/);
       assert.match(elements['dash-attention-list'].innerHTML, /configured API key and permissions/);
       assert.equal(elements['dash-status'].dataset.state, 'error');
+      assert.equal(elements['dash-status'].getAttribute('role'), 'alert');
     } else if (mode === 'success') {
       assert.match(elements['dash-cs-sub'].textContent, /sample decisions: 0/);
       assert.equal(elements['dash-status'].dataset.state, 'ready');
+      assert.equal(elements['dash-status'].getAttribute('role'), 'status');
+      assert.equal(elements['dash-haproxy-err'].getAttribute('data-state'), undefined);
       assert.equal(elements['dash-req-rate'].textContent, '0.0');
       assert.equal(elements['dash-active-sessions'].textContent, '0');
       assert.match(elements['dash-haproxy-table'].innerHTML, /data-state="empty"/);
@@ -335,10 +345,13 @@ async function scenario(mode) {
       const summaryFailed = mode !== 'runtime_error';
       const runtimeFailed = mode !== 'summary_error';
       assert.equal(elements['dash-status'].dataset.state, 'error');
+      assert.equal(elements['dash-status'].getAttribute('role'), 'alert');
       assert.equal(elements['dash-req-rate'].textContent, summaryFailed ? 'Unknown' : '0.0');
       assert.equal(elements['dash-active-sessions'].textContent, summaryFailed ? 'Unknown' : '0');
       assert.match(elements['dash-haproxy-table'].innerHTML, runtimeFailed ? /data-state="offline"/ : /be_fixture/);
       assert.match(elements['dash-haproxy-err'].textContent, /Stats socket unavailable/);
+      assert.equal(elements['dash-haproxy-err'].getAttribute('data-state'), 'error');
+      assert.equal(elements['dash-haproxy-err'].getAttribute('role'), 'alert');
       assert.match(elements['dash-attention-list'].innerHTML, /Dashboard data is incomplete/);
     }
   }
@@ -399,4 +412,64 @@ async function viewerScenario() {
 }
 (async () => { await sessionScenario(); await viewerScenario(); })()
   .catch(error => {console.error(error); process.exitCode = 1});
+`
+
+func TestDashboardDiagnosticsFeedback(t *testing.T) {
+	runStageANodeTest(t, dashboardDiagnosticsFeedbackTest)
+}
+
+const dashboardDiagnosticsFeedbackTest = `
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+const start = page.indexOf('  const btnDiag =');
+const end = page.indexOf('  const btnNewApp =', start);
+assert.ok(start >= 0 && end > start, 'diagnostics download control is missing');
+const attrs = {};
+const msg = {textContent: '', setAttribute(name, value) {attrs[name] = value},
+  removeAttribute(name) {delete attrs[name]}, getAttribute(name) {return attrs[name]}};
+const anchor = {click() {this.clicked = true}, remove() {this.removed = true}};
+const button = {};
+const notices = [];
+let responder;
+const context = {
+  document: {getElementById: id => id === 'dash-diag-msg' ? msg : button,
+    createElement: () => anchor, body: {appendChild() {}}},
+  confirmDialog: async () => true,
+  withBusy: async (_button, fn) => fn(),
+  hdr: () => ({}), toast: (...args) => notices.push(args),
+  apiMessage: async response => 'api-error-' + response.status,
+  setTok() {}, refreshSession() {},
+  URL: {createObjectURL: () => 'blob:fixture', revokeObjectURL() {}},
+  fetch: () => responder()
+};
+vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+vm.runInContext(page.slice(start, end), context);
+
+async function run() {
+  responder = async () => ({ok: true, status: 200, blob: async () => ({}),
+    headers: {get: () => 'attachment; filename="fixture.tar.gz"'}});
+  await context.document.getElementById('btn-diagnostics-download').onclick();
+  assert.equal(anchor.download, 'fixture.tar.gz');
+  assert.equal(anchor.clicked, true);
+  assert.equal(msg.textContent, 'Download started.');
+  assert.equal(msg.getAttribute('data-state'), 'success');
+  assert.equal(msg.getAttribute('role'), 'status');
+
+  responder = async () => ({ok: false, status: 503});
+  await context.document.getElementById('btn-diagnostics-download').onclick();
+  assert.equal(msg.textContent, 'api-error-503');
+  assert.equal(msg.getAttribute('data-state'), 'error');
+  assert.equal(msg.getAttribute('role'), 'alert');
+  assert.deepEqual(notices.at(-1), ['api-error-503', 'err']);
+
+  responder = async () => {throw Error('network unavailable')};
+  await context.document.getElementById('btn-diagnostics-download').onclick();
+  assert.equal(msg.textContent, 'network unavailable');
+  assert.equal(msg.getAttribute('data-state'), 'error');
+  assert.equal(msg.getAttribute('role'), 'alert');
+}
+run().catch(error => {console.error(error); process.exitCode = 1});
 `

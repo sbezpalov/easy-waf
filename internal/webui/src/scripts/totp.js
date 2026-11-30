@@ -14,7 +14,7 @@
   function renderTOTPStatus(on) {
     const st = document.getElementById('totp-status');
     if (!st) return;
-    st.textContent = on ? 'On: sign-in asks for a code from your authenticator app.' : 'Off: sign-in needs only the password.';
+    setStatusMessage(st, on ? 'On: sign-in asks for a code from your authenticator app.' : 'Off: sign-in needs only the password.', on ? 'success' : 'info');
     document.getElementById('btn-totp-setup').classList.toggle('hidden', on);
     document.getElementById('btn-totp-disable').classList.toggle('hidden', !on);
     document.getElementById('totp-setup-box').classList.add('hidden');
@@ -579,10 +579,7 @@
       if (!ok) return;
       await withBusy(btnDiag, async () => {
         const msg = document.getElementById('dash-diag-msg');
-        if (msg) {
-          msg.textContent = '';
-          msg.className = 'warn';
-        }
+        setStatusMessage(msg, '');
         try {
           const r = await fetch('/api/v1/diagnostics/bundle', { method: 'POST', headers: hdr(), body: '{}' });
           if (r.status === 401) {
@@ -591,7 +588,9 @@
             return;
           }
           if (!r.ok) {
-            toast(await apiMessage(r), 'err');
+            const message = await apiMessage(r);
+            setStatusMessage(msg, message, 'error');
+            toast(message, 'err');
             return;
           }
           const blob = await r.blob();
@@ -608,14 +607,11 @@
           a.remove();
           URL.revokeObjectURL(url);
           toast('Download started.', 'ok');
-          if (msg) {
-            msg.textContent = 'Download started.';
-            msg.className = 'ok';
-          }
+          setStatusMessage(msg, 'Download started.', 'success');
         } catch (e) {
           const errMsg = e && e.message ? e.message : String(e);
           toast(errMsg, 'err');
-          if (msg) msg.textContent = errMsg;
+          setStatusMessage(msg, errMsg, 'error');
         }
       });
     };

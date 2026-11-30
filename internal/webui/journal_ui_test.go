@@ -95,11 +95,19 @@ const start = page.indexOf('  async function loadBlocked()');
 const end = page.indexOf('  async function loadAuditPage(', start);
 assert.ok(start >= 0 && end > start, 'missing edge journal functions');
 
+function makeElement() {
+  const attrs = {};
+  return {textContent: '', innerHTML: '', value: '24h', attrs,
+    replaceChildren() { this.innerHTML = ''; },
+    setAttribute(name, value) {attrs[name] = value},
+    removeAttribute(name) {delete attrs[name]},
+    getAttribute(name) {return attrs[name]}};
+}
 const elements = Object.fromEntries([
   'blocked-err', 'blocked-tbody', 'blocked-period', 'blocked-total', 'blocked-rules',
   'blocked-ips', 'blocked-hosts', 'policy-matches-tbody', 'policy-matches-status',
   'policy-matches-period'
-].map(id => [id, {textContent: '', innerHTML: '', value: '24h', replaceChildren() { this.innerHTML = ''; }}]));
+].map(id => [id, makeElement()]));
 const context = vm.createContext({
   document: {getElementById: id => elements[id]},
   panelFromHash: () => 'logs', hdr: () => ({}), esc: String,
@@ -107,6 +115,9 @@ const context = vm.createContext({
   blockedRuleLabel: String, formatHostTime: String, blockedGen: 0, policyMatchesGen: 0,
   apiMessage: response => response.text()
 });
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 const blocked = {
@@ -123,6 +134,7 @@ async function run() {
   assert.match(elements['blocked-ips'].innerHTML, /Blacklist/);
   assert.match(elements['blocked-total'].textContent, /2 blocked/);
   assert.match(elements['blocked-total'].textContent, /showing the latest 1/i);
+  assert.equal(elements['blocked-err'].getAttribute('data-state'), undefined);
 
   let finishError, readingError;
   const errorRead = new Promise(resolve => { readingError = resolve; });
@@ -147,6 +159,8 @@ async function run() {
   context.fetch = async () => httpError(async () => 'Journal unavailable.');
   await context.loadBlocked();
   assert.equal(elements['blocked-err'].textContent, 'Journal unavailable.');
+  assert.equal(elements['blocked-err'].getAttribute('data-state'), 'error');
+  assert.equal(elements['blocked-err'].getAttribute('role'), 'alert');
   assert.equal(elements['blocked-total'].textContent, '');
   assert.equal(elements['blocked-ips'].innerHTML, '');
   assert.equal(elements['blocked-tbody'].innerHTML, '');
@@ -162,6 +176,7 @@ async function run() {
   };
   await context.loadPolicyMatches();
   assert.match(elements['policy-matches-status'].textContent, /available journal sample/);
+  assert.equal(elements['policy-matches-status'].getAttribute('data-state'), 'info');
   context.location.hash='#logs';
   context.fetch = async url => {
     assert.equal(url,'/api/v1/security/policy-matches?period=24h');
@@ -169,6 +184,11 @@ async function run() {
   };
   await context.loadPolicyMatches();
   assert.equal(elements['policy-matches-status'].textContent, 'No matches in this period.');
+  context.fetch = async () => httpError(async () => 'Matches unavailable.');
+  await context.loadPolicyMatches();
+  assert.equal(elements['policy-matches-status'].textContent, 'Matches unavailable.');
+  assert.equal(elements['policy-matches-status'].getAttribute('data-state'), 'error');
+  assert.equal(elements['policy-matches-status'].getAttribute('role'), 'alert');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
@@ -206,17 +226,24 @@ async function run() {
       removeAttribute: name => {delete elements['btn-host-journal-load'].attrs[name]},
       getAttribute: name => elements['btn-host-journal-load'].attrs[name], attrs: {}},
     'host-journal-output': makeOutput(),
-    'host-journal-status': {textContent: ''}
+    'host-journal-status': {textContent: '', attrs: {},
+      setAttribute(name, value) {this.attrs[name] = value},
+      removeAttribute(name) {delete this.attrs[name]},
+      getAttribute(name) {return this.attrs[name]}}
   };
   let calls = [], gate = deferred();
   const context = {console, URLSearchParams,
     document: {getElementById: id => elements[id]}, panelFromHash: () => 'logs', hdr: () => ({Authorization: 'fixture'}),
     fetch: path => {calls.push(path); return gate.promise}};
   vm.createContext(context);
+  const statusHelperStart = page.indexOf('  function setStatusMessage(');
+  assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+  vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
   vm.runInContext(page.slice(start, end), context);
 
   const first = context.loadHostJournal();
   assert.equal(elements['btn-host-journal-load'].getAttribute('aria-busy'), 'true', 'duplicate request must be blocked');
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'info');
   await context.loadHostJournal();
   assert.equal(calls.length, 1, 'busy journal load must not start a duplicate request');
   assert.equal(elements['host-journal-output'].getAttribute('aria-busy'), 'true');
@@ -227,6 +254,8 @@ async function run() {
   assert.equal(elements['host-journal-output'].textContent, '<img src=x onerror=alert(1)>\nsecond line\n');
   assert.equal(elements['host-journal-output'].getAttribute('aria-busy'), undefined);
   assert.match(elements['host-journal-status'].textContent, /Loaded 2 lines from haproxy\.service/);
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'success');
+  assert.equal(elements['host-journal-status'].getAttribute('role'), 'status');
 
   gate = deferred();
   elements['host-journal-priority'].value = '';
@@ -235,6 +264,7 @@ async function run() {
   await empty;
   assert.equal(elements['host-journal-output'].textContent, 'No journal entries matched these filters.');
   assert.match(elements['host-journal-status'].textContent, /no matching entries/);
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'info');
 
   gate = deferred();
   const rejected = context.loadHostJournal();
@@ -242,12 +272,15 @@ async function run() {
   await rejected;
   assert.equal(elements['host-journal-output'].textContent, 'Journal unavailable.');
   assert.equal(elements['host-journal-status'].textContent, 'journal unavailable');
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'error');
+  assert.equal(elements['host-journal-status'].getAttribute('role'), 'alert');
 
   context.fetch = async () => {throw Error('private network detail')};
   await context.loadHostJournal();
   assert.equal(elements['host-journal-output'].textContent, 'Journal unavailable.');
   assert.match(elements['host-journal-status'].textContent, /API is unavailable/);
   assert.doesNotMatch(elements['host-journal-status'].textContent, /private/);
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'error');
 
   gate = deferred();
   context.fetch = path => {calls.push(path); return gate.promise};
@@ -256,6 +289,7 @@ async function run() {
   context.markHostJournalFiltersChanged();
   assert.equal(elements['btn-host-journal-load'].getAttribute('aria-busy'), undefined);
   assert.match(elements['host-journal-status'].textContent, /Filters changed/);
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'warning');
   gate.resolve(response({log: 'stale response'}));
   await stale;
   assert.notEqual(elements['host-journal-output'].textContent, 'stale response');
@@ -264,6 +298,68 @@ async function run() {
   context.clearHostJournalSnapshot('Administrator access is required.');
   assert.equal(elements['host-journal-output'].textContent, 'Not loaded.');
   assert.equal(elements['host-journal-status'].textContent, 'Administrator access is required.');
+  assert.equal(elements['host-journal-status'].getAttribute('data-state'), 'warning');
+}
+run().catch(error => {console.error(error); process.exitCode = 1});
+`
+
+func TestAuditFeedback(t *testing.T) {
+	runJournalInteraction(t, auditFeedbackTest)
+}
+
+const auditFeedbackTest = `
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+const start = page.indexOf('  async function loadAuditPage(');
+const end = page.indexOf('  async function dashboardRequest(', start);
+assert.ok(start >= 0 && end > start, 'audit loader is missing');
+const attrs = {};
+const errorElement = {textContent: '', setAttribute(name, value) {attrs[name] = value},
+  removeAttribute(name) {delete attrs[name]}, getAttribute(name) {return attrs[name]}};
+const elements = {
+  'audit-err': errorElement,
+  'audit-tbody': {innerHTML: ''},
+  'btn-audit-more': {disabled: false},
+  'audit-shown': {textContent: ''},
+  'audit-filter-action': {value: 'all'},
+  'view-app': {classList: {contains: () => false}}
+};
+let responder;
+const context = {
+  document: {getElementById: id => elements[id]}, panelFromHash: () => 'logs',
+  hdr: () => ({}), URLSearchParams, AUDIT_PAGE: 50,
+  auditGen: 0, auditShown: 0, auditBeforeId: 0,
+  apiMessage: response => response.text(), fetch: () => responder()
+};
+vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+vm.runInContext(page.slice(start, end), context);
+
+async function run() {
+  responder = async () => ({ok: false, status: 503, text: async () => 'Audit unavailable.'});
+  await context.loadAuditPage(true);
+  assert.equal(errorElement.textContent, 'Audit unavailable.');
+  assert.equal(errorElement.getAttribute('data-state'), 'error');
+  assert.equal(errorElement.getAttribute('role'), 'alert');
+
+  responder = async () => ({ok: true, status: 200, json: async () => null});
+  await context.loadAuditPage(true);
+  assert.equal(errorElement.textContent, 'Unexpected response from the server');
+  assert.equal(errorElement.getAttribute('data-state'), 'error');
+
+  responder = async () => {throw Error('network unavailable')};
+  await context.loadAuditPage(true);
+  assert.equal(errorElement.textContent, 'Request failed: network unavailable');
+  assert.equal(errorElement.getAttribute('data-state'), 'error');
+
+  responder = async () => ({ok: true, status: 200,
+    json: async () => ({entries: [], has_more: false})});
+  await context.loadAuditPage(true);
+  assert.equal(errorElement.textContent, '');
+  assert.equal(errorElement.getAttribute('data-state'), undefined);
+  assert.equal(elements['audit-shown'].textContent, 'Showing 0');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

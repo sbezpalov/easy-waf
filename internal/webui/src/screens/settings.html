@@ -2,7 +2,7 @@
         <h2><span aria-hidden="true">✎ </span>Settings</h2>
         <div class="panel" style="max-width:42rem;margin-bottom:0.75rem">
           <h3>Two-factor sign-in (TOTP)</h3>
-          <p class="dash-note" id="totp-status" style="margin-top:0"></p>
+          <p class="msg dash-note" id="totp-status" role="status" style="margin-top:0"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="secondary hidden" id="btn-totp-disable">Turn off</button></div>
           <div id="totp-setup-box" class="hidden">
             <p class="dash-note">Add this key to an authenticator app (Aegis, Google Authenticator, 1Password, ...) as a time-based key, or open the link on the phone, then enter the current code.</p>

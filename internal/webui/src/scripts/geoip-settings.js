@@ -493,7 +493,7 @@
       output.removeAttribute('aria-busy');
       output.textContent = 'Not loaded.';
     }
-    if (status) status.textContent = message || 'Choose filters and load a journal snapshot.';
+    if (status) setStatusMessage(status, message || 'Choose filters and load a journal snapshot.', message ? 'warning' : 'info');
   }
 
   function hostJournalRequest() {
@@ -513,7 +513,7 @@
     const status = document.getElementById('host-journal-status');
     if (button) button.removeAttribute('aria-busy');
     if (output) output.removeAttribute('aria-busy');
-    if (status && hostJournalLoaded) status.textContent = 'Filters changed. Load a new snapshot to refresh the output.';
+    if (status && hostJournalLoaded) setStatusMessage(status, 'Filters changed. Load a new snapshot to refresh the output.', 'warning');
   }
 
   function hostJournalLineCount(log) {
@@ -530,7 +530,7 @@
     const gen = ++hostJournalGen;
     button.setAttribute('aria-busy', 'true');
     output.setAttribute('aria-busy', 'true');
-    status.textContent = 'Loading ' + request.unit + '…';
+    setStatusMessage(status, 'Loading ' + request.unit + '…', 'info');
     let response, text;
     try {
       response = await fetch('/api/v1/host/journal?' + request.query, {headers: hdr()});
@@ -538,7 +538,7 @@
     } catch (_) {
       if (gen !== hostJournalGen) return;
       output.textContent = 'Journal unavailable.';
-      status.textContent = 'The journal could not be loaded because the API is unavailable.';
+      setStatusMessage(status, 'The journal could not be loaded because the API is unavailable.', 'error');
       button.removeAttribute('aria-busy');
       output.removeAttribute('aria-busy');
       return;
@@ -550,23 +550,23 @@
     try { payload = JSON.parse(text); } catch (_) { /* invalid response handled below */ }
     if (!response.ok) {
       output.textContent = 'Journal unavailable.';
-      status.textContent = payload && (payload.error || payload.message) || text || ('HTTP ' + response.status);
+      setStatusMessage(status, payload && (payload.error || payload.message) || text || ('HTTP ' + response.status), 'error');
       return;
     }
     if (!payload || typeof payload.log !== 'string') {
       output.textContent = 'Journal unavailable.';
-      status.textContent = 'The journal API returned an invalid response.';
+      setStatusMessage(status, 'The journal API returned an invalid response.', 'error');
       return;
     }
     hostJournalLoaded = true;
     const count = hostJournalLineCount(payload.log);
     if (count === 0) {
       output.textContent = 'No journal entries matched these filters.';
-      status.textContent = 'Loaded ' + request.unit + ': no matching entries.';
+      setStatusMessage(status, 'Loaded ' + request.unit + ': no matching entries.', 'info');
       return;
     }
     output.textContent = payload.log;
-    status.textContent = 'Loaded ' + count + ' line' + (count === 1 ? '' : 's') + ' from ' + request.unit + '. This is a read-only snapshot.';
+    setStatusMessage(status, 'Loaded ' + count + ' line' + (count === 1 ? '' : 's') + ' from ' + request.unit + '. This is a read-only snapshot.', 'success');
   }
 
   function blockedRuleLabel(r) {
@@ -596,7 +596,7 @@
     const ruleRows = document.getElementById('blocked-rules');
     const ipRows = document.getElementById('blocked-ips');
     const hostRows = document.getElementById('blocked-hosts');
-    errEl.textContent = '';
+    setStatusMessage(errEl, '');
     total.textContent = '';
     ruleRows.replaceChildren();
     ipRows.replaceChildren();
@@ -612,14 +612,14 @@
         const message = await apiMessage(r);
         if (gen !== blockedGen) return;
         tbody.replaceChildren();
-        errEl.textContent = message;
+        setStatusMessage(errEl, message, 'error');
         return;
       }
       data = await r.json();
     } catch (e) {
       if (gen !== blockedGen) return;
       tbody.innerHTML = '';
-      errEl.textContent = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
       return;
     }
     if (gen !== blockedGen) return;
@@ -654,7 +654,7 @@
     const status = document.getElementById('policy-matches-status');
     const period = document.getElementById('policy-matches-period').value;
     const gen = ++policyMatchesGen;
-    status.textContent = 'Loading…';
+    setStatusMessage(status, 'Loading…', 'info');
     tbody.replaceChildren();
     try {
       const query = new URLSearchParams({period});
@@ -672,13 +672,13 @@
           '</td><td>' + matches + '</td><td>' + esc(String(event.status)) + '</td></tr>';
       }).join('');
       if (data.events.length === 0) {
-        status.textContent = data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.';
+        setStatusMessage(status, data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.', 'info');
       } else {
-        status.textContent = 'Showing ' + data.events.length +
-          (data.truncated ? ' most recent requests with matches.' : ' requests with matches.');
+        setStatusMessage(status, 'Showing ' + data.events.length +
+          (data.truncated ? ' most recent requests with matches.' : ' requests with matches.'), 'success');
       }
     } catch (error) {
-      if (gen === policyMatchesGen) status.textContent = error.message || 'Could not load publication rule matches.';
+      if (gen === policyMatchesGen) setStatusMessage(status, error.message || 'Could not load publication rule matches.', 'error');
     }
   }
 
@@ -702,7 +702,7 @@
       tbody.innerHTML = '<tr><td colspan="5" class="dash-note">Loading…</td></tr>';
     }
 
-    errEl.textContent = '';
+    setStatusMessage(errEl, '');
     // One page at a time: a double click would fetch the same cursor twice.
     if (moreBtn) moreBtn.disabled = true;
     const params = new URLSearchParams({ limit: String(AUDIT_PAGE) });
@@ -717,7 +717,7 @@
       if (gen !== auditGen) return;
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
-      errEl.textContent = 'Request failed: ' + (e && e.message ? e.message : String(e));
+      setStatusMessage(errEl, 'Request failed: ' + (e && e.message ? e.message : String(e)), 'error');
       return;
     }
     if (gen !== auditGen) return; // superseded by a reset
@@ -731,7 +731,7 @@
       if (gen !== auditGen) return;
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0; // allow a retry
-      errEl.textContent = msg;
+      setStatusMessage(errEl, msg, 'error');
       return;
     }
     const data = await r.json().catch(() => null);
@@ -740,7 +740,7 @@
       // Unreadable reply: keep the list and cursor, allow a retry.
       if (reset) tbody.innerHTML = '';
       else if (moreBtn) moreBtn.disabled = auditBeforeId === 0;
-      errEl.textContent = 'Unexpected response from the server';
+      setStatusMessage(errEl, 'Unexpected response from the server', 'error');
       return;
     }
     const entries = Array.isArray(data.entries) ? data.entries : [];
@@ -832,9 +832,10 @@
     document.getElementById('dash-backends').innerHTML = stateView('loading', 'Loading saved applications…');
     document.getElementById('dash-services').innerHTML = stateView('loading', 'Loading systemd state…');
     document.getElementById('dash-haproxy-table').innerHTML = stateView('loading', 'Loading HAProxy runtime…');
-    document.getElementById('dash-haproxy-err').textContent = '';
+    setStatusMessage(document.getElementById('dash-haproxy-err'), '');
     document.getElementById('dash-attention-list').innerHTML = stateView('loading', 'Checking current data…');
     document.getElementById('dash-status').dataset.state = 'loading';
+    document.getElementById('dash-status').setAttribute('role', 'status');
     document.getElementById('dash-status').textContent = 'Loading dashboard…';
     for (const id of ['dash-cert-warn', 'dash-sec-warn', 'dash-http-warn']) {
       const el = document.getElementById(id);
@@ -912,7 +913,7 @@
     const active = document.getElementById('dash-active-sessions');
     rr.textContent = 'Unknown';
     active.textContent = 'Unknown';
-    if (errEl) errEl.textContent = '';
+    setStatusMessage(errEl, '');
     if (table) table.innerHTML = stateView('loading', 'Loading HAProxy runtime…');
 
     const [summaryResult, runtimeResult] = await Promise.all([
@@ -963,7 +964,7 @@
       table.innerHTML = stateView('offline', 'HAProxy runtime is unavailable. Use Refresh after checking the stats socket and API logs.');
     }
 
-    if (failures.length && errEl) errEl.textContent = failures.join(' · ');
+    if (failures.length) setStatusMessage(errEl, failures.join(' · '), 'error');
     return { success, failures };
   }
 
@@ -1191,6 +1192,7 @@
       freshness = 'Loaded at ' + snapshot.loadedAt;
     }
     statusEl.dataset.state = state;
+    statusEl.setAttribute('role', state === 'error' || state === 'offline' ? 'alert' : 'status');
     if (statusEl.textContent !== message) statusEl.textContent = message;
     if (loadedAt.textContent !== freshness) loadedAt.textContent = freshness;
   }
