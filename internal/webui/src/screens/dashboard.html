@@ -28,7 +28,7 @@
           <div class="dash-card"><h3>API version</h3><div class="dash-stat" id="dash-version" style="font-size:1rem">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
         </div>
         </section>
-        <div id="dash-sec-overview-wrap" class="panel" style="max-width:100%;margin-top:1rem">
+        <div id="dash-sec-overview-wrap" class="panel panel--wide" style="margin-top:1rem">
           <h3>Saved application policy</h3>
           <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
           <p id="dash-sec-line" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -37,7 +37,7 @@
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-http-warn" class="dash-sec-warn hidden"></div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Edge configuration state</h3>
           <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
           <p id="dash-edge-state" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -48,12 +48,12 @@
           <h3 style="margin-top:1rem">Recorded revision evidence</h3>
           <p id="dash-revision-line" class="dash-note" style="color:#e6edf3">Unknown</p>
         </div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Core services (systemd)</h3>
           <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
           <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
         </div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Support diagnostics</h3>
           <p class="dash-note" style="margin-top:0">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
           <p id="dash-diag-msg" class="msg" role="status" style="min-height:1rem"></p>
@@ -61,13 +61,13 @@
             <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>HAProxy backends (runtime)</h3>
           <p class="dash-note">Live rows from the HAProxy stats endpoint; unavailable data is not inferred from saved application settings.</p>
           <p id="dash-haproxy-err" class="msg" role="status" style="min-height:1rem"></p>
           <div id="dash-haproxy-table" class="table-scroll"></div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Published applications</h3>
           <p class="dash-note">Configured state comes from saved application data. Runtime backend state is shown only in the HAProxy table above.</p>
           <div id="dash-backends" class="table-scroll"></div>

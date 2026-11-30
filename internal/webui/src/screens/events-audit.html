@@ -9,7 +9,7 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <h3>Blocked requests</h3>
           <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
@@ -38,7 +38,7 @@
             <tbody id="blocked-tbody"></tbody>
           </table>
         </div>
-        <section class="panel" aria-labelledby="policy-matches-title" style="max-width:100%;overflow-x:auto">
+        <section class="panel panel--wide" aria-labelledby="policy-matches-title" style="overflow-x:auto">
           <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
@@ -68,7 +68,7 @@
             <tbody id="policy-matches-tbody"></tbody>
           </table>
         </section>
-        <section class="panel admin-only" id="host-journal-panel" style="max-width:100%;margin-top:0.75rem" aria-labelledby="host-journal-title">
+        <section class="panel panel--wide admin-only" id="host-journal-panel" style="margin-top:0.75rem" aria-labelledby="host-journal-title">
           <h3 id="host-journal-title">Service journal</h3>
           <p class="dash-note" id="host-journal-help" style="margin-top:0">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
@@ -156,7 +156,7 @@
           <div class="form-actions"><button type="button" class="secondary" id="btn-audit-refresh">Refresh</button></div>
         </div>
         <p id="audit-err" class="msg" role="status" style="min-height:1rem"></p>
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <table>
             <thead>
               <tr><th>Time</th><th>User</th><th>Action</th><th>IP</th><th>Details</th></tr>

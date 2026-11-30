@@ -39,7 +39,7 @@
           </div>
           <p id="mgmt-name-status" role="status" class="msg"></p>
         </section>
-        <section class="panel" aria-labelledby="system-timezone-title" style="max-width:100%">
+        <section class="panel panel--wide" aria-labelledby="system-timezone-title">
           <h3 id="system-timezone-title">Date and time</h3>
           <form id="system-timezone-form" class="form-stack">
             <div class="form-field">
@@ -51,14 +51,14 @@
           </form>
           <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Services</h3>
           <div class="row">
             <button type="button" class="secondary" id="btn-sys-services-refresh">Refresh</button>
           </div>
           <div id="sys-services-table" style="margin-top:0.5rem"></div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Updates (apt)</h3>
           <div id="sys-disk-panel" style="margin-bottom:0.75rem">
             <div id="sys-disk-mounts" role="status"><div class="state-view" data-state="loading">Loading disk information…</div></div>
@@ -78,7 +78,7 @@
           <h4>Package log</h4>
           <pre id="sys-apt-output" style="max-height:18rem;overflow:auto;background:#0d1117;padding:0.5rem;border-radius:6px;font-size:12px;margin-top:0.35rem;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-word"></pre>
         </div>
-        <section class="panel" id="system-backup-restore" aria-labelledby="system-backup-restore-title" style="max-width:100%">
+        <section class="panel panel--wide" id="system-backup-restore" aria-labelledby="system-backup-restore-title">
           <h3 id="system-backup-restore-title">Backup and restore</h3>
           <p id="system-backup-status" role="status" class="msg">Checking the backup service…</p>
           <p>Backup and restore are not available in the web panel. Run the packaged commands from the appliance console or an SSH session with <code>sudo</code>.</p>
@@ -87,7 +87,7 @@
           <p class="dash-note">Restore replaces the database and appliance state. Use a protected archive from the same appliance version. <a href="/help/backup-restore.txt" target="_blank" rel="noopener">Open the backup and restore guide (new tab)</a>.</p>
           <p class="dash-note">From the appliance console, read <code>/usr/share/doc/easy-waf/BACKUP_RESTORE.md</code>. The daily <code>easy-waf-backup.timer</code> keeps seven archives by default.</p>
         </section>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Power</h3>
           <div class="row">
             <button type="button" class="danger" id="btn-sys-reboot">Reboot</button>

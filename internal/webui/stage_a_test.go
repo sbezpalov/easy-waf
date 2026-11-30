@@ -283,6 +283,22 @@ func TestStageAActionHierarchy(t *testing.T) {
 	}
 }
 
+func TestStageAWidePanelsUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.panel--wide { max-width: 100%; }`) {
+		t.Error("wide-panel modifier is missing")
+	}
+	for _, inline := range []string{`style="max-width:100%`, `;max-width:100%`} {
+		if strings.Contains(html, inline) {
+			t.Errorf("wide panel still uses inline style %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

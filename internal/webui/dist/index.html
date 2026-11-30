@@ -67,6 +67,7 @@
     .skip-link:focus { transform: translateY(0); }
     .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--panel); max-width: 52rem; }
+    .panel--wide { max-width: 100%; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -561,7 +562,7 @@
           <div class="dash-card"><h3>API version</h3><div class="dash-stat" id="dash-version" style="font-size:1rem">Unknown</div><div class="dash-note" id="dash-state-dir"></div></div>
         </div>
         </section>
-        <div id="dash-sec-overview-wrap" class="panel" style="max-width:100%;margin-top:1rem">
+        <div id="dash-sec-overview-wrap" class="panel panel--wide" style="margin-top:1rem">
           <h3>Saved application policy</h3>
           <p class="dash-note">These values describe saved presets and listen modes. They do not prove that a revision is applied or that a backend is healthy.</p>
           <p id="dash-sec-line" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -570,7 +571,7 @@
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-http-warn" class="dash-sec-warn hidden"></div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Edge configuration state</h3>
           <p class="dash-note">Saved state, exact apply acknowledgement, and the observed managed file are separate signals. File presence does not prove HAProxy or backend health.</p>
           <p id="dash-edge-state" class="dash-note" style="color:#e6edf3">Unknown</p>
@@ -581,12 +582,12 @@
           <h3 style="margin-top:1rem">Recorded revision evidence</h3>
           <p id="dash-revision-line" class="dash-note" style="color:#e6edf3">Unknown</p>
         </div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Core services (systemd)</h3>
           <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
           <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
         </div>
-        <div class="panel" style="max-width:100%;margin-top:1rem">
+        <div class="panel panel--wide" style="margin-top:1rem">
           <h3>Support diagnostics</h3>
           <p class="dash-note" style="margin-top:0">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
           <p id="dash-diag-msg" class="msg" role="status" style="min-height:1rem"></p>
@@ -594,13 +595,13 @@
             <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>HAProxy backends (runtime)</h3>
           <p class="dash-note">Live rows from the HAProxy stats endpoint; unavailable data is not inferred from saved application settings.</p>
           <p id="dash-haproxy-err" class="msg" role="status" style="min-height:1rem"></p>
           <div id="dash-haproxy-table" class="table-scroll"></div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Published applications</h3>
           <p class="dash-note">Configured state comes from saved application data. Runtime backend state is shown only in the HAProxy table above.</p>
           <div id="dash-backends" class="table-scroll"></div>
@@ -864,7 +865,7 @@
           </div>
         </div>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>ACME (Let's Encrypt)</h3>
           <div class="form-stack">
             <div class="form-grid">
@@ -887,7 +888,7 @@
           <p id="certs-settings-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Management TLS (UI on port 8443)</h3>
           <p>To generate a certificate for a LAN or VPN hostname, open <a href="#system">System → Host and management identity</a>.</p>
           <p><small>Paste PEM full chain + private key to replace the bootstrap self-signed cert (hot-applied).</small></p>
@@ -915,7 +916,7 @@
           <div class="cert-stat-card cert-stat-expiring"><div class="lab">Expiring soon</div><div class="num" id="cert-sum-expiring">—</div></div>
           <div class="cert-stat-card cert-stat-expired"><div class="lab">Expired</div><div class="num" id="cert-sum-expired">—</div></div>
         </div>
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <table>
             <thead>
               <tr>
@@ -945,13 +946,13 @@
         </div>
         <span id="security-settings-status" class="msg dash-note" role="status"></span>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Profile presets</h3>
           <p><small>Reference for <strong>Applications</strong> → profile dropdown. Data from <code>GET /api/v1/profiles</code>.</small></p>
           <div id="profiles-doc" class="dash-note" style="color:#e6edf3">Open this tab to load presets…</div>
         </div>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>WAF rules</h3>
           <div class="form-stack">
             <div class="form-field">
@@ -963,7 +964,7 @@
           <p id="waf-security-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
         </div>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Edge network</h3>
           <p><small>Takes effect on the next <strong>Apply HAProxy</strong> (<a href="#config">Edge changes</a>).</small></p>
           <div class="form-stack">
@@ -1198,7 +1199,7 @@
         </div>
         <p class="dash-note" style="margin-top:0">The installer configures the LAPI bouncer key. Enter a new key to rotate it.</p>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Connection &amp; SPOE</h3>
           <div class="form-stack">
             <div class="form-grid">
@@ -1228,7 +1229,7 @@
           <p id="cs-settings-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <h3>Active decisions</h3>
           <p id="cs-decisions-msg" class="msg" style="min-height:1rem"></p>
           <div id="cs-decisions-table-wrap" class="table-scroll"></div>
@@ -1280,7 +1281,7 @@
           <p id="cs-ban-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
         </div>
 
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Diagnostics</h3>
           <div class="row">
             <button type="button" class="secondary" id="btn-cs-ping">Ping LAPI</button>
@@ -1301,7 +1302,7 @@
             <button type="button" class="secondary" id="btn-f2b-refresh">Refresh jails</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <p id="f2b-status-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
           <div id="f2b-jails-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Unban IP</h3>
@@ -1365,7 +1366,7 @@
           </div>
           <p id="mgmt-name-status" role="status" class="msg"></p>
         </section>
-        <section class="panel" aria-labelledby="system-timezone-title" style="max-width:100%">
+        <section class="panel panel--wide" aria-labelledby="system-timezone-title">
           <h3 id="system-timezone-title">Date and time</h3>
           <form id="system-timezone-form" class="form-stack">
             <div class="form-field">
@@ -1377,14 +1378,14 @@
           </form>
           <p id="system-timezone-status" role="status" aria-live="polite" class="msg"></p>
         </section>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Services</h3>
           <div class="row">
             <button type="button" class="secondary" id="btn-sys-services-refresh">Refresh</button>
           </div>
           <div id="sys-services-table" style="margin-top:0.5rem"></div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Updates (apt)</h3>
           <div id="sys-disk-panel" style="margin-bottom:0.75rem">
             <div id="sys-disk-mounts" role="status"><div class="state-view" data-state="loading">Loading disk information…</div></div>
@@ -1404,7 +1405,7 @@
           <h4>Package log</h4>
           <pre id="sys-apt-output" style="max-height:18rem;overflow:auto;background:#0d1117;padding:0.5rem;border-radius:6px;font-size:12px;margin-top:0.35rem;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-word"></pre>
         </div>
-        <section class="panel" id="system-backup-restore" aria-labelledby="system-backup-restore-title" style="max-width:100%">
+        <section class="panel panel--wide" id="system-backup-restore" aria-labelledby="system-backup-restore-title">
           <h3 id="system-backup-restore-title">Backup and restore</h3>
           <p id="system-backup-status" role="status" class="msg">Checking the backup service…</p>
           <p>Backup and restore are not available in the web panel. Run the packaged commands from the appliance console or an SSH session with <code>sudo</code>.</p>
@@ -1413,7 +1414,7 @@
           <p class="dash-note">Restore replaces the database and appliance state. Use a protected archive from the same appliance version. <a href="/help/backup-restore.txt" target="_blank" rel="noopener">Open the backup and restore guide (new tab)</a>.</p>
           <p class="dash-note">From the appliance console, read <code>/usr/share/doc/easy-waf/BACKUP_RESTORE.md</code>. The daily <code>easy-waf-backup.timer</code> keeps seven archives by default.</p>
         </section>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Power</h3>
           <div class="row">
             <button type="button" class="danger" id="btn-sys-reboot">Reboot</button>
@@ -1498,11 +1499,11 @@
             <button type="button" class="secondary" id="btn-network-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Overview</h3>
           <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="msg dash-note net-overview" style="white-space:pre-wrap;max-height:50vh;overflow:auto">Loading…</div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Netplan <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Edit <code>/etc/netplan/99-easy-waf.yaml</code>, then review it before applying. If connectivity changes, reconnect and select <strong>Keep changes</strong> within 90 seconds.</p>
           <div id="net-netplan-source" role="status" class="msg dash-note"></div>
@@ -1516,7 +1517,7 @@
           </div>
           <p id="net-netplan-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Managed file <code>/etc/nftables/easy-waf.nft</code>. Same safety window as netplan.</p>
           <div class="form-stack">
@@ -1543,7 +1544,7 @@
             <button type="button" class="secondary" id="btn-users-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel admin-only" style="max-width:100%">
+        <div class="panel panel--wide admin-only">
           <h3>Panel users</h3>
           <p class="dash-note" style="margin-top:0">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
           <div class="form-stack">
@@ -1564,7 +1565,7 @@
           <div id="pu-table" class="table-scroll" role="status"><div class="state-view" data-state="loading">Loading panel users…</div></div>
         </div>
         <p class="dash-note" style="margin-top:0">Local UNIX accounts (uid ≥ 1000) and SSH authorized keys. Protected accounts: <code>root</code>, <code>easy-waf</code>.</p>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Accounts</h3>
           <div class="form-stack">
             <div class="form-field">
@@ -1595,7 +1596,7 @@
         <div class="row">
           <button id="apply">Apply HAProxy</button>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Config revisions</h3>
           <p><small>Successful <strong>Apply</strong> and <strong>Rollback</strong>; live file hash = <strong>current</strong>.</small></p>
           <p><small>Rollback restores a previous edge configuration. Saved applications and settings stay unchanged; a later Apply or restart can replace this configuration.</small></p>
@@ -1701,7 +1702,7 @@
             <button type="button" class="secondary" id="btn-events-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <h3>Blocked requests</h3>
           <p class="dash-note" style="margin-top:0">HAProxy journal entries for requests refused at the edge. Each event shows the refusal rule, client and request path.</p>
           <div class="form-stack">
@@ -1730,7 +1731,7 @@
             <tbody id="blocked-tbody"></tbody>
           </table>
         </div>
-        <section class="panel" aria-labelledby="policy-matches-title" style="max-width:100%;overflow-x:auto">
+        <section class="panel panel--wide" aria-labelledby="policy-matches-title" style="overflow-x:auto">
           <h3 id="policy-matches-title" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
             <div class="form-grid">
@@ -1760,7 +1761,7 @@
             <tbody id="policy-matches-tbody"></tbody>
           </table>
         </section>
-        <section class="panel admin-only" id="host-journal-panel" style="max-width:100%;margin-top:0.75rem" aria-labelledby="host-journal-title">
+        <section class="panel panel--wide admin-only" id="host-journal-panel" style="margin-top:0.75rem" aria-labelledby="host-journal-title">
           <h3 id="host-journal-title">Service journal</h3>
           <p class="dash-note" id="host-journal-help" style="margin-top:0">Read-only snapshot from one allowlisted appliance service. The browser cannot request arbitrary units or journalctl flags. Output may contain operational details; review it before sharing.</p>
           <div class="form-stack">
@@ -1848,7 +1849,7 @@
           <div class="form-actions"><button type="button" class="secondary" id="btn-audit-refresh">Refresh</button></div>
         </div>
         <p id="audit-err" class="msg" role="status" style="min-height:1rem"></p>
-        <div class="panel" style="max-width:100%;overflow-x:auto">
+        <div class="panel panel--wide" style="overflow-x:auto">
           <table>
             <thead>
               <tr><th>Time</th><th>User</th><th>Action</th><th>IP</th><th>Details</th></tr>
@@ -1874,7 +1875,7 @@
           </div>
         </div>
         <p id="about-status" class="dash-note msg" role="status"></p>
-        <section class="panel" style="max-width:100%;overflow-wrap:anywhere" aria-labelledby="about-build-title">
+        <section class="panel panel--wide" style="overflow-wrap:anywhere" aria-labelledby="about-build-title">
           <h3 id="about-build-title">Product and build</h3>
           <dl>
             <dt>Running product version</dt><dd><code id="about-version">Unavailable</code></dd>
@@ -1888,7 +1889,7 @@
             <a href="https://github.com/sbezpalov/easy-waf/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
           </div>
         </section>
-        <section class="panel" style="max-width:100%" aria-labelledby="about-components-title">
+        <section class="panel panel--wide" aria-labelledby="about-components-title">
           <h3 id="about-components-title">Component versions</h3>
           <div class="table-scroll">
             <table>
@@ -1897,7 +1898,7 @@
             </table>
           </div>
         </section>
-        <section class="panel" style="max-width:100%" aria-labelledby="about-license-title">
+        <section class="panel panel--wide" aria-labelledby="about-license-title">
           <h3 id="about-license-title">License and attribution</h3>
           <p>Sergey Bezpalov and Easy Home WAF contributors</p>
           <details>

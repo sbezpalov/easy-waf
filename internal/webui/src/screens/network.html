@@ -9,11 +9,11 @@
             <button type="button" class="secondary" id="btn-network-refresh" data-viewer-action="true">Refresh</button>
           </div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Overview</h3>
           <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="msg dash-note net-overview" style="white-space:pre-wrap;max-height:50vh;overflow:auto">Loading…</div>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Netplan <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Edit <code>/etc/netplan/99-easy-waf.yaml</code>, then review it before applying. If connectivity changes, reconnect and select <strong>Keep changes</strong> within 90 seconds.</p>
           <div id="net-netplan-source" role="status" class="msg dash-note"></div>
@@ -27,7 +27,7 @@
           </div>
           <p id="net-netplan-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>
-        <div class="panel" style="max-width:100%">
+        <div class="panel panel--wide">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Managed file <code>/etc/nftables/easy-waf.nft</code>. Same safety window as netplan.</p>
           <div class="form-stack">

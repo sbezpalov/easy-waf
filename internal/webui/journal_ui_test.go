@@ -21,7 +21,7 @@ func TestScopedJournalUIContract(t *testing.T) {
 	}
 	html := string(page)
 	for _, want := range []string{
-		`class="panel admin-only" id="host-journal-panel"`,
+		`class="panel panel--wide admin-only" id="host-journal-panel"`,
 		`id="host-journal-unit"`,
 		`id="host-journal-since"`,
 		`id="host-journal-priority"`,

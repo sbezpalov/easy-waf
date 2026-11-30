@@ -14,7 +14,7 @@ func TestStageD2BackupRestoreDisclosureHasNoFakeAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(page)
-	start := strings.Index(html, `<section class="panel" id="system-backup-restore"`)
+	start := strings.Index(html, `<section class="panel panel--wide" id="system-backup-restore"`)
 	if start < 0 {
 		t.Fatal("backup and restore disclosure is missing")
 	}
