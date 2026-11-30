@@ -287,7 +287,7 @@
       border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); font-weight: 700;
     }
     .publication-step h4 { margin: 0; font-size: var(--text-lg); }
-    .publication-fields {
+    .form-grid, .publication-fields {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
       gap: var(--space-3); align-items: start;
     }
@@ -1342,25 +1342,35 @@
         <div class="panel admin-only" style="max-width:100%">
           <h3>Panel users</h3>
           <p class="dash-note" style="margin-top:0">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
-          <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-bottom:0.5rem">
-            <label>Username <input id="pu-new-name" type="text" autocomplete="off" placeholder="alice" style="min-width:10rem" /></label>
-            <label>Role
-              <select id="pu-new-role"><option value="viewer">viewer (read-only)</option><option value="admin">admin</option></select>
-            </label>
-            <button type="button" id="btn-pu-create">Create panel user</button>
+          <div class="form-stack">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="pu-new-name">Username</label>
+                <input id="pu-new-name" type="text" autocomplete="off" placeholder="alice" autocapitalize="none" spellcheck="false" aria-describedby="pu-new-name-hint" />
+                <span class="field-hint" id="pu-new-name-hint">Name used to sign in to this panel.</span>
+              </div>
+              <div class="form-field">
+                <label for="pu-new-role">Role</label>
+                <select id="pu-new-role" aria-describedby="pu-new-role-hint"><option value="viewer">viewer (read-only)</option><option value="admin">admin</option></select>
+                <span class="field-hint" id="pu-new-role-hint">Viewer is read-only; admin can manage the appliance.</span>
+              </div>
+            </div>
+            <div class="form-actions"><button type="button" id="btn-pu-create">Create panel user</button></div>
           </div>
           <div id="pu-table" class="table-scroll" role="status"><div class="state-view" data-state="loading">Loading panel users…</div></div>
         </div>
         <p class="dash-note" style="margin-top:0">Local UNIX accounts (uid ≥ 1000) and SSH authorized keys. Protected accounts: <code>root</code>, <code>easy-waf</code>.</p>
         <div class="panel" style="max-width:100%">
           <h3>Accounts</h3>
-          <div class="row" style="flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-bottom:0.5rem">
-            <label>New username
-              <input id="users-new-name" type="text" autocomplete="off" placeholder="alice" pattern="[a-z_][a-z0-9_-]*" style="min-width:10rem" />
-            </label>
-            <button type="button" id="btn-users-create">Create user</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="users-new-name">New username</label>
+              <input id="users-new-name" type="text" autocomplete="off" placeholder="alice" pattern="[a-z_][a-z0-9_-]*" maxlength="32" autocapitalize="none" spellcheck="false" aria-describedby="users-new-name-hint users-msg" />
+              <span class="field-hint" id="users-new-name-hint">Up to 32 lowercase letters, digits, _ or -; start with a letter or _.</span>
+            </div>
+            <div class="form-actions"><button type="button" id="btn-users-create">Create user</button></div>
           </div>
-          <p id="users-msg" class="msg" style="min-height:1rem"></p>
+          <p id="users-msg" class="msg" role="status" style="min-height:1rem"></p>
           <div id="users-table" class="table-scroll" style="margin-top:0.35rem"></div>
         </div>
       </div>

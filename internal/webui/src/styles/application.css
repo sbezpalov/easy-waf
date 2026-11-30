@@ -239,7 +239,7 @@
       border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); font-weight: 700;
     }
     .publication-step h4 { margin: 0; font-size: var(--text-lg); }
-    .publication-fields {
+    .form-grid, .publication-fields {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
       gap: var(--space-3); align-items: start;
     }
