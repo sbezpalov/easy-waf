@@ -641,9 +641,15 @@
             <div class="form-field" id="field-backend"><label for="backend">Backend host or IP</label><input id="backend" autocapitalize="none" spellcheck="false" placeholder="192.168.1.10" aria-describedby="backend-error" /><span class="field-hint">Local address reachable from the appliance.</span><span class="field-error" id="backend-error"></span></div>
             <div class="form-field" id="field-port"><label for="port">Backend port</label><input id="port" inputmode="numeric" placeholder="8123" type="number" min="1" max="65535" aria-describedby="port-error" /><span class="field-hint">1–65535.</span><span class="field-error" id="port-error"></span></div>
           </div>
-          <div class="row" style="margin-top:var(--space-3)">
-            <label class="row" style="margin:0"><input id="behttps" type="checkbox" /> Backend uses HTTPS</label>
-            <label class="row" style="margin:0"><input id="ws" type="checkbox" checked /> WebSocket support</label>
+          <div class="publication-fields">
+            <div class="form-field">
+              <label class="form-check" for="behttps"><input id="behttps" type="checkbox" aria-describedby="behttps-hint" /> <span>Backend uses HTTPS</span></label>
+              <span class="field-hint" id="behttps-hint">Connect to the local backend over TLS instead of plain HTTP.</span>
+            </div>
+            <div class="form-field">
+              <label class="form-check" for="ws"><input id="ws" type="checkbox" checked aria-describedby="ws-hint" /> <span>WebSocket support</span></label>
+              <span class="field-hint" id="ws-hint">Allow WebSocket upgrades for applications that use persistent connections.</span>
+            </div>
           </div>
         </section>
 
@@ -680,7 +686,10 @@
                 <option value="dns-01">Let's Encrypt DNS-01</option>
                 <option value="manual">Existing certificate files</option>
               </select></div>
-              <label class="row" style="margin:0"><input id="app-cert-staging" type="checkbox" checked /> Use Let's Encrypt staging</label>
+              <div class="form-field">
+                <label class="form-check" for="app-cert-staging"><input id="app-cert-staging" type="checkbox" checked aria-describedby="app-cert-staging-hint app-cert-create-status" /> <span>Use Let's Encrypt staging</span></label>
+                <span class="field-hint" id="app-cert-staging-hint">Staging certificates are for testing and are not trusted by browsers.</span>
+              </div>
             </div>
             <div id="app-cert-dns-fields" class="publication-fields hidden" style="margin-top:var(--space-3)">
               <div class="form-field"><label for="app-cert-dns-provider">DNS provider</label><select id="app-cert-dns-provider"><option value="">Default (CloudNS)</option><option value="cloudflare">Cloudflare</option><option value="cloudns">CloudNS</option><option value="route53">Route53</option><option value="webhook">Webhook</option></select></div>
@@ -722,52 +731,74 @@
         <details id="app-advanced" class="advanced-publication">
           <summary>Advanced routing, access and request policies</summary>
           <p class="dash-note">Optional controls for backend pools, health checks, maintenance, forward authentication and path/body policies.</p>
-        <div class="row" style="margin-top:0.5rem;flex-wrap:wrap;align-items:flex-start;gap:0.75rem">
-          <label>More backend servers <span class="dash-note">(one per line: <code>host:port</code>; add <code>backup</code> for failover only)</span>
-            <textarea id="backend-servers" rows="2" placeholder="192.168.1.11:8123&#10;192.168.1.12:8123 backup" style="width:100%;min-width:0"></textarea>
-          </label>
-          <label>Load balancing
-            <select id="backend-balance">
+        <div class="publication-fields">
+          <div class="form-field">
+            <label for="backend-servers">More backend servers</label>
+            <textarea id="backend-servers" class="mono-input" rows="2" placeholder="192.168.1.11:8123&#10;192.168.1.12:8123 backup" autocapitalize="none" spellcheck="false" aria-describedby="backend-servers-hint"></textarea>
+            <span class="field-hint" id="backend-servers-hint">One <code>host:port</code> per line; add <code>backup</code> for failover only.</span>
+          </div>
+          <div class="form-field">
+            <label for="backend-balance">Load balancing</label>
+            <select id="backend-balance" aria-describedby="backend-balance-hint">
               <option value="">Round robin</option>
               <option value="leastconn">Least connections</option>
               <option value="source">Same client, same server (source IP)</option>
             </select>
-          </label>
-          <label for="app-health-path">Backend health check path
-            <input id="app-health-path" placeholder="/health" maxlength="2048" aria-describedby="app-health-path-help" />
+            <span class="field-hint" id="backend-balance-hint">Algorithm used to distribute requests across backend servers.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-health-path">Backend health check path</label>
+            <input id="app-health-path" placeholder="/health" maxlength="2048" autocapitalize="none" spellcheck="false" aria-describedby="app-health-path-help" />
             <span class="field-hint" id="app-health-path-help">HAProxy sends HTTP GET to this path on each backend server. Leave blank for a TCP check.</span>
-          </label>
-          <label class="row" style="margin:0"><input id="app-maint" type="checkbox" /> Maintenance mode</label>
-          <label>Maintenance bypass <span class="dash-note">(IPs/CIDRs that still reach the app)</span>
-            <input id="app-maint-bypass" placeholder="192.168.1.0/24, 10.0.0.5" style="min-width:16rem" />
-          </label>
-          <label>Forward auth URL <span class="dash-note">(Authelia: http://authelia-host:9091/api/authz/forward-auth; empty = off. While the auth service is down, this app is closed.)</span>
-            <input id="app-fwd-auth" placeholder="http://192.168.1.10:9091/api/authz/forward-auth" style="width:100%;min-width:0" />
-          </label>
-          <label>Forward auth bypass <span class="dash-note">(IPs/CIDRs that skip the login)</span>
-            <input id="app-fwd-auth-bypass" placeholder="192.168.1.0/24" style="min-width:16rem" />
-          </label>
+          </div>
+          <div class="form-field">
+            <label class="form-check" for="app-maint"><input id="app-maint" type="checkbox" aria-describedby="app-maint-hint" /> <span>Maintenance mode</span></label>
+            <span class="field-hint" id="app-maint-hint">Serve the maintenance response instead of proxying ordinary requests.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-maint-bypass">Maintenance bypass</label>
+            <input id="app-maint-bypass" placeholder="192.168.1.0/24, 10.0.0.5" autocapitalize="none" spellcheck="false" aria-describedby="app-maint-bypass-hint" />
+            <span class="field-hint" id="app-maint-bypass-hint">IPs/CIDRs that still reach the app during maintenance.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-fwd-auth">Forward auth URL</label>
+            <input id="app-fwd-auth" placeholder="http://192.168.1.10:9091/api/authz/forward-auth" autocapitalize="none" spellcheck="false" aria-describedby="app-fwd-auth-hint" />
+            <span class="field-hint" id="app-fwd-auth-hint">Authelia endpoint; empty disables forward auth. While the auth service is down, this app is closed.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-fwd-auth-bypass">Forward auth bypass</label>
+            <input id="app-fwd-auth-bypass" placeholder="192.168.1.0/24" autocapitalize="none" spellcheck="false" aria-describedby="app-fwd-auth-bypass-hint" />
+            <span class="field-hint" id="app-fwd-auth-bypass-hint">IPs/CIDRs that skip the forward-auth login.</span>
+          </div>
         </div>
         <h4>Path exposure</h4>
         <p><small>Leave this on <strong>profile default</strong> to keep a policy you did not edit. The <code>ha-mcp</code> profile then installs its preset (allowlist, Authorization on <code>/api/mcp</code>, a long SSE timeout). See the <a href="https://github.com/sbezpalov/easy-waf/blob/main/docs/HA-MCP.md">Home Assistant MCP guide</a>. Restricted paths and profile block lists still apply.</small></p>
-        <div class="row" style="flex-wrap:wrap;align-items:flex-start;gap:0.75rem">
-          <label>Mode
-            <select id="path-mode">
+        <div class="publication-fields">
+          <div class="form-field">
+            <label for="path-mode">Mode</label>
+            <select id="path-mode" aria-describedby="path-mode-hint">
               <option value="">profile default</option>
               <option value="default">open (block lists only)</option>
               <option value="allowlist">allowlist (other paths are 404)</option>
             </select>
-          </label>
-          <label>Client timeout, seconds (0 = edge default)
-            <input id="path-client-timeout" type="number" min="0" max="86400" value="0" />
-          </label>
-          <label>Server timeout, seconds (0 = profile)
-            <input id="path-server-timeout" type="number" min="0" max="86400" value="0" />
-          </label>
+            <span class="field-hint" id="path-mode-hint">Keep the profile default unless you need a custom path-exposure policy.</span>
+          </div>
+          <div class="form-field">
+            <label for="path-client-timeout">Client timeout, seconds (0 = edge default)</label>
+            <input id="path-client-timeout" class="compact-input" type="number" min="0" max="86400" value="0" aria-describedby="path-client-timeout-hint" />
+            <span class="field-hint" id="path-client-timeout-hint">Override the edge client timeout for this application.</span>
+          </div>
+          <div class="form-field">
+            <label for="path-server-timeout">Server timeout, seconds (0 = profile)</label>
+            <input id="path-server-timeout" class="compact-input" type="number" min="0" max="86400" value="0" aria-describedby="path-server-timeout-hint" />
+            <span class="field-hint" id="path-server-timeout-hint">Override the profile backend-response timeout for this application.</span>
+          </div>
+          <div class="form-field">
+            <label for="path-allow">Allowed prefixes, one per line</label>
+            <textarea id="path-allow" class="mono-input" rows="4" placeholder="/api/mcp" autocapitalize="none" spellcheck="false" aria-describedby="path-allow-hint"></textarea>
+            <span class="field-hint" id="path-allow-hint">URL prefixes available when path mode is set to allowlist.</span>
+          </div>
         </div>
-        <label>Allowed prefixes, one per line
-          <textarea id="path-allow" rows="4" placeholder="/api/mcp" style="width:100%;max-width:42rem;font-family:monospace;font-size:12px"></textarea>
-        </label>
         <div id="path-rules"></div>
         <div class="row"><button type="button" class="secondary" id="btn-path-rule-add">Add path rule</button></div>
         <h4>Publication rules</h4>
@@ -780,20 +811,26 @@
         <div class="row"><button type="button" class="secondary" id="btn-rp-add">Add restriction</button></div>
         <h4>Request bodies</h4>
         <p><small>Leave empty to use the profile. A limit also refuses bodies of unknown length (chunked uploads), and blocking multipart breaks file uploads outside the allowed paths. This reduces exposure to request-parsing flaws; it does not replace patching.</small></p>
-        <div class="row" style="flex-wrap:wrap;align-items:flex-start;gap:0.75rem">
-          <label>Max body, MiB (0 = no limit)
-            <input id="body-max-mib" type="number" min="0" step="1" placeholder="profile" />
-          </label>
-          <label>Multipart
-            <select id="body-multipart">
+        <div class="publication-fields">
+          <div class="form-field">
+            <label for="body-max-mib">Max body, MiB (0 = no limit)</label>
+            <input id="body-max-mib" class="compact-input" type="number" min="0" step="1" placeholder="profile" aria-describedby="body-max-mib-hint" />
+            <span class="field-hint" id="body-max-mib-hint">Override the profile request-body limit; empty keeps the profile value.</span>
+          </div>
+          <div class="form-field">
+            <label for="body-multipart">Multipart</label>
+            <select id="body-multipart" aria-describedby="body-multipart-hint">
               <option value="">profile</option>
               <option value="block">block</option>
               <option value="allow">allow</option>
             </select>
-          </label>
-          <label>Paths that may receive multipart (one per line)
-            <textarea id="body-mp-paths" rows="2" placeholder="/upload"></textarea>
-          </label>
+            <span class="field-hint" id="body-multipart-hint">Override whether multipart request bodies are blocked or allowed.</span>
+          </div>
+          <div class="form-field">
+            <label for="body-mp-paths">Paths that may receive multipart (one per line)</label>
+            <textarea id="body-mp-paths" class="mono-input" rows="2" placeholder="/upload" autocapitalize="none" spellcheck="false" aria-describedby="body-mp-paths-hint"></textarea>
+            <span class="field-hint" id="body-mp-paths-hint">Exceptions that may receive multipart bodies when multipart is blocked.</span>
+          </div>
         </div>
         </details>
 
@@ -1469,21 +1506,27 @@
           <h3>Netplan <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Edit <code>/etc/netplan/99-easy-waf.yaml</code>, then review it before applying. If connectivity changes, reconnect and select <strong>Keep changes</strong> within 90 seconds.</p>
           <div id="net-netplan-source" role="status" class="msg dash-note"></div>
-          <label class="field-label" for="net-netplan-yaml">Netplan YAML</label>
-          <textarea id="net-netplan-yaml" rows="10" style="width:100%;max-width:48rem;font-family:monospace;font-size:12px" placeholder="# 99-easy-waf.yaml"></textarea>
-          <div class="row" style="margin-top:0.5rem">
-            <button type="button" id="btn-net-netplan-apply">Review Netplan configuration</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="net-netplan-yaml">Netplan YAML</label>
+              <textarea id="net-netplan-yaml" class="mono-input" rows="10" placeholder="# 99-easy-waf.yaml" autocapitalize="none" spellcheck="false" aria-describedby="net-netplan-hint net-netplan-source net-netplan-msg"></textarea>
+              <span class="field-hint" id="net-netplan-hint">Review the managed configuration before applying it with the safety rollback window.</span>
+            </div>
+            <div class="form-actions"><button type="button" id="btn-net-netplan-apply">Review Netplan configuration</button></div>
           </div>
           <p id="net-netplan-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>
         <div class="panel" style="max-width:100%">
           <h3>Firewall / nftables <small>(Advanced)</small></h3>
           <p class="dash-note" style="margin-top:0">Managed file <code>/etc/nftables/easy-waf.nft</code>. Same safety window as netplan.</p>
-          <label class="field-label" for="net-firewall-rules">nftables ruleset</label>
-          <div id="net-firewall-load-status" role="status" class="msg"></div>
-          <textarea id="net-firewall-rules" rows="12" style="width:100%;max-width:48rem;font-family:monospace;font-size:12px"></textarea>
-          <div class="row" style="margin-top:0.5rem">
-            <button type="button" id="btn-net-firewall-apply">Review firewall rules</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="net-firewall-rules">nftables ruleset</label>
+              <textarea id="net-firewall-rules" class="mono-input" rows="12" autocapitalize="none" spellcheck="false" aria-describedby="net-firewall-rules-hint net-firewall-load-status net-firewall-msg"></textarea>
+              <span class="field-hint" id="net-firewall-rules-hint">Review the managed ruleset before applying it with the safety rollback window.</span>
+            </div>
+            <div id="net-firewall-load-status" role="status" class="msg"></div>
+            <div class="form-actions"><button type="button" id="btn-net-firewall-apply">Review firewall rules</button></div>
           </div>
           <p id="net-firewall-msg" role="status" class="msg" style="margin-top:0.35rem"></p>
         </div>

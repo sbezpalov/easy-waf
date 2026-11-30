@@ -188,7 +188,8 @@ consistent with the audit log.
 | UX-2m CrowdSec forms — **done** | F7 LAPI/SPOE settings, manual allow and ban controls adopt explicit labels, associated hints/statuses and shared form layout; existing actions and API behavior are unchanged | CrowdSec/ACME behavior and form contract tests, webui tests, `go vet` — all green |
 | UX-2n Security forms — **done** | F7 WAF, edge network, IP lists, bot protection and GeoIP controls adopt explicit labels, associated hints/statuses and shared form layout; MaxMind visibility and all existing actions remain unchanged | Security/GeoIP/ACME behavior and form contract tests, webui tests, `go vet` — all green |
 | UX-2o Events forms — **done** | F7 blocked-request, publication-match, service-journal and audit filters adopt explicit labels, associated hints/statuses and shared form layout; the separate journal-controls layout is retired | journal/audit behavior and form contract tests, webui tests, `go vet` — all green |
-| UX-2 shared structure | F7 remaining screen form migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-2p Application and Network forms — **done** | F7 is complete: routing, certificate, advanced policy, Netplan and nftables controls use explicit labels, associated hints/statuses and shared field layout; no unassociated wrapping labels remain | application/publication/Network behavior and form contract tests, webui tests, `go vet` — all green |
+| UX-2 shared structure | F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 
