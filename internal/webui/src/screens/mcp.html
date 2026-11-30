@@ -1,6 +1,14 @@
       <section id="tab-mcp" class="tab-panel" aria-labelledby="mcp-title">
-        <h2 id="mcp-title">MCP</h2>
-        <p>Give clients such as OpenClaw read-only access to Easy WAF diagnostics through the Model Context Protocol.</p>
+        <div class="page-header">
+          <div>
+            <h2 id="mcp-title">MCP</h2>
+            <p>Give clients such as OpenClaw read-only access to Easy WAF diagnostics through the Model Context Protocol.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="mcp-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-mcp-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <section class="panel" aria-labelledby="mcp-service-title">
           <h3 id="mcp-service-title">Appliance service</h3>
           <div class="row">

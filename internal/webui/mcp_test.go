@@ -82,13 +82,18 @@ func TestMCPPanelStatusAndRetry(t *testing.T) {
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const page = require('node:fs').readFileSync(0, 'utf8');
 assert.match(page, /href="#mcp" class="nav-link" data-tab="mcp"/);
-assert.match(page, /case 'mcp':\s+void loadMCPStatus\(\)/);
+assert.match(page, /case 'mcp':\s+void loadMCPTab\(\)/);
 const status = {attrs: {},
-  setAttribute(name, value) {this.attrs[name] = value;}, removeAttribute(name) {delete this.attrs[name];}}, refresh = {};
-let response;
+  setAttribute(name, value) {this.attrs[name] = value;}, removeAttribute(name) {delete this.attrs[name];}},
+  refresh = {}, panelRefresh = {}, freshness = {textContent: ''};
+let response, networkResult = true, connectionsResult = true;
 const context = vm.createContext({
-  document: {getElementById: id => ({'mcp-refresh': refresh, 'mcp-service-status': status})[id]},
+  document: {getElementById: id => ({'mcp-refresh': refresh, 'mcp-service-status': status,
+    'btn-mcp-refresh': panelRefresh, 'mcp-loaded-at': freshness})[id]},
   hdr: () => ({}),
+  formatHostTime: value => 'T(' + value + ')',
+  loadMCPNetwork: async () => networkResult,
+  loadMCPConnections: async () => connectionsResult,
   fetch: async path => {
     assert.equal(path, '/api/v1/integrations/mcp/status');
     return response;
@@ -110,18 +115,38 @@ async function run() {
     assert.equal(status.textContent, 'Checking service…');
     assert.equal(status.attrs['data-state'], 'info');
     assert.equal(status.attrs.role, 'status');
-    await pending;
+    assert.equal(await pending, true);
     assert.equal(refresh.disabled, false);
     assert.equal(status.textContent, label);
     assert.equal(status.attrs['data-state'], kind);
     assert.equal(status.attrs.role, kind === 'error' ? 'alert' : 'status');
   }
   response = {ok: false};
-  await refresh.onclick();
+  assert.equal(await refresh.onclick(), false);
   assert.match(status.textContent, /Try refreshing/);
   assert.equal(status.attrs['data-state'], 'error');
   assert.equal(status.attrs.role, 'alert');
   assert.equal(refresh.disabled, false);
+
+  response = {ok: true, json: async () => ({active_state: 'active'})};
+  networkResult = connectionsResult = true;
+  const combined = panelRefresh.onclick();
+  assert.equal(freshness.textContent, 'Loading…');
+  await combined;
+  assert.match(freshness.textContent, /^Loaded at T\(/);
+
+  networkResult = false;
+  await context.loadMCPTab();
+  assert.match(freshness.textContent, /^Partial data at T\(/);
+
+  networkResult = true;
+  response = {ok: false};
+  await context.loadMCPTab();
+  assert.match(freshness.textContent, /^Partial data at T\(/);
+
+  networkResult = connectionsResult = false;
+  await context.loadMCPTab();
+  assert.equal(freshness.textContent, 'Not loaded');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `)

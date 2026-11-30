@@ -39,6 +39,7 @@ func TestStageASemanticShellAndTruthfulDashboard(t *testing.T) {
 		`id="about-loaded-at" aria-live="polite">Not loaded`,
 		`id="edge-loaded-at" aria-live="polite">Not loaded`,
 		`id="users-loaded-at" aria-live="polite">Not loaded`,
+		`id="mcp-loaded-at" aria-live="polite">Not loaded`,
 		`Saved preset modes:`,
 		`LAPI reachable`,
 		`Configured state`,

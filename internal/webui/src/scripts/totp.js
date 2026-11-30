@@ -178,9 +178,7 @@
         loadSystemTab();
         break;
       case 'mcp':
-        void loadMCPStatus();
-        void loadMCPNetwork();
-        void loadMCPConnections();
+        void loadMCPTab();
         break;
       case 'network':
         loadNetworkTab();
@@ -338,7 +336,7 @@
 
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
-    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh',
+    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'

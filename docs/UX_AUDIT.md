@@ -178,7 +178,8 @@ consistent with the audit log.
 | UX-2c Network and About headers — **done** | F3 Network and About gain standard headers, read-only refresh actions and truthful freshness; Network distinguishes full, partial and failed loads | network/About behavior and rollback regression tests, webui tests, `go vet` — all green |
 | UX-2d Edge changes header — **done** | F3 Edge changes gains a shared header and read-only refresh action; combined freshness reflects revision and edge-status results, including malformed responses | revision behavior and header contract tests, webui tests, `go vet` — all green |
 | UX-2e Users header — **done** | F3 Users gains a shared header and one role-aware refresh action; freshness aggregates panel and local account loads, while malformed local-account responses remain errors | panel/host-user behavior and header contract tests, webui tests, `go vet` — all green |
-| UX-2 shared structure | F3 System, MCP and Events headers; F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-2f MCP header — **done** | F3 MCP gains a shared header and read-only refresh action; service, network and connection results drive freshness without stale parallel updates | MCP service/network/consent behavior and header contract tests, webui tests, `go vet` — all green |
+| UX-2 shared structure | F3 System and Events headers; F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 

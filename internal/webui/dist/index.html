@@ -1218,8 +1218,16 @@
       </div>
 
       <section id="tab-mcp" class="tab-panel" aria-labelledby="mcp-title">
-        <h2 id="mcp-title">MCP</h2>
-        <p>Give clients such as OpenClaw read-only access to Easy WAF diagnostics through the Model Context Protocol.</p>
+        <div class="page-header">
+          <div>
+            <h2 id="mcp-title">MCP</h2>
+            <p>Give clients such as OpenClaw read-only access to Easy WAF diagnostics through the Model Context Protocol.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="mcp-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-mcp-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <section class="panel" aria-labelledby="mcp-service-title">
           <h3 id="mcp-service-title">Appliance service</h3>
           <div class="row">
@@ -2562,9 +2570,7 @@
         loadSystemTab();
         break;
       case 'mcp':
-        void loadMCPStatus();
-        void loadMCPNetwork();
-        void loadMCPConnections();
+        void loadMCPTab();
         break;
       case 'network':
         loadNetworkTab();
@@ -2722,7 +2728,7 @@
 
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
-    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh',
+    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
@@ -6879,12 +6885,12 @@
     if (location.protocol !== 'https:') {
       help.textContent = 'Open the panel over trusted HTTPS to connect a Gateway.';
       setMCPGrantState(grants, 'empty', 'Approved connections require trusted HTTPS.');
-      return;
+      return true;
     }
     if (currentRole === 'viewer') {
       help.textContent = 'An administrator can approve and revoke diagnostic access.';
       setMCPGrantState(grants, 'empty', 'Approved connections are available to administrators.');
-      return;
+      return true;
     }
     const path = '/api/v1/integrations/mcp/grants';
     refresh.hidden = false;
@@ -6896,14 +6902,14 @@
         const response = await fetch(path, {headers: hdr(), cache: 'no-store'});
         if (response.ok) rows = await response.json();
       } catch (_) { /* Listing grants is independent of a new consent request. */ }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
       const address = new URL('/mcp', location.origin);
       try {
         const identity = await fetch('/api/v1/settings/management-identity', {headers: hdr(), cache:'no-store'});
         const data = identity.ok ? await identity.json() : null;
         if (data?.hostname) address.hostname = data.hostname;
       } catch (_) { /* The current HTTPS origin also serves MCP. */ }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
       endpoint.textContent = address.href;
       copy.dataset.copy = endpoint.textContent;
       copy.hidden = false;
@@ -6946,7 +6952,7 @@
       }
       if (!Array.isArray(rows)) {
         setMCPGrantState(grants, 'error', 'Could not load approved connections. Try refreshing.');
-        return;
+        return false;
       }
       if (!rows.length) setMCPGrantState(grants, 'empty', 'No approved connections.');
       for (const row of rows) {
@@ -7039,9 +7045,11 @@
         help.textContent = 'Verify that management HTTPS and MCP diagnostics are configured.';
         setMCPGrantState(grants, 'error', 'Could not load approved connections. Try refreshing.');
       }
+      return false;
     } finally {
       if (isCurrent()) refresh.disabled = false;
     }
+    return true;
   }
   document.getElementById('mcp-refresh-grants').onclick = loadMCPConnections;
 
@@ -7059,7 +7067,7 @@
   }
 
   async function loadMCPNetwork() {
-    if (mcpNetworkBusy) return;
+    if (mcpNetworkBusy) return false;
     mcpNetworkBusy = true;
     mcpSavedLocalOnly = undefined;
     updateMCPNetworkControls();
@@ -7071,8 +7079,10 @@
       if (typeof mcp_allow_remote !== 'boolean') throw new Error();
       mcpLocalOnly.checked = mcpSavedLocalOnly = !mcp_allow_remote;
       setStatusMessage(mcpNetworkStatus, '');
+      return true;
     } catch (_) {
       setStatusMessage(mcpNetworkStatus, 'Could not load network access. Reopen MCP to retry.', 'error');
+      return false;
     } finally {
       mcpNetworkBusy = false;
       updateMCPNetworkControls();
@@ -7105,7 +7115,7 @@
   async function loadMCPStatus() {
     const status = document.getElementById('mcp-service-status');
     const refresh = document.getElementById('mcp-refresh');
-    if (refresh.disabled) return;
+    if (refresh.disabled) return false;
     refresh.disabled = true;
     setStatusMessage(status, 'Checking service…', 'info');
     try {
@@ -7121,13 +7131,28 @@
         ['activating', 'info'], ['deactivating', 'info'], ['reloading', 'info']
       ]);
       setStatusMessage(status, labels.get(active_state) || 'Service state unavailable', kinds.get(active_state) || 'warning');
+      return true;
     } catch (_) {
       setStatusMessage(status, 'Could not check the service. Try refreshing.', 'error');
+      return false;
     } finally {
       refresh.disabled = false;
     }
   }
   document.getElementById('mcp-refresh').onclick = loadMCPStatus;
+
+  let mcpPanelGeneration = 0;
+  async function loadMCPTab() {
+    const generation = ++mcpPanelGeneration;
+    const freshness = document.getElementById('mcp-loaded-at');
+    freshness.textContent = 'Loading…';
+    const results = await Promise.all([loadMCPStatus(), loadMCPNetwork(), loadMCPConnections()]);
+    if (generation !== mcpPanelGeneration) return;
+    const loaded = results.filter(result => result === true).length;
+    freshness.textContent = loaded === results.length ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded > 0 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+  }
+  document.getElementById('btn-mcp-refresh').onclick = loadMCPTab;
 
   async function loadSystemTab() {
     void loadSystemIdentity();
