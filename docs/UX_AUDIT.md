@@ -198,6 +198,7 @@ consistent with the audit log.
 | UX-2w Scrolling panel classes — **done** | F9 replaces inline horizontal overflow on five panels with `panel--scroll`; existing table wrappers and scrolling behavior are unchanged | scrolling-panel contract, webui tests, `go vet` — all green |
 | UX-2x Dashboard value classes — **done** | F9 replaces inline text colors on five Dashboard values with `dash-note--value`; the separate Security profile description is left unchanged | dashboard-value contract, webui tests, `go vet` — all green |
 | UX-2y Compact status classes — **done** | F9 moves eight status margins into `msg--compact` and removes two inline duplicates of the base `dash-note` margin; output and table spacing remain separate | compact-status contract, webui tests, `go vet` — all green |
+| UX-2z Diagnostic output classes — **done** | F9 replaces four inline `<pre>` styles with shared `code-output` variants and a separate package-list class; dimensions, wrapping and colors remain equivalent | output-class contract, APT/GeoIP/CrowdSec behavior tests, webui tests, `go vet` — all green |
 | UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |

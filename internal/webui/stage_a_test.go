@@ -422,6 +422,30 @@ func TestStageACompactStatusSpacingUsesNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageAOutputsUseNamedClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	required := []string{
+		`.code-output {`,
+		`.code-output--lookup { max-height: 8rem; }`,
+		`.code-output--apt {`,
+		`.code-output--crowdsec {`,
+		`.package-list-output { overflow: auto; max-height: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }`,
+		`id="geoip-lookup-out" class="code-output code-output--lookup"`,
+		`id="sys-apt-output" class="code-output code-output--apt"`,
+		`id="crowdsec-out" class="code-output code-output--crowdsec"`,
+		`id="sys-apt-packages" class="package-list-output"`,
+	}
+	for _, want := range required {
+		if !strings.Contains(html, want) {
+			t.Errorf("output styling missing %q", want)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

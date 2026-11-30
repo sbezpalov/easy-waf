@@ -152,6 +152,17 @@
       color: var(--color-text); font: 0.78rem/1.5 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
       white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
     }
+    .code-output {
+      overflow: auto; margin-top: 0.35rem; padding: var(--space-2); border-radius: var(--radius-md);
+      background: var(--color-surface-1); font-size: var(--text-xs);
+    }
+    .code-output--lookup { max-height: 8rem; }
+    .code-output--apt {
+      max-height: 18rem; background: var(--color-bg); font-family: var(--font-mono);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .code-output--crowdsec { max-height: 14rem; margin-top: var(--space-3); padding: var(--space-3); }
+    .package-list-output { overflow: auto; max-height: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
     .tab-panel h2 { margin-top: 0; font-size: 1.15rem; }
     .tab-panel h3 { font-size: 1rem; }

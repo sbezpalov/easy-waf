@@ -200,6 +200,17 @@
       color: var(--color-text); font: 0.78rem/1.5 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
       white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
     }
+    .code-output {
+      overflow: auto; margin-top: 0.35rem; padding: var(--space-2); border-radius: var(--radius-md);
+      background: var(--color-surface-1); font-size: var(--text-xs);
+    }
+    .code-output--lookup { max-height: 8rem; }
+    .code-output--apt {
+      max-height: 18rem; background: var(--color-bg); font-family: var(--font-mono);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .code-output--crowdsec { max-height: 14rem; margin-top: var(--space-3); padding: var(--space-3); }
+    .package-list-output { overflow: auto; max-height: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
     .tab-panel h2 { margin-top: 0; font-size: 1.15rem; }
     .tab-panel h3 { font-size: 1rem; }
@@ -1191,7 +1202,7 @@
           </div>
           <div class="form-actions"><button type="button" class="secondary" id="btn-geoip-lookup">Lookup</button></div>
         </div>
-        <pre id="geoip-lookup-out" style="max-height:8rem;overflow:auto;background:#161b22;padding:0.5rem;border-radius:6px;font-size:12px;margin-top:0.35rem"></pre>
+        <pre id="geoip-lookup-out" class="code-output code-output--lookup"></pre>
       </div>
 
       <div id="tab-crowdsec" class="tab-panel">
@@ -1295,7 +1306,7 @@
             <button type="button" class="secondary" id="btn-cs-ping">Ping LAPI</button>
             <button type="button" class="secondary" id="btn-cs-dec">Refresh decisions table</button>
           </div>
-          <pre id="crowdsec-out" style="max-height:14rem;overflow:auto;background:#161b22;padding:0.75rem;border-radius:6px;font-size:12px;margin-top:0.75rem"></pre>
+          <pre id="crowdsec-out" class="code-output code-output--crowdsec"></pre>
         </div>
       </div>
 
@@ -1409,9 +1420,9 @@
           </div>
           <p id="sys-apt-msg" role="status" class="msg msg--reserved" style="margin-top:0.5rem"></p>
           <h4 id="sys-apt-packages-title">Available package updates</h4>
-          <pre id="sys-apt-packages" tabindex="0" aria-labelledby="sys-apt-packages-title" style="overflow:auto;max-height:22rem;white-space:pre-wrap;overflow-wrap:anywhere">Check for updates to see available packages.</pre>
+          <pre id="sys-apt-packages" class="package-list-output" tabindex="0" aria-labelledby="sys-apt-packages-title">Check for updates to see available packages.</pre>
           <h4>Package log</h4>
-          <pre id="sys-apt-output" style="max-height:18rem;overflow:auto;background:#0d1117;padding:0.5rem;border-radius:6px;font-size:12px;margin-top:0.35rem;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-word"></pre>
+          <pre id="sys-apt-output" class="code-output code-output--apt"></pre>
         </div>
         <section class="panel panel--wide" id="system-backup-restore" aria-labelledby="system-backup-restore-title">
           <h3 id="system-backup-restore-title">Backup and restore</h3>
