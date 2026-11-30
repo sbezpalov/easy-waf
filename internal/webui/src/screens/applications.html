@@ -1,11 +1,16 @@
       <div id="tab-apps" class="tab-panel">
-        <h2><span aria-hidden="true">◇ </span>Applications</h2>
-        <p><small>Per-hostname <strong>security layers</strong> (WAF, GeoIP, CrowdSec, …). Application changes apply automatically by default. For pending changes, use <a href="#config">Edge changes</a> → <strong>Apply HAProxy</strong>.</small></p>
+        <div class="page-header">
+          <div>
+            <h2>Applications</h2>
+            <p>Per-hostname security layers and routing. Changes apply automatically by default; pending changes are activated in <a href="#config">Edge changes</a>.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="apps-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
+          </div>
+        </div>
         <div id="apps-pending-banner" class="apps-pending-banner hidden" data-state="pending" role="status" aria-live="polite">
           <span id="apps-edge-state" class="msg"></span> <a href="#config">Open Edge changes</a>
-        </div>
-        <div class="row">
-          <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
         </div>
         <div id="apps" class="app-cards" role="status"><div class="state-view" data-state="loading">Loading applications…</div></div>
         <p id="apps-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>

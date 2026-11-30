@@ -302,7 +302,9 @@
     const generation = ++certInventoryGeneration;
     const msg = document.getElementById('cert-dash-msg');
     const tbody = document.getElementById('cert-table-body');
+    const freshness = document.getElementById('certs-loaded-at');
     if (!msg || !tbody) return;
+    freshness.textContent = 'Loading…';
     const showState = (state, message) => {
       tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
     };
@@ -328,13 +330,15 @@
       }
     } catch (err) {
       if (generation !== certInventoryGeneration) return;
-      const message = 'Certificate inventory unavailable. Use Refresh list to retry.' +
+      freshness.textContent = 'Not loaded';
+      const message = 'Certificate inventory unavailable. Use Refresh inventory to retry.' +
         (err instanceof SyntaxError ? '' : ' ' + err.message);
       showState('error', message);
       setStatusMessage(msg, message, 'error');
       return;
     }
     if (generation !== certInventoryGeneration) return;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     for (const [id, key] of Object.entries(counters)) {
       document.getElementById('cert-sum-' + id).textContent = String(j[key]);
     }

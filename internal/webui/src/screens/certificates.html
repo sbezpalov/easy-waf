@@ -1,6 +1,14 @@
       <div id="tab-certs" class="tab-panel">
-        <h2><span aria-hidden="true">▤ </span>Certificates</h2>
-        <p class="dash-note" style="margin-top:0">TLS material metadata from PostgreSQL, <strong>ACME</strong> for issuance (<code>acmed</code> picks up after <strong>Request issue</strong> / <strong>Renew</strong>), and <strong>management HTTPS</strong> for the UI.</p>
+        <div class="page-header">
+          <div>
+            <h2>Certificates</h2>
+            <p>ACME issuance, certificate inventory and management HTTPS for the panel.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="certs-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-certs">Refresh inventory</button>
+          </div>
+        </div>
 
         <div class="panel" style="max-width:100%">
           <h3>ACME (Let's Encrypt)</h3>
@@ -25,9 +33,6 @@
         </div>
 
         <h3>Inventory</h3>
-        <div class="row">
-          <button type="button" class="secondary" id="btn-certs">Refresh list</button>
-        </div>
         <p id="cert-dash-msg" role="status" class="msg" style="min-height:1rem"></p>
         <div class="cert-stat-grid">
           <div class="cert-stat-card cert-stat-total"><div class="lab">Total</div><div class="num" id="cert-sum-total">—</div></div>

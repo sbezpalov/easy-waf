@@ -1440,6 +1440,8 @@
   async function loadApps() {
     const msg = document.getElementById('apps-msg');
     const box = document.getElementById('apps');
+    const freshness = document.getElementById('apps-loaded-at');
+    freshness.textContent = 'Loading…';
     setStatusMessage(msg, '');
     tableState(box, 'loading');
     let r, txt;
@@ -1447,6 +1449,7 @@
       r = await fetch('/api/v1/applications', { headers: hdr() });
       txt = await r.text();
     } catch (_) {
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: 'Could not load applications. Use Refresh to retry.' });
       return;
     }
@@ -1455,20 +1458,24 @@
     if (r.status === 403 && j.must_change_password) { refreshSession(); return; }
     if (!r.ok) {
       const errMsg = (j && typeof j === 'object' && (j.error || j.message)) || txt || r.statusText;
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: errMsg });
       return;
     }
     if (!cachedSettings) {
       try { await loadSettingsPanel(); } catch (_) {
+        freshness.textContent = 'Not loaded';
         tableState(box, 'error', { message: 'Could not load application settings. Use Refresh to retry.' });
         return;
       }
     }
     if (!Array.isArray(j)) {
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: 'The applications API returned an invalid response.' });
       return;
     }
     appsListCache = j;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     if (!appsListCache.length) {
       tableState(box, 'empty', { message: 'No applications yet. Use "New application" below.' });
       return;

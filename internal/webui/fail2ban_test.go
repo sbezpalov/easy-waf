@@ -50,7 +50,7 @@ const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '',
   addEventListener: (n, fn) => {wrapListeners[n] = fn}};
 const context = {
   sessionGeneration: 7,
-  esc,
+  esc, formatHostTime: () => '2026-11-30 12:00:00 UTC',
   tableState: (b, state, opts) => states.push([state, opts && opts.message]),
   confirmDialog: async (m, o) => {confirms.push([m, o]); if (confirmSideEffect) await confirmSideEffect(); return confirmResult},
   withFocusableBusy: (btn, fn) => fn(),
@@ -79,6 +79,7 @@ async function run() {
     'Daemon: running (pong) Some jail details are unavailable. Refresh jails to retry.');
   assert.equal(el('f2b-status-msg')['data-state'], 'warning');
   assert.equal(el('f2b-status-msg').role, 'status');
+  assert.equal(el('f2b-loaded-at').textContent, 'Loaded at 2026-11-30 12:00:00 UTC');
   assert.ok(el('f2b-unban-jail').innerHTML.includes('value="ssh"'));
   assert.ok(!el('f2b-unban-jail').innerHTML.includes('broken'), 'unavailable jail is not selectable');
   assert.equal(el('f2b-unban-jail').disabled, false);
@@ -103,6 +104,7 @@ async function run() {
   assert.equal(el('f2b-status-msg').textContent, 'Jail list unavailable. Select Refresh jails to retry.');
   assert.equal(el('f2b-status-msg')['data-state'], 'error');
   assert.equal(el('f2b-status-msg').role, 'alert');
+  assert.equal(el('f2b-loaded-at').textContent, 'Not loaded');
   assert.deepEqual(states[states.length - 1], ['error', 'Invalid jail list']);
 
   el('f2b-status-msg').textContent = '';

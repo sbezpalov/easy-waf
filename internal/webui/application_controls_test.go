@@ -41,11 +41,11 @@ async function run() {
   {
     const message = {textContent: 'stale', role: 'alert', 'data-state': 'error',
       setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
-    const box = {innerHTML: '', textContent: ''}, states = [];
+    const box = {innerHTML: '', textContent: ''}, freshness = {textContent: ''}, states = [];
     let networkError = false;
     let response = {ok: true, status: 200, text: async () => '[]'};
-    const loadContext = {cachedSettings: {}, hdr: () => ({}),
-      document: {getElementById: id => id === 'apps-msg' ? message : box},
+    const loadContext = {cachedSettings: {}, hdr: () => ({}), formatHostTime: () => '2026-11-30 12:00:00 UTC',
+      document: {getElementById: id => id === 'apps-msg' ? message : id === 'apps-loaded-at' ? freshness : box},
       tableState: (_box, state, opts) => states.push([state, opts && opts.message]),
       fetch: async () => {if (networkError) throw Error('offline'); return response;}};
     vm.createContext(loadContext);
@@ -55,7 +55,9 @@ async function run() {
     include(loadContext, '  async function loadApps(', '  function appDiagnosticsDOMID(');
     const loading = loadContext.loadApps();
     assert.deepEqual(states.at(-1), ['loading', undefined]);
+    assert.equal(freshness.textContent, 'Loading…');
     await loading;
+    assert.equal(freshness.textContent, 'Loaded at 2026-11-30 12:00:00 UTC');
     assert.equal(message.textContent, '');
     assert.equal(message['data-state'], undefined, 'list refresh clears stale message semantics');
     assert.equal(message.role, 'status');
@@ -64,6 +66,7 @@ async function run() {
     response = {ok: false, status: 503, text: async () => '{"error":"Applications unavailable"}'};
     await loadContext.loadApps();
     assert.deepEqual(states.at(-1), ['error', 'Applications unavailable']);
+    assert.equal(freshness.textContent, 'Not loaded');
     response = {ok: true, status: 200, text: async () => '{malformed'};
     await loadContext.loadApps();
     assert.deepEqual(states.at(-1), ['error', 'The applications API returned an invalid response.']);

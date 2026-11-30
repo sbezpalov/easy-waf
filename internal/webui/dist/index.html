@@ -604,13 +604,18 @@
       </div>
 
       <div id="tab-apps" class="tab-panel">
-        <h2><span aria-hidden="true">◇ </span>Applications</h2>
-        <p><small>Per-hostname <strong>security layers</strong> (WAF, GeoIP, CrowdSec, …). Application changes apply automatically by default. For pending changes, use <a href="#config">Edge changes</a> → <strong>Apply HAProxy</strong>.</small></p>
+        <div class="page-header">
+          <div>
+            <h2>Applications</h2>
+            <p>Per-hostname security layers and routing. Changes apply automatically by default; pending changes are activated in <a href="#config">Edge changes</a>.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="apps-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
+          </div>
+        </div>
         <div id="apps-pending-banner" class="apps-pending-banner hidden" data-state="pending" role="status" aria-live="polite">
           <span id="apps-edge-state" class="msg"></span> <a href="#config">Open Edge changes</a>
-        </div>
-        <div class="row">
-          <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
         </div>
         <div id="apps" class="app-cards" role="status"><div class="state-view" data-state="loading">Loading applications…</div></div>
         <p id="apps-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
@@ -807,8 +812,16 @@
       </div>
 
       <div id="tab-certs" class="tab-panel">
-        <h2><span aria-hidden="true">▤ </span>Certificates</h2>
-        <p class="dash-note" style="margin-top:0">TLS material metadata from PostgreSQL, <strong>ACME</strong> for issuance (<code>acmed</code> picks up after <strong>Request issue</strong> / <strong>Renew</strong>), and <strong>management HTTPS</strong> for the UI.</p>
+        <div class="page-header">
+          <div>
+            <h2>Certificates</h2>
+            <p>ACME issuance, certificate inventory and management HTTPS for the panel.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="certs-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-certs">Refresh inventory</button>
+          </div>
+        </div>
 
         <div class="panel" style="max-width:100%">
           <h3>ACME (Let's Encrypt)</h3>
@@ -833,9 +846,6 @@
         </div>
 
         <h3>Inventory</h3>
-        <div class="row">
-          <button type="button" class="secondary" id="btn-certs">Refresh list</button>
-        </div>
         <p id="cert-dash-msg" role="status" class="msg" style="min-height:1rem"></p>
         <div class="cert-stat-grid">
           <div class="cert-stat-card cert-stat-total"><div class="lab">Total</div><div class="num" id="cert-sum-total">—</div></div>
@@ -1083,12 +1093,17 @@
       </div>
 
       <div id="tab-fail2ban" class="tab-panel">
-        <h2><span aria-hidden="true">⛔ </span>Fail2Ban</h2>
-        <p class="dash-note" style="margin-top:0">SSH and optional jails installed with the appliance. Status is read via <code>fail2ban-client</code> through the <code>easy-waf-hostd</code> broker.</p>
-        <div class="panel" style="max-width:100%">
-          <div class="row">
+        <div class="page-header">
+          <div>
+            <h2>Fail2Ban</h2>
+            <p>SSH and optional appliance jails, read through the privileged host broker.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="f2b-loaded-at" aria-live="polite">Not loaded</span>
             <button type="button" class="secondary" id="btn-f2b-refresh">Refresh jails</button>
           </div>
+        </div>
+        <div class="panel" style="max-width:100%">
           <p id="f2b-status-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
           <div id="f2b-jails-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Unban IP</h3>
@@ -3751,6 +3766,8 @@
   async function loadApps() {
     const msg = document.getElementById('apps-msg');
     const box = document.getElementById('apps');
+    const freshness = document.getElementById('apps-loaded-at');
+    freshness.textContent = 'Loading…';
     setStatusMessage(msg, '');
     tableState(box, 'loading');
     let r, txt;
@@ -3758,6 +3775,7 @@
       r = await fetch('/api/v1/applications', { headers: hdr() });
       txt = await r.text();
     } catch (_) {
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: 'Could not load applications. Use Refresh to retry.' });
       return;
     }
@@ -3766,20 +3784,24 @@
     if (r.status === 403 && j.must_change_password) { refreshSession(); return; }
     if (!r.ok) {
       const errMsg = (j && typeof j === 'object' && (j.error || j.message)) || txt || r.statusText;
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: errMsg });
       return;
     }
     if (!cachedSettings) {
       try { await loadSettingsPanel(); } catch (_) {
+        freshness.textContent = 'Not loaded';
         tableState(box, 'error', { message: 'Could not load application settings. Use Refresh to retry.' });
         return;
       }
     }
     if (!Array.isArray(j)) {
+      freshness.textContent = 'Not loaded';
       tableState(box, 'error', { message: 'The applications API returned an invalid response.' });
       return;
     }
     appsListCache = j;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     if (!appsListCache.length) {
       tableState(box, 'empty', { message: 'No applications yet. Use "New application" below.' });
       return;
@@ -4351,7 +4373,9 @@
     const generation = ++certInventoryGeneration;
     const msg = document.getElementById('cert-dash-msg');
     const tbody = document.getElementById('cert-table-body');
+    const freshness = document.getElementById('certs-loaded-at');
     if (!msg || !tbody) return;
+    freshness.textContent = 'Loading…';
     const showState = (state, message) => {
       tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
     };
@@ -4377,13 +4401,15 @@
       }
     } catch (err) {
       if (generation !== certInventoryGeneration) return;
-      const message = 'Certificate inventory unavailable. Use Refresh list to retry.' +
+      freshness.textContent = 'Not loaded';
+      const message = 'Certificate inventory unavailable. Use Refresh inventory to retry.' +
         (err instanceof SyntaxError ? '' : ' ' + err.message);
       showState('error', message);
       setStatusMessage(msg, message, 'error');
       return;
     }
     if (generation !== certInventoryGeneration) return;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     for (const [id, key] of Object.entries(counters)) {
       document.getElementById('cert-sum-' + id).textContent = String(j[key]);
     }
@@ -5695,6 +5721,8 @@
     const wrap = document.getElementById('f2b-jails-wrap');
     const jailSel = document.getElementById('f2b-unban-jail');
     const unban = document.getElementById('btn-f2b-unban');
+    const freshness = document.getElementById('f2b-loaded-at');
+    freshness.textContent = 'Loading…';
     const placeholder = '<option value="">Select a jail</option>';
     jailSel.disabled = unban.disabled = true;
     jailSel.innerHTML = placeholder;
@@ -5710,11 +5738,13 @@
             (row.unavailable === true || Array.isArray(row.banned_ips)))) throw new Error('Invalid jail list');
     } catch (error) {
       if (!current()) return;
+      freshness.textContent = 'Not loaded';
       setStatusMessage(msg, 'Jail list unavailable. Select Refresh jails to retry.', 'error');
       tableState(wrap, 'error', {message: error.message});
       return;
     }
     if (!current()) return;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     const st = j.status;
     if (st.running) {
       setStatusMessage(msg, 'Daemon: running (' + (st.message || 'pong') + ')', 'success');

@@ -145,6 +145,7 @@ async function run() {
   const old = ctx.loadCertDashboard();
   assert.match(element('cert-table-body').innerHTML,/data-state="loading">Loading certificate inventory/);
   assert.equal(element('cert-dash-msg')['data-state'],'info');
+  assert.equal(element('certs-loaded-at').textContent,'Loading…');
   for (const fetch of [
     async()=>{throw Error('offline');},
     async()=>({ok:true,json:async()=>{throw SyntaxError('JSON');}}),
@@ -159,6 +160,7 @@ async function run() {
     assert.equal(element('cert-dash-msg')['data-state'],'error');
     assert.equal(element('cert-dash-msg').role,'alert');
     assert.match(element('cert-table-body').innerHTML,/data-state="error">Certificate inventory unavailable/);
+    assert.equal(element('certs-loaded-at').textContent,'Not loaded');
     assert.equal(element('cert-sum-total').textContent,'—');
   }
   release(success(empty));

@@ -1,10 +1,15 @@
       <div id="tab-fail2ban" class="tab-panel">
-        <h2><span aria-hidden="true">⛔ </span>Fail2Ban</h2>
-        <p class="dash-note" style="margin-top:0">SSH and optional jails installed with the appliance. Status is read via <code>fail2ban-client</code> through the <code>easy-waf-hostd</code> broker.</p>
-        <div class="panel" style="max-width:100%">
-          <div class="row">
+        <div class="page-header">
+          <div>
+            <h2>Fail2Ban</h2>
+            <p>SSH and optional appliance jails, read through the privileged host broker.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="f2b-loaded-at" aria-live="polite">Not loaded</span>
             <button type="button" class="secondary" id="btn-f2b-refresh">Refresh jails</button>
           </div>
+        </div>
+        <div class="panel" style="max-width:100%">
           <p id="f2b-status-msg" role="status" class="msg" style="min-height:1rem;margin-top:0.35rem"></p>
           <div id="f2b-jails-wrap" class="table-scroll"></div>
           <h3 style="margin-top:1.25rem">Unban IP</h3>

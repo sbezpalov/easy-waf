@@ -7,6 +7,8 @@
     const wrap = document.getElementById('f2b-jails-wrap');
     const jailSel = document.getElementById('f2b-unban-jail');
     const unban = document.getElementById('btn-f2b-unban');
+    const freshness = document.getElementById('f2b-loaded-at');
+    freshness.textContent = 'Loading…';
     const placeholder = '<option value="">Select a jail</option>';
     jailSel.disabled = unban.disabled = true;
     jailSel.innerHTML = placeholder;
@@ -22,11 +24,13 @@
             (row.unavailable === true || Array.isArray(row.banned_ips)))) throw new Error('Invalid jail list');
     } catch (error) {
       if (!current()) return;
+      freshness.textContent = 'Not loaded';
       setStatusMessage(msg, 'Jail list unavailable. Select Refresh jails to retry.', 'error');
       tableState(wrap, 'error', {message: error.message});
       return;
     }
     if (!current()) return;
+    freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
     const st = j.status;
     if (st.running) {
       setStatusMessage(msg, 'Daemon: running (' + (st.message || 'pong') + ')', 'success');
