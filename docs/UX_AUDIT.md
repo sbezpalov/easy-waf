@@ -200,6 +200,7 @@ consistent with the audit log.
 | UX-2y Compact status classes — **done** | F9 moves eight status margins into `msg--compact` and removes two inline duplicates of the base `dash-note` margin; output and table spacing remain separate | compact-status contract, webui tests, `go vet` — all green |
 | UX-2z Diagnostic output classes — **done** | F9 replaces four inline `<pre>` styles with shared `code-output` variants and a separate package-list class; dimensions, wrapping and colors remain equivalent | output-class contract, APT/GeoIP/CrowdSec behavior tests, webui tests, `go vet` — all green |
 | UX-2aa Narrow panel classes — **done** | F9 replaces the repeated 42rem inline width on four Security and Settings panels with `panel--narrow`; individual vertical margins are preserved | narrow-panel contract, webui tests, `go vet` — all green |
+| UX-2ab Row layout classes — **done** | F9 extracts repeated action/table row gaps and alignment into `row--compact`, `row--tight` and `row--start`; redundant declarations are removed from 11 rows | row-layout contract, dynamic-row behavior tests, webui tests, `go vet` — all green |
 | UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |

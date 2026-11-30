@@ -462,6 +462,39 @@ func TestStageANarrowPanelsUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageARowModifiersReplaceInlineLayout(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.row--compact { gap: var(--space-2); }`,
+		`.row--tight { gap: var(--space-1); }`,
+		`.row--start { align-items: flex-start; }`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("row modifier missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`style="gap:0.25rem;flex-wrap:wrap"`,
+		`style="flex-wrap:wrap;gap:1rem"`,
+		`style="align-items:center;flex-wrap:wrap;gap:0.5rem"`,
+		`style="flex-wrap:wrap;gap:0.5rem"`,
+		`style="flex-wrap:wrap;gap:1.5rem;align-items:flex-start"`,
+		`style="margin-top:0.75rem;align-items:center"`,
+		`style="flex-wrap:wrap;gap:0.5rem;align-items:flex-start"`,
+		`style="flex-wrap:wrap;align-items:flex-start;gap:0.5rem"`,
+		`style="align-items:flex-start"`,
+		`style="margin:0;align-items:center;gap:0.5rem"`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("row still uses inline layout %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

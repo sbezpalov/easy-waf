@@ -664,7 +664,7 @@
     row.className = 'panel';
     row.innerHTML = `
       <legend></legend>
-      <div class="row" style="flex-wrap:wrap;gap:0.5rem;align-items:flex-start">
+      <div class="row row--compact row--start">
         <label>Rule ID<br /><input type="text" class="pub-id" maxlength="32" value="${esc(rule.id || '')}" placeholder="watch-api" /></label>
         <label>Action<br /><select class="pub-action"><option value="count">Count</option><option value="block">Block</option><option value="pass">Pass</option></select></label>
         <label>Path prefix<br /><input type="text" class="pub-path" value="${esc(match.path_prefix || '')}" placeholder="/api" /></label>
@@ -749,7 +749,7 @@
     wrap.style.marginTop = '0.5rem';
     const tokenNote = row.edge_token_configured ? 'A token is already stored. Leave the field empty to keep it.' : 'Optional. Stored outside the database and removed before the backend.';
     wrap.innerHTML = `
-      <div class="row" style="flex-wrap:wrap;align-items:flex-start;gap:0.5rem">
+      <div class="row row--compact row--start">
         <label>Path<br /><input name="path_policy_prefix" class="pr-path" type="text" value="${esc(row.path_prefix || '')}" placeholder="/api/mcp" /></label>
         <label>Require header<br /><input name="path_policy_require_header" class="pr-header" type="text" value="${esc(row.require_header || '')}" placeholder="Authorization" /></label>
         <label>Value prefix<br /><input name="path_policy_value_prefix" class="pr-prefix" type="text" value="${esc(row.require_value_prefix || '')}" placeholder="Bearer " /></label>
@@ -806,7 +806,7 @@
     wrap.style.marginTop = '0.5rem';
     wrap.style.maxWidth = '100%';
     wrap.innerHTML = `
-      <div class="row" style="align-items:flex-start">
+      <div class="row row--start">
         <label>Path prefix<br /><input name="restricted_path_prefix" class="rp-prefix" type="text" placeholder="/api" value="${esc(prefix || '')}" style="min-width:8rem" /></label>
         <label style="flex:1">Allowed CIDRs (one per line)<br /><textarea name="restricted_path_allowed_cidrs" class="rp-cidrs" rows="4" style="width:100%;min-width:14rem;font-family:monospace;font-size:12px" placeholder="192.168.0.0/16">${esc(cidrsText || '')}</textarea></label>
         <button type="button" class="danger btn-rp-remove">Remove</button>
@@ -1502,7 +1502,7 @@
       <button type="button" class="danger btn-app-delete admin-only" data-id="${esc(a.id)}">Delete</button>
     </div>
   </div>
-  <div class="row" style="margin:0;align-items:center;gap:0.5rem">
+  <div class="row row--compact" style="margin:0">
     <label style="font-size:0.82rem;color:var(--muted)">Security mode
       <select name="application_security_mode" class="app-mode-sel" data-id="${esc(a.id)}" style="font-size:0.85rem">
         <option value="full" ${mode === 'full' ? 'selected' : ''}>Full</option>

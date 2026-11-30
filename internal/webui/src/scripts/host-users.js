@@ -87,7 +87,7 @@
         <td><code>${esc(u.home || '—')}</code></td>
         <td><code>${esc(u.shell || '—')}</code></td>
         <td>${esc(keyLabel)}</td>
-        <td class="row" style="gap:0.25rem;flex-wrap:wrap">
+        <td class="row row--tight">
           <button type="button" class="secondary users-ssh" data-user="${esc(name)}">SSH keys</button>
           ${delBtn}
         </td>

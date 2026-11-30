@@ -120,7 +120,7 @@
       <td><code>${esc(s.unit)}</code></td>
       <td>${esc(s.active_state || '—')}</td>
       <td>${esc(s.enabled_state || '—')}</td>
-      <td class="row" style="gap:0.25rem;flex-wrap:wrap">${actionBtns(s.unit)}</td>
+      <td class="row row--tight">${actionBtns(s.unit)}</td>
     </tr>`).join('');
     box.innerHTML = `<table><thead><tr><th>Unit</th><th>Active</th><th>Enabled</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('.sys-svc-act').forEach((btn) => {
