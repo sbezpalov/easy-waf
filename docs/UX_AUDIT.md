@@ -218,7 +218,7 @@ consistent with the audit log.
 | UX-3e-b Blocked request pagination — **done** | F14 loads 50 blocked requests per page with a timestamp/sequence keyset cursor; equal timestamps do not skip events, summaries cover the full journal sample, and failed append requests preserve loaded rows for retry | API pagination and invalid-cursor tests, Node interaction tests, full webui/API tests, `go vet` — all green |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4a Inline-style removal — **done** | Phase 4 reaches zero inline style attributes and direct assignments: disk usage now uses a native accessible `<progress>` with a clamped `value`, while WebKit and Firefox styling remains in generated CSS | disk behavior and zero-inline-style contracts, full webui tests, `go vet` — all green |
-| UX-4b CSP style hardening | separately remove `style-src 'unsafe-inline'` now that inline style usage is zero | CSP/security-header tests, full webui tests |
+| UX-4b CSP style hardening — **done** | `style-src 'unsafe-inline'` is removed; the single generated style block has an exact SHA-256 allowlist derived from embedded assets, with the same CRLF/LF normalization as scripts | hash/normalization and security-policy tests, full webui/API tests, `go vet` — all green |
 
 Completed earlier: sign-in/enrollment/password redesign (`6ec9ea2`), the
 module split and transitional-fragment retirement documented in

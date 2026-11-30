@@ -287,8 +287,10 @@ each region moves; do not delete coverage merely because markers change.
 Move repeated presentation into generated CSS classes. Inline style attributes
 and direct `style` assignments are now absent from the source and generated
 page; the computed disk percentage uses the native `<progress>` value instead.
-A separate CSP change may now remove `style-src 'unsafe-inline'`. That hardening
-is desirable but is not coupled to the source split.
+The CSP now allowlists the single generated style block by its exact SHA-256
+hash and no longer includes `style-src 'unsafe-inline'`. Style hashes use the
+same browser newline normalization as script hashes, so Windows checkouts do
+not change the effective policy.
 
 ### 5. Consider external assets separately
 

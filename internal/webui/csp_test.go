@@ -23,20 +23,45 @@ func TestInlineScriptHash(t *testing.T) {
 	}
 }
 
-func TestInlineScriptHashUsesHTMLNewlineNormalization(t *testing.T) {
-	// Browsers normalize CRLF and lone CR before hashing an inline script.
-	// SHA-256 of the resulting script text, "\nalert(1)\n".
-	const want = "sha256-J8+4/wmqNoqVGih0Xof49bzVEIwR8aHhR5HvZK1wlzY="
-	for _, script := range []string{"\nalert(1)\n", "\r\nalert(1)\r\n", "\ralert(1)\r", "\r\nalert(1)\r"} {
-		t.Run(strings.ReplaceAll(strings.ReplaceAll(script, "\r", "CR"), "\n", "LF"), func(t *testing.T) {
-			got, err := inlineScriptHash([]byte("<script>" + script + "</script>"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != want {
-				t.Fatalf("policy blocks the browser-normalized script: got %s, want %s", got, want)
-			}
-		})
+func TestInlineStyleHash(t *testing.T) {
+	got, err := inlineStyleHash([]byte("<html><style>body{color:red}</style></html>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Independently calculated from the exact inline style text.
+	if want := "sha256-FcQqt3aNlV7AZnGV4zkQRVeCeJOxbMPnQSx258L803E="; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+	if _, err := inlineStyleHash([]byte("<style>a{color:red}</style><style>b{color:red}</style>")); err == nil {
+		t.Fatal("a second style block would be blocked by the policy")
+	}
+	if _, err := inlineStyleHash([]byte(`<style media="print">a{color:red}</style>`)); err == nil {
+		t.Fatal("only the generated plain style block has an allowlisted hash")
+	}
+}
+
+func TestInlineHashesUseHTMLNewlineNormalization(t *testing.T) {
+	// Browsers normalize CRLF and lone CR before hashing inline blocks.
+	for _, tc := range []struct {
+		name string
+		tag  string
+		text string
+		want string
+	}{
+		{"script", "script", "\nalert(1)\n", "sha256-J8+4/wmqNoqVGih0Xof49bzVEIwR8aHhR5HvZK1wlzY="},
+		{"style", "style", "\nbody{color:red}\n", "sha256-PFRJ4lR08lNjAJDg71pFA/FM5Bk8n+FD8rhx5ZjtfSk="},
+	} {
+		for _, text := range []string{tc.text, strings.ReplaceAll(tc.text, "\n", "\r\n"), strings.ReplaceAll(tc.text, "\n", "\r"), "\r\n" + strings.TrimPrefix(tc.text, "\n")} {
+			t.Run(tc.name+"/"+strings.ReplaceAll(strings.ReplaceAll(text, "\r", "CR"), "\n", "LF"), func(t *testing.T) {
+				got, err := inlineBlockHash([]byte("<"+tc.tag+">"+text+"</"+tc.tag+">"), tc.tag)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != tc.want {
+					t.Fatalf("policy blocks the browser-normalized %s: got %s, want %s", tc.tag, got, tc.want)
+				}
+			})
+		}
 	}
 }
 
@@ -53,14 +78,27 @@ func TestPageHasNoInlineEventHandlers(t *testing.T) {
 	}
 }
 
-func TestPolicyRestrictsScripts(t *testing.T) {
-	for _, want := range []string{"script-src 'sha256-", "default-src 'self'", "object-src 'none'", "frame-ancestors 'none'"} {
+func TestPolicyRestrictsScriptsAndStyles(t *testing.T) {
+	html, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	styleHash, err := inlineStyleHash(html)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"script-src 'sha256-", "style-src 'self' '" + styleHash + "'",
+		"default-src 'self'", "object-src 'none'", "frame-ancestors 'none'",
+	} {
 		if !strings.Contains(ContentSecurityPolicy, want) {
 			t.Errorf("policy lacks %q: %s", want, ContentSecurityPolicy)
 		}
 	}
-	if strings.Contains(ContentSecurityPolicy, "script-src 'unsafe") {
-		t.Errorf("unsafe script source: %s", ContentSecurityPolicy)
+	for _, directive := range []string{"script-src 'unsafe", "style-src 'unsafe"} {
+		if strings.Contains(ContentSecurityPolicy, directive) {
+			t.Errorf("unsafe active-content source: %s", ContentSecurityPolicy)
+		}
 	}
 }
 
