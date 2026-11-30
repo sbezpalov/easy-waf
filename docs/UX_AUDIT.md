@@ -155,6 +155,7 @@ consistent with the audit log.
 | UX-1c Fail2Ban feedback — **done** | F2 jail loading, daemon status, validation and unban outcomes use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1d Edge changes feedback — **done** | F2 rollback results and refresh behavior use semantic colors and live-region roles without losing feedback after list reloads | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1e Users feedback — **done** | F2 local-account creation, deletion, validation and SSH key updates use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
+| UX-1f Applications feedback — **done** | F2 application-list feedback uses the shared message component and clears stale semantic state on refresh | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1 feedback semantics — **in progress** | F2 remaining modules, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |

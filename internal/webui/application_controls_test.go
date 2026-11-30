@@ -38,6 +38,25 @@ function include(context, from, until) {
   vm.runInContext(page.slice(start, end), context);
 }
 async function run() {
+  {
+    const message = {textContent: 'stale', role: 'alert', 'data-state': 'error',
+      setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
+    const box = {innerHTML: '', textContent: ''}, states = [];
+    const loadContext = {cachedSettings: {}, hdr: () => ({}),
+      document: {getElementById: id => id === 'apps-msg' ? message : box},
+      tableState: (_box, state, opts) => states.push([state, opts && opts.message]),
+      fetch: async () => ({ok: true, status: 200, text: async () => '[]'})};
+    vm.createContext(loadContext);
+    const helperStart = page.indexOf('  function setStatusMessage(');
+    assert.ok(helperStart >= 0, 'setStatusMessage helper is missing');
+    vm.runInContext(page.slice(helperStart, page.indexOf('\n  }', helperStart) + 4), loadContext);
+    include(loadContext, '  async function loadApps(', '  function appDiagnosticsDOMID(');
+    await loadContext.loadApps();
+    assert.equal(message.textContent, '');
+    assert.equal(message['data-state'], undefined, 'list refresh clears stale message semantics');
+    assert.equal(message.role, 'status');
+    assert.deepEqual(states.at(-1), ['empty', 'No applications yet. Use "New application" below.']);
+  }
   for (const scenario of ['auto', 'manual', 'legacy', 'cancel', 'reject', 'conflict', 'missing_revision', 'other_editor']) {
     const id = 'fixture/app', notices = [], calls = [];
     const version = '2026-11-01T12:13:14.123456Z';

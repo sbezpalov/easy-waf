@@ -1426,7 +1426,7 @@
   async function loadApps() {
     const msg = document.getElementById('apps-msg');
     const box = document.getElementById('apps');
-    if (msg) msg.textContent = '';
+    setStatusMessage(msg, '');
     tableState(box, 'loading');
     const r = await fetch('/api/v1/applications', { headers: hdr() });
     const txt = await r.text();

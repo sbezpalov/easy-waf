@@ -612,7 +612,7 @@
           <button type="button" class="secondary" id="btn-apps-refresh">Refresh</button>
         </div>
         <div id="apps" class="app-cards"></div>
-        <p id="apps-msg" class="warn" style="min-height:1rem;margin-top:0.5rem"></p>
+        <p id="apps-msg" class="msg" style="min-height:1rem;margin-top:0.5rem"></p>
         <div class="row" style="margin-top:1rem">
           <button type="button" id="btn-new-app">+ New application</button>
         </div>
@@ -3725,7 +3725,7 @@
   async function loadApps() {
     const msg = document.getElementById('apps-msg');
     const box = document.getElementById('apps');
-    if (msg) msg.textContent = '';
+    setStatusMessage(msg, '');
     tableState(box, 'loading');
     const r = await fetch('/api/v1/applications', { headers: hdr() });
     const txt = await r.text();
