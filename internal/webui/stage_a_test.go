@@ -762,6 +762,29 @@ func TestStageADashboardConfigurationGrid(t *testing.T) {
 	}
 }
 
+func TestStageADashboardOperationsGrid(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	services := strings.Index(html, `<h3>Core services (systemd)</h3>`)
+	diagnostics := strings.Index(html, `<h3>Support diagnostics</h3>`)
+	runtime := strings.Index(html, `<h3>HAProxy backends (runtime)</h3>`)
+	if services < 0 || diagnostics <= services || runtime <= diagnostics {
+		t.Fatal("Dashboard services and diagnostics are not ordered ahead of runtime")
+	}
+	firstGrid := strings.Index(html, `<div class="dashboard-section-grid panel--spaced">`)
+	operationsStart := strings.LastIndex(html[:services], `<div class="dashboard-section-grid panel--spaced">`)
+	if firstGrid < 0 || operationsStart <= firstGrid {
+		t.Error("Dashboard services and diagnostics must share a second adaptive section grid")
+	}
+	runtimePanel := strings.LastIndex(html[:runtime], `<div class="panel panel--wide panel--spaced">`)
+	if runtimePanel < 0 {
+		t.Error("Dashboard runtime table must remain full width with its section gap")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

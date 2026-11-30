@@ -50,20 +50,22 @@
         <div id="dash-cert-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-sec-warn" class="dash-sec-warn hidden"></div>
         <div id="dash-http-warn" class="dash-sec-warn hidden"></div>
-        <div class="panel panel--wide panel--spaced">
-          <h3>Core services (systemd)</h3>
-          <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
-          <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
-        </div>
-        <div class="panel panel--wide panel--spaced">
-          <h3>Support diagnostics</h3>
-          <p class="dash-note dash-note--flush">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
-          <p id="dash-diag-msg" class="msg msg--reserved" role="status"></p>
-          <div class="row row--compact">
-            <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
+        <div class="dashboard-section-grid panel--spaced">
+          <div class="panel panel--wide">
+            <h3>Core services (systemd)</h3>
+            <p class="dash-note">Live systemd ActiveState reported by the API host. This is separate from CrowdSec LAPI reachability and HAProxy runtime stats.</p>
+            <div id="dash-services" class="table-scroll"><div class="state-view" data-state="loading">Loading systemd state…</div></div>
+          </div>
+          <div class="panel panel--wide">
+            <h3>Support diagnostics</h3>
+            <p class="dash-note dash-note--flush">Download a gzip tarball the API can build from this host (masked <code>easy-waf.env</code>, HAProxy config snapshot, journals, systemd, firewall — see <code>docs/DIAGNOSTICS.md</code>). For a full root-collected bundle (AppArmor, all journals), use <code>sudo /usr/sbin/easy-waf-diagnostics</code> on the appliance.</p>
+            <p id="dash-diag-msg" class="msg msg--reserved" role="status"></p>
+            <div class="row row--compact">
+              <button type="button" class="secondary" id="btn-diagnostics-download">Download diagnostics</button>
+            </div>
           </div>
         </div>
-        <div class="panel panel--wide">
+        <div class="panel panel--wide panel--spaced">
           <h3>HAProxy backends (runtime)</h3>
           <p class="dash-note">Live rows from the HAProxy stats endpoint; unavailable data is not inferred from saved application settings.</p>
           <p id="dash-haproxy-err" class="msg msg--reserved" role="status"></p>
