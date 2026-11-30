@@ -544,6 +544,30 @@ func TestStageALargeSectionGapsReplaceInlineMargins(t *testing.T) {
 	}
 }
 
+func TestStageAResidualBlockSpacingUsesClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.section-gap-bottom { margin-bottom: var(--space-3); }`,
+		`.table-scroll--compact { margin-top: 0.35rem; }`,
+		`<div id="users-table" class="table-scroll table-scroll--compact"></div>`,
+		`<div id="sys-disk-panel" class="section-gap-bottom">`,
+		`<div class="panel panel--narrow section-gap-bottom">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("residual block spacing contract missing %q", want)
+		}
+	}
+	for _, inline := range []string{`style="margin-bottom:0.75rem"`, `style="margin-top:0.35rem"`} {
+		if strings.Contains(html, inline) {
+			t.Errorf("block still uses inline margin %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

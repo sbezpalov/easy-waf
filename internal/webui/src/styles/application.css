@@ -31,6 +31,8 @@
     .section-gap-sm { margin-top: var(--space-2); }
     .section-gap-lg { margin-top: var(--space-4); }
     .section-gap-xl { margin-top: var(--space-6); }
+    .section-gap-bottom { margin-bottom: var(--space-3); }
+    .table-scroll--compact { margin-top: 0.35rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }

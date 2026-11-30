@@ -79,6 +79,8 @@
     .section-gap-sm { margin-top: var(--space-2); }
     .section-gap-lg { margin-top: var(--space-4); }
     .section-gap-xl { margin-top: var(--space-6); }
+    .section-gap-bottom { margin-bottom: var(--space-3); }
+    .table-scroll--compact { margin-top: 0.35rem; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -1414,7 +1416,7 @@
         </div>
         <div class="panel panel--wide">
           <h3>Updates (apt)</h3>
-          <div id="sys-disk-panel" style="margin-bottom:0.75rem">
+          <div id="sys-disk-panel" class="section-gap-bottom">
             <div id="sys-disk-mounts" role="status"><div class="state-view" data-state="loading">Loading disk information…</div></div>
             <p id="sys-disk-reclaim" class="sys-disk-hint"></p>
           </div>
@@ -1603,7 +1605,7 @@
             <div class="form-actions"><button type="button" id="btn-users-create">Create user</button></div>
           </div>
           <p id="users-msg" class="msg msg--reserved" role="status"></p>
-          <div id="users-table" class="table-scroll" style="margin-top:0.35rem"></div>
+          <div id="users-table" class="table-scroll table-scroll--compact"></div>
         </div>
       </div>
 
@@ -1646,7 +1648,7 @@
             <button type="button" class="secondary" id="btn-settings-load">Load from server</button>
           </div>
         </div>
-        <div class="panel panel--narrow" style="margin-bottom:0.75rem">
+        <div class="panel panel--narrow section-gap-bottom">
           <h3>Two-factor sign-in (TOTP)</h3>
           <p class="msg dash-note dash-note--flush" id="totp-status" role="status"></p>
           <div class="row"><button type="button" id="btn-totp-setup">Set up</button> <button type="button" class="danger hidden" id="btn-totp-disable">Turn off</button></div>
