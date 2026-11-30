@@ -82,15 +82,15 @@
                 <span class="field-hint" id="app-cert-staging-hint">Staging certificates are for testing and are not trusted by browsers.</span>
               </div>
             </div>
-            <div id="app-cert-dns-fields" class="publication-fields hidden" style="margin-top:var(--space-3)">
+            <div id="app-cert-dns-fields" class="publication-fields publication-block--spaced hidden">
               <div class="form-field"><label for="app-cert-dns-provider">DNS provider</label><select id="app-cert-dns-provider"><option value="">Default (CloudNS)</option><option value="cloudflare">Cloudflare</option><option value="cloudns">CloudNS</option><option value="route53">Route53</option><option value="webhook">Webhook</option></select></div>
               <div class="form-field"><label for="app-cert-dns-env">Credentials env file</label><input id="app-cert-dns-env" placeholder="/etc/easy-waf/dns-cloudflare.env" /></div>
             </div>
-            <div id="app-cert-manual-fields" class="publication-fields hidden" style="margin-top:var(--space-3)">
+            <div id="app-cert-manual-fields" class="publication-fields publication-block--spaced hidden">
               <div class="form-field"><label for="app-cert-fullchain">Full chain path</label><input id="app-cert-fullchain" placeholder="/var/lib/easy-waf/certs/app/fullchain.pem" /></div>
               <div class="form-field"><label for="app-cert-key">Private key path</label><input id="app-cert-key" placeholder="/var/lib/easy-waf/certs/app/privkey.pem" /></div>
             </div>
-            <div class="publication-actions" style="margin-top:var(--space-3)">
+            <div class="publication-actions publication-block--spaced">
               <button type="button" id="btn-app-cert-create">Create certificate &amp; request issuance</button>
             </div>
             <p id="app-cert-create-status" class="certificate-status" role="status" aria-live="polite"></p>

@@ -352,6 +352,20 @@ func TestStageASectionSpacingUsesNamedClasses(t *testing.T) {
 	}
 }
 
+func TestStageAPublicationSpacingUsesNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.publication-block--spaced { margin-top: var(--space-3); }`) {
+		t.Error("publication spacing modifier is missing")
+	}
+	if strings.Contains(html, `style="margin-top:var(--space-3)"`) {
+		t.Error("publication block still uses an inline top margin")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
