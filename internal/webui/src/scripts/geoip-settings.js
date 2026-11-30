@@ -303,10 +303,13 @@
     const msg = document.getElementById('cert-dash-msg');
     const tbody = document.getElementById('cert-table-body');
     if (!msg || !tbody) return;
-    setStatusMessage(msg, '');
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
+    };
+    setStatusMessage(msg, 'Loading certificate inventory…', 'info');
     const counters = {total: 'total', valid: 'valid', expiring: 'expiring_soon', expired: 'expired'};
     for (const id of Object.keys(counters)) document.getElementById('cert-sum-' + id).textContent = '—';
-    tbody.innerHTML = '<tr><td colspan="6" class="dash-note">Loading…</td></tr>';
+    showState('loading', 'Loading certificate inventory…');
     let j;
     try {
       const r = await fetch('/api/v1/certificates/summary', { headers: hdr(), cache: 'no-store' });
@@ -325,9 +328,10 @@
       }
     } catch (err) {
       if (generation !== certInventoryGeneration) return;
-      tbody.innerHTML = '';
-      setStatusMessage(msg, 'Certificate inventory unavailable. Use Refresh list to retry.' +
-        (err instanceof SyntaxError ? '' : ' ' + err.message), 'error');
+      const message = 'Certificate inventory unavailable. Use Refresh list to retry.' +
+        (err instanceof SyntaxError ? '' : ' ' + err.message);
+      showState('error', message);
+      setStatusMessage(msg, message, 'error');
       return;
     }
     if (generation !== certInventoryGeneration) return;
@@ -337,11 +341,11 @@
     const rows = j.certificates;
     tbody.innerHTML = '';
     if (rows.length === 0) {
-      const tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="6"><span class="dash-note">No certificates yet.</span></td>';
-      tbody.appendChild(tr);
+      showState('empty', 'No certificates yet.');
+      setStatusMessage(msg, '');
       return;
     }
+    setStatusMessage(msg, '');
     rows.forEach((c) => {
       const actions = [];
       if (c.status === 'pending') {

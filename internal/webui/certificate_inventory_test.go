@@ -124,11 +124,17 @@ function element(id) {
     appendChild(row) {this.innerHTML += row.innerHTML;}});
   return elements.get(id);
 }
-const ctx = vm.createContext({document:{getElementById:element,createElement:()=>({})}, hdr:()=>({})});
+const ctx = vm.createContext({document:{getElementById:element,createElement:()=>({querySelectorAll:()=>[]})}, hdr:()=>({}), esc:String, formatHostTime:String});
 const statusHelperStart = page.indexOf('  function setStatusMessage(');
 assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
 vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), ctx);
+const stateViewStart = page.indexOf('  function stateView(');
+assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), ctx);
 const start = page.indexOf('  let certInventoryGeneration'), end = page.indexOf('  function decisionsCount',start);
+const certHelpersStart = page.indexOf('  function certStatusPillHTML(');
+assert.ok(certHelpersStart >= 0, 'certificate rendering helpers are missing');
+vm.runInContext(page.slice(certHelpersStart, start), ctx);
 assert.ok(start >= 0 && end > start);
 vm.runInContext(page.slice(start,end),ctx);
 const empty = {total:0, valid:0, expired:0, expiring_soon:0, certificates:[]};
@@ -137,6 +143,8 @@ async function run() {
   let release;
   ctx.fetch = () => new Promise(resolve => {release = resolve;});
   const old = ctx.loadCertDashboard();
+  assert.match(element('cert-table-body').innerHTML,/data-state="loading">Loading certificate inventory/);
+  assert.equal(element('cert-dash-msg')['data-state'],'info');
   for (const fetch of [
     async()=>{throw Error('offline');},
     async()=>({ok:true,json:async()=>{throw SyntaxError('JSON');}}),
@@ -150,7 +158,7 @@ async function run() {
     assert.match(element('cert-dash-msg').textContent,/inventory unavailable/);
     assert.equal(element('cert-dash-msg')['data-state'],'error');
     assert.equal(element('cert-dash-msg').role,'alert');
-    assert.equal(element('cert-table-body').innerHTML,'');
+    assert.match(element('cert-table-body').innerHTML,/data-state="error">Certificate inventory unavailable/);
     assert.equal(element('cert-sum-total').textContent,'—');
   }
   release(success(empty));
@@ -162,7 +170,12 @@ async function run() {
   assert.equal(element('cert-dash-msg')['data-state'],undefined);
   assert.equal(element('cert-dash-msg').role,'status');
   assert.equal(element('cert-sum-total').textContent,'0');
-  assert.match(element('cert-table-body').innerHTML,/No certificates yet/);
+  assert.match(element('cert-table-body').innerHTML,/data-state="empty">No certificates yet/);
+  ctx.fetch = async()=>success({total:1,valid:0,expired:0,expiring_soon:1,certificates:[
+    {id:'cert/123',primary_domain:'app.example',mode:'dns-01',status:'expiring'}]});
+  await ctx.loadCertDashboard();
+  assert.match(element('cert-table-body').innerHTML,/app\.example/);
+  assert.doesNotMatch(element('cert-table-body').innerHTML,/state-view/);
   const certificate = {id:'cert/123', primary_domain:'app.example'};
   const calls = [], notices = [];
   let confirm = false, outcome;

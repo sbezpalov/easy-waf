@@ -288,12 +288,17 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
+    const showState = (state, message) => {
+      components.innerHTML = '<tr><td colspan="3">' + stateView(state, message) + '</td></tr>';
+    };
     setStatusMessage(status, 'Loading product information…', 'info');
+    showState('loading', 'Loading component versions…');
     try {
       const response = await fetch('/api/v1/about', { headers: hdr() });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
       if (gen !== aboutGeneration) return;
+      if (!data || !Array.isArray(data.components)) throw new Error('Invalid product information.');
       document.getElementById('about-version').textContent = data.version || 'Unavailable';
       document.getElementById('about-runtime').textContent = [data.go_version, data.platform].filter(Boolean).join(' · ') || 'Unavailable';
       document.getElementById('about-revision-label').classList.toggle('hidden', !data.revision);
@@ -306,7 +311,8 @@
       sourceTime.dateTime = data.source_time || '';
       sourceTime.textContent = formatHostTime(sourceTime.dateTime);
       components.replaceChildren();
-      for (const component of data.components || []) {
+      if (data.components.length === 0) showState('empty', 'No component information available.');
+      for (const component of data.components) {
         const row = document.createElement('tr');
         for (const value of [component.name, component.version || 'Unavailable', component.source]) {
           const cell = document.createElement('td');
@@ -319,7 +325,10 @@
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
       setStatusMessage(status, '');
     } catch (_) {
-      if (gen === aboutGeneration) setStatusMessage(status, 'Could not load product information.', 'error');
+      if (gen === aboutGeneration) {
+        showState('error', 'Could not load product information.');
+        setStatusMessage(status, 'Could not load product information.', 'error');
+      }
     }
   }
 

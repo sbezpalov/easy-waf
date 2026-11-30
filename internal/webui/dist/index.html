@@ -2599,12 +2599,17 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
+    const showState = (state, message) => {
+      components.innerHTML = '<tr><td colspan="3">' + stateView(state, message) + '</td></tr>';
+    };
     setStatusMessage(status, 'Loading product information…', 'info');
+    showState('loading', 'Loading component versions…');
     try {
       const response = await fetch('/api/v1/about', { headers: hdr() });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
       if (gen !== aboutGeneration) return;
+      if (!data || !Array.isArray(data.components)) throw new Error('Invalid product information.');
       document.getElementById('about-version').textContent = data.version || 'Unavailable';
       document.getElementById('about-runtime').textContent = [data.go_version, data.platform].filter(Boolean).join(' · ') || 'Unavailable';
       document.getElementById('about-revision-label').classList.toggle('hidden', !data.revision);
@@ -2617,7 +2622,8 @@
       sourceTime.dateTime = data.source_time || '';
       sourceTime.textContent = formatHostTime(sourceTime.dateTime);
       components.replaceChildren();
-      for (const component of data.components || []) {
+      if (data.components.length === 0) showState('empty', 'No component information available.');
+      for (const component of data.components) {
         const row = document.createElement('tr');
         for (const value of [component.name, component.version || 'Unavailable', component.source]) {
           const cell = document.createElement('td');
@@ -2630,7 +2636,10 @@
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
       setStatusMessage(status, '');
     } catch (_) {
-      if (gen === aboutGeneration) setStatusMessage(status, 'Could not load product information.', 'error');
+      if (gen === aboutGeneration) {
+        showState('error', 'Could not load product information.');
+        setStatusMessage(status, 'Could not load product information.', 'error');
+      }
     }
   }
 
@@ -4343,10 +4352,13 @@
     const msg = document.getElementById('cert-dash-msg');
     const tbody = document.getElementById('cert-table-body');
     if (!msg || !tbody) return;
-    setStatusMessage(msg, '');
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
+    };
+    setStatusMessage(msg, 'Loading certificate inventory…', 'info');
     const counters = {total: 'total', valid: 'valid', expiring: 'expiring_soon', expired: 'expired'};
     for (const id of Object.keys(counters)) document.getElementById('cert-sum-' + id).textContent = '—';
-    tbody.innerHTML = '<tr><td colspan="6" class="dash-note">Loading…</td></tr>';
+    showState('loading', 'Loading certificate inventory…');
     let j;
     try {
       const r = await fetch('/api/v1/certificates/summary', { headers: hdr(), cache: 'no-store' });
@@ -4365,9 +4377,10 @@
       }
     } catch (err) {
       if (generation !== certInventoryGeneration) return;
-      tbody.innerHTML = '';
-      setStatusMessage(msg, 'Certificate inventory unavailable. Use Refresh list to retry.' +
-        (err instanceof SyntaxError ? '' : ' ' + err.message), 'error');
+      const message = 'Certificate inventory unavailable. Use Refresh list to retry.' +
+        (err instanceof SyntaxError ? '' : ' ' + err.message);
+      showState('error', message);
+      setStatusMessage(msg, message, 'error');
       return;
     }
     if (generation !== certInventoryGeneration) return;
@@ -4377,11 +4390,11 @@
     const rows = j.certificates;
     tbody.innerHTML = '';
     if (rows.length === 0) {
-      const tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="6"><span class="dash-note">No certificates yet.</span></td>';
-      tbody.appendChild(tr);
+      showState('empty', 'No certificates yet.');
+      setStatusMessage(msg, '');
       return;
     }
+    setStatusMessage(msg, '');
     rows.forEach((c) => {
       const actions = [];
       if (c.status === 'pending') {

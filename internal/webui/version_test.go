@@ -157,12 +157,13 @@ function element() {
     setAttribute(name, value) {this.attrs[name] = value;},
     removeAttribute(name) {delete this.attrs[name];},
     appendChild(node) { this.children.push(node); },
-    replaceChildren() { this.children = []; }
+    replaceChildren() { this.children = []; this.innerHTML = ''; }
   };
 }
 async function run() {
-  for (const scenario of ['success', 'no source date', 'offline']) {
+  for (const scenario of ['success', 'no source date', 'empty', 'loading', 'offline']) {
     const elements = new Map();
+    let release;
     const context = {document: {getElementById: id => {
       if (!elements.has(id)) {
         const node = element();
@@ -170,30 +171,40 @@ async function run() {
         elements.set(id, node);
       }
       return elements.get(id);
-    }, createElement: element}, hdr: () => ({Authorization: 'fixture'}),
+    }, createElement: element}, hdr: () => ({Authorization: 'fixture'}), esc: String,
     fetch: async (path, init) => {
       assert.equal(path, '/api/v1/about');
       assert.equal(init.headers.Authorization, 'fixture');
       if (scenario === 'offline') throw Error('fixture network failure');
-      return {ok: true, json: async () => ({
+      const respond = () => ({ok: true, json: async () => ({
         version: '1.6.1', go_version: 'go1.27.4', platform: 'linux/amd64',
         revision: 'abc123', modified: true, license_text: 'Apache terms', notice: '<notice>',
         source_time: scenario === 'success' ? '2026-11-18T08:30:00Z' : undefined,
-        components: [{name: 'HAProxy', version: '2.8.30', source: 'Installed package'},
+        components: scenario === 'empty' ? [] : [{name: 'HAProxy', version: '2.8.30', source: 'Installed package'},
           {name: 'PostgreSQL', source: 'Connected database'}]
-      })};
+      })});
+      if (scenario === 'loading') return new Promise(resolve => {release = () => resolve(respond());});
+      return respond();
     }};
     vm.createContext(context);
     const statusHelperStart = page.indexOf('  function setStatusMessage(');
     assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
     vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
+    const stateViewStart = page.indexOf('  function stateView(');
+    assert.ok(stateViewStart >= 0, 'stateView helper is missing');
+    vm.runInContext(page.slice(stateViewStart, page.indexOf('\n  }', stateViewStart) + 4), context);
     vm.runInContext(page.slice(start, end), context);
-    await context.loadAbout();
+    const loading = context.loadAbout();
+    if (scenario === 'loading') {
+      assert.match(elements.get('about-components').innerHTML, /data-state="loading">Loading component versions/);
+      release();
+    }
+    await loading;
     if (scenario === 'offline') {
       assert.equal(elements.get('about-status').textContent, 'Could not load product information.');
       assert.equal(elements.get('about-status').attrs['data-state'], 'error');
       assert.equal(elements.get('about-status').attrs.role, 'alert');
-      assert.equal(elements.get('about-components').children.length, 0);
+      assert.match(elements.get('about-components').innerHTML, /data-state="error">Could not load product information/);
       continue;
     }
     assert.equal(elements.get('about-status').textContent, '');
@@ -207,6 +218,11 @@ async function run() {
     assert.equal(elements.get('about-source-time-row').hidden, !sourceTime);
     assert.equal(elements.get('about-license').textContent, 'Apache terms');
     assert.equal(elements.get('about-notice').textContent, '<notice>');
+    if (scenario === 'empty') {
+      assert.match(elements.get('about-components').innerHTML, /data-state="empty">No component information available/);
+      continue;
+    }
+    assert.doesNotMatch(elements.get('about-components').innerHTML, /state-view/);
     assert.deepEqual(elements.get('about-components').children.map(row => row.children.map(cell => cell.textContent)), [
       ['HAProxy', '2.8.30', 'Installed package'], ['PostgreSQL', 'Unavailable', 'Connected database']
     ]);
