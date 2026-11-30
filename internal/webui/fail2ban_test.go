@@ -45,7 +45,9 @@ const states = [], requests = [], confirms = [];
 let confirmResult = true, confirmSideEffect = null;
 let responder = async () => ({ok: true, status: 200, json: async () => null});
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '',
-  disabled: false, className: '', addEventListener: (n, fn) => {wrapListeners[n] = fn}};
+  disabled: false, className: '',
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
+  addEventListener: (n, fn) => {wrapListeners[n] = fn}};
 const context = {
   sessionGeneration: 7,
   esc,
@@ -60,6 +62,9 @@ const context = {
   document: {getElementById: id => el(id)},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 const jails = {status: {running: true, message: 'pong'}, jails: [
   {name: 'ssh', banned_ips: ['1.2.3.4', '5.6.7.8']},
@@ -72,7 +77,8 @@ async function run() {
   await context.loadFail2banOverview();
   assert.equal(el('f2b-status-msg').textContent,
     'Daemon: running (pong) Some jail details are unavailable. Refresh jails to retry.');
-  assert.equal(el('f2b-status-msg').className, 'warn');
+  assert.equal(el('f2b-status-msg')['data-state'], 'warning');
+  assert.equal(el('f2b-status-msg').role, 'status');
   assert.ok(el('f2b-unban-jail').innerHTML.includes('value="ssh"'));
   assert.ok(!el('f2b-unban-jail').innerHTML.includes('broken'), 'unavailable jail is not selectable');
   assert.equal(el('f2b-unban-jail').disabled, false);
@@ -82,6 +88,7 @@ async function run() {
   responder = async () => ({ok: true, status: 200, json: async () => ({status: {running: false}, jails: []})});
   await context.loadFail2banOverview();
   assert.equal(el('f2b-status-msg').textContent, 'Daemon: not running');
+  assert.equal(el('f2b-status-msg')['data-state'], 'warning');
   assert.equal(el('f2b-unban-jail').disabled, true);
   assert.deepEqual(states[states.length - 1], ['error', 'Jail details unavailable.']);
 
@@ -94,6 +101,8 @@ async function run() {
   responder = async () => ({ok: true, status: 200, json: async () => ({status: {running: true}})});
   await context.loadFail2banOverview();
   assert.equal(el('f2b-status-msg').textContent, 'Jail list unavailable. Select Refresh jails to retry.');
+  assert.equal(el('f2b-status-msg')['data-state'], 'error');
+  assert.equal(el('f2b-status-msg').role, 'alert');
   assert.deepEqual(states[states.length - 1], ['error', 'Invalid jail list']);
 
   el('f2b-status-msg').textContent = '';
@@ -101,6 +110,7 @@ async function run() {
   await context.loadFail2banOverview();
   assert.equal(el('f2b-status-msg').textContent, 'Loading Fail2Ban jails…',
     'stale session renders nothing');
+  assert.equal(el('f2b-status-msg')['data-state'], 'info');
 
   const btn = {getAttribute: n => n === 'data-jail' ? 'ssh' : '1.2.3.4'};
   responder = async (url, method) => method === 'POST'
@@ -114,7 +124,8 @@ async function run() {
   assert.equal(unban.url, '/api/v1/integrations/fail2ban/unban');
   assert.equal(unban.body, '{"jail":"ssh","ip":"1.2.3.4"}');
   assert.equal(el('f2b-unban-msg').textContent, 'Unban OK.');
-  assert.equal(el('f2b-unban-msg').className, 'ok');
+  assert.equal(el('f2b-unban-msg')['data-state'], 'success');
+  assert.equal(el('f2b-unban-msg').role, 'status');
 
   requests.length = 0;
   confirmSideEffect = () => context.loadFail2banOverview();
@@ -122,6 +133,7 @@ async function run() {
   confirmSideEffect = null;
   assert.equal(el('f2b-unban-msg').textContent,
     'The jail list changed. Review it before unbanning.');
+  assert.equal(el('f2b-unban-msg')['data-state'], 'warning');
   assert.equal(requests.filter(r => r.method === 'POST').length, 0,
     'generation change blocks the unban post');
 
@@ -136,6 +148,7 @@ async function run() {
   el('f2b-unban-jail').value = '';
   await el('btn-f2b-unban').onclick();
   assert.equal(el('f2b-unban-msg').textContent, 'Select jail and enter IP.');
+  assert.equal(el('f2b-unban-msg')['data-state'], 'warning');
   assert.equal(requests.filter(r => r.method === 'POST').length, 0);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});

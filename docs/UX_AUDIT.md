@@ -152,6 +152,7 @@ consistent with the audit log.
 | UX-0 quick wins — **done** | F1 danger rule (`85c7d7c`), F6 glyph hiding (`bea1c68`), F11 touch targets (`6c01a7b`), F12 table wrappers (`c4545bb`), F5 global viewer banner (`380f0bf`) | `go generate`, webui node behavior tests, stage contract tests — all green |
 | UX-1a security lists feedback — **done** | F2 shared semantic message helper; security lists use info/success/warning/error colors and severity-appropriate live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1b CrowdSec feedback — **done** | F2 connection settings, decisions, allow and ban actions use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
+| UX-1c Fail2Ban feedback — **done** | F2 jail loading, daemon status, validation and unban outcomes use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1 feedback semantics — **in progress** | F2 remaining modules, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |

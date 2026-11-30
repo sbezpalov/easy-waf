@@ -10,8 +10,7 @@
     const placeholder = '<option value="">Select a jail</option>';
     jailSel.disabled = unban.disabled = true;
     jailSel.innerHTML = placeholder;
-    msg.textContent = 'Loading Fail2Ban jails…';
-    msg.className = 'warn';
+    setStatusMessage(msg, 'Loading Fail2Ban jails…', 'info');
     tableState(wrap, 'loading');
     let j;
     try {
@@ -23,26 +22,21 @@
             (row.unavailable === true || Array.isArray(row.banned_ips)))) throw new Error('Invalid jail list');
     } catch (error) {
       if (!current()) return;
-      msg.textContent = 'Jail list unavailable. Select Refresh jails to retry.';
+      setStatusMessage(msg, 'Jail list unavailable. Select Refresh jails to retry.', 'error');
       tableState(wrap, 'error', {message: error.message});
       return;
     }
     if (!current()) return;
     const st = j.status;
-    if (msg) {
-      if (st.running) {
-        msg.textContent = 'Daemon: running (' + (st.message || 'pong') + ')';
-        msg.className = 'ok';
-      } else {
-        msg.textContent = 'Daemon: ' + (st.message || 'not running');
-        msg.className = 'warn';
-      }
+    if (st.running) {
+      setStatusMessage(msg, 'Daemon: running (' + (st.message || 'pong') + ')', 'success');
+    } else {
+      setStatusMessage(msg, 'Daemon: ' + (st.message || 'not running'), 'warning');
     }
     const jails = st.running ? j.jails : [];
     const available = jails.filter(row => !row.unavailable);
     if (available.length < jails.length) {
-      msg.textContent += ' Some jail details are unavailable. Refresh jails to retry.';
-      msg.className = 'warn';
+      setStatusMessage(msg, msg.textContent + ' Some jail details are unavailable. Refresh jails to retry.', 'warning');
     }
     jailSel.innerHTML = placeholder + available.map(x => '<option value="' + esc(x.name) + '">' + esc(x.name) + '</option>').join('');
     jailSel.disabled = unban.disabled = !available.length;
@@ -88,7 +82,7 @@
       const ok = await confirmDialog('Unban ' + ip + ' from jail ' + jail + '?', {okLabel: 'Unban'});
       if (!ok || session !== sessionGeneration) return false;
       if (generation !== fail2banGeneration) {
-        document.getElementById('f2b-unban-msg').textContent = 'The jail list changed. Review it before unbanning.';
+        setStatusMessage(document.getElementById('f2b-unban-msg'), 'The jail list changed. Review it before unbanning.', 'warning');
         return false;
       }
       return postFail2banUnban(jail, ip);
@@ -97,10 +91,7 @@
 
   async function postFail2banUnban(jail, ip) {
     const msg = document.getElementById('f2b-unban-msg');
-    if (msg) {
-      msg.textContent = '';
-      msg.className = 'warn';
-    }
+    setStatusMessage(msg, '');
     const session = sessionGeneration;
     const r = await fetch('/api/v1/integrations/fail2ban/unban', {
       method: 'POST',
@@ -109,18 +100,15 @@
     }).catch(() => null);
     if (session !== sessionGeneration) return false;
     if (!r) {
-      msg.textContent = 'Unban outcome unknown. Check the refreshed jail list before retrying.';
+      setStatusMessage(msg, 'Unban outcome unknown. Check the refreshed jail list before retrying.', 'error');
       await loadFail2banOverview();
       return false;
     }
     if (!r.ok) {
-      if (msg) msg.textContent = await r.text().catch(() => r.statusText);
+      setStatusMessage(msg, await r.text().catch(() => r.statusText), 'error');
       return;
     }
-    if (msg) {
-      msg.textContent = 'Unban OK.';
-      msg.className = 'ok';
-    }
+    setStatusMessage(msg, 'Unban OK.', 'success');
     await loadFail2banOverview();
     return true;
   }
@@ -132,7 +120,7 @@
     const ip = ipEl && ipEl.value ? ipEl.value.trim() : '';
     if (!jail || !ip) {
       const msg = document.getElementById('f2b-unban-msg');
-      if (msg) msg.textContent = 'Select jail and enter IP.';
+      setStatusMessage(msg, 'Select jail and enter IP.', 'warning');
       return;
     }
     if (await confirmFail2banUnban(document.getElementById('btn-f2b-unban'), jail, ip) && ipEl.value.trim() === ip) ipEl.value = '';
