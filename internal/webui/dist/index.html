@@ -75,12 +75,16 @@
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
+    .form-subheading { margin: 0.9rem 0 0.3rem; }
+    .summary-heading { margin: 0.3rem 0; }
     .section-gap { margin-top: var(--space-3); }
     .section-gap-sm { margin-top: var(--space-2); }
     .section-gap-lg { margin-top: var(--space-4); }
     .section-gap-xl { margin-top: var(--space-6); }
     .section-gap-bottom { margin-bottom: var(--space-3); }
     .table-scroll--compact { margin-top: 0.35rem; }
+    .msg--form { margin: var(--space-2) 0 0; }
+    .msg--form-compact { margin: 0.35rem 0 0; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }
@@ -990,7 +994,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-waf-security-save">Save WAF toggle</button></div>
           </div>
-          <p id="waf-security-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
+          <p id="waf-security-msg" role="status" class="msg msg--form"></p>
         </div>
 
         <div class="panel panel--wide">
@@ -1005,7 +1009,7 @@
               <label class="form-check" for="edge-http3"><input id="edge-http3" type="checkbox" aria-describedby="edge-http3-hint edge-network-msg" /> <span>HTTP/3 (QUIC on <code>UDP 443</code>, advertised with <code>Alt-Svc</code>)</span></label>
               <span class="field-hint" id="edge-http3-hint">Open <code>udp dport 443</code> in <a href="#network">Network → Firewall</a> first; browsers fall back to HTTP/2 when UDP is blocked.</span>
             </div>
-            <h4 style="margin:0.9rem 0 0.3rem">Response headers</h4>
+            <h4 class="form-subheading">Response headers</h4>
             <div class="form-field">
               <label class="form-check" for="edge-security-headers"><input id="edge-security-headers" type="checkbox" checked aria-describedby="edge-security-headers-hint edge-network-msg" /> <span>Add standard security response headers</span></label>
               <span class="field-hint" id="edge-security-headers-hint">Add <code>X-Content-Type-Options: nosniff</code> and <code>Referrer-Policy: strict-origin-when-cross-origin</code> when the backend did not, and remove <code>Server</code> / <code>X-Powered-By</code>.</span>
@@ -1014,7 +1018,7 @@
               <label class="form-check" for="edge-hsts-subdomains"><input id="edge-hsts-subdomains" type="checkbox" aria-describedby="edge-hsts-subdomains-hint edge-network-msg" /> <span>HSTS <code>includeSubDomains</code></span></label>
               <span class="field-hint" id="edge-hsts-subdomains-hint">Browsers will then refuse plain HTTP on every subdomain of a published host, for six months.</span>
             </div>
-            <h4 style="margin:0.9rem 0 0.3rem">Real client IP behind a proxy</h4>
+            <h4 class="form-subheading">Real client IP behind a proxy</h4>
             <div class="form-field">
               <label for="edge-trusted-proxies">Trusted proxies (IP or CIDR, one per line)</label>
               <textarea id="edge-trusted-proxies" class="mono-input" rows="4" placeholder="173.245.48.0/20" autocapitalize="none" spellcheck="false" aria-describedby="edge-trusted-proxies-hint edge-network-msg"></textarea>
@@ -1048,7 +1052,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-edge-network-save">Save edge network</button></div>
           </div>
-          <p id="edge-network-msg" role="status" class="msg" style="margin:0.5rem 0 0"></p>
+          <p id="edge-network-msg" role="status" class="msg msg--form"></p>
         </div>
 
         <h3>IP Blacklist</h3>
@@ -1086,7 +1090,7 @@
             </div>
             <div class="form-actions"><button type="button" id="btn-ipbl-fetch-cidrs-save">Save trusted CIDRs</button></div>
           </div>
-          <p id="ipbl-fetch-cidrs-msg" role="status" class="msg" style="margin:0.35rem 0 0"></p>
+          <p id="ipbl-fetch-cidrs-msg" role="status" class="msg msg--form-compact"></p>
         </div>
 
         <h3>IP Allowlist</h3>
@@ -1202,7 +1206,7 @@
           </div>
           <div class="form-actions"><button type="button" id="btn-geoip-settings-save">Save GeoIP settings</button></div>
         </div>
-        <p id="security-geo-msg" role="status" class="msg msg--reserved" style="margin:0.35rem 0 0"></p>
+        <p id="security-geo-msg" role="status" class="msg msg--reserved msg--form-compact"></p>
         <h4>Lookup test</h4>
         <div class="form-stack">
           <div class="form-field">
@@ -1749,9 +1753,9 @@
           </div>
           <p id="blocked-err" class="msg msg--reserved" role="status"></p>
           <div class="row row--start" style="gap:1.5rem">
-            <div><h4 style="margin:0.3rem 0">By rule</h4><table><tbody id="blocked-rules"></tbody></table></div>
-            <div><h4 style="margin:0.3rem 0">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
-            <div><h4 style="margin:0.3rem 0">Top hosts</h4><table><tbody id="blocked-hosts"></tbody></table></div>
+            <div><h4 class="summary-heading">By rule</h4><table><tbody id="blocked-rules"></tbody></table></div>
+            <div><h4 class="summary-heading">Top clients</h4><table><tbody id="blocked-ips"></tbody></table></div>
+            <div><h4 class="summary-heading">Top hosts</h4><table><tbody id="blocked-hosts"></tbody></table></div>
           </div>
           <table class="section-gap">
             <thead>

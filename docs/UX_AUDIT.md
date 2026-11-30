@@ -205,6 +205,7 @@ consistent with the audit log.
 | UX-2ad Small section gap class — **done** | F9 replaces five inline 0.5rem top margins with `section-gap-sm`; shorthand margins that reset other sides remain unchanged | small-section-gap contract, application/System behavior tests, webui tests, `go vet` — all green |
 | UX-2ae Large section gap classes — **done** | F9 replaces three 1rem margins and the 1.5rem Dashboard overview margin with `section-gap-lg` and `section-gap-xl`, using existing spacing tokens | large-section-gap contract, webui tests, `go vet` — all green |
 | UX-2af Residual block spacing classes — **done** | F9 replaces the Users table 0.35rem top margin with `table-scroll--compact` and the shared 0.75rem bottom margins in System and Settings with `section-gap-bottom` | residual-block-spacing contract, webui tests, `go vet` — all green |
+| UX-2ag Shorthand margin classes — **done** | F9 moves nine repeated Security and Events/Audit shorthand margins into `msg--form`, `msg--form-compact`, `form-subheading` and `summary-heading`, preserving every margin side | shorthand-margin contract, webui tests, `go vet` — all green |
 | UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |

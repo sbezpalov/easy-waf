@@ -27,12 +27,16 @@
     .panel--spaced { margin-top: var(--space-4); }
     .panel--scroll { overflow-x: auto; }
     .subsection-heading { margin-top: 1.25rem; }
+    .form-subheading { margin: 0.9rem 0 0.3rem; }
+    .summary-heading { margin: 0.3rem 0; }
     .section-gap { margin-top: var(--space-3); }
     .section-gap-sm { margin-top: var(--space-2); }
     .section-gap-lg { margin-top: var(--space-4); }
     .section-gap-xl { margin-top: var(--space-6); }
     .section-gap-bottom { margin-bottom: var(--space-3); }
     .table-scroll--compact { margin-top: 0.35rem; }
+    .msg--form { margin: var(--space-2) 0 0; }
+    .msg--form-compact { margin: 0.35rem 0 0; }
     .warn { color: #d29922; }
     .err { color: #f85149; }
     .msg[data-state="success"] { color: var(--color-success); }

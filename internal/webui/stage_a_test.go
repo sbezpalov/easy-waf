@@ -568,6 +568,43 @@ func TestStageAResidualBlockSpacingUsesClasses(t *testing.T) {
 	}
 }
 
+func TestStageAShorthandMarginsUseNamedClasses(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`.msg--form { margin: var(--space-2) 0 0; }`,
+		`.msg--form-compact { margin: 0.35rem 0 0; }`,
+		`.form-subheading { margin: 0.9rem 0 0.3rem; }`,
+		`.summary-heading { margin: 0.3rem 0; }`,
+		`id="waf-security-msg" role="status" class="msg msg--form"`,
+		`id="edge-network-msg" role="status" class="msg msg--form"`,
+		`id="ipbl-fetch-cidrs-msg" role="status" class="msg msg--form-compact"`,
+		`id="security-geo-msg" role="status" class="msg msg--reserved msg--form-compact"`,
+		`<h4 class="form-subheading">Response headers</h4>`,
+		`<h4 class="form-subheading">Real client IP behind a proxy</h4>`,
+		`<h4 class="summary-heading">By rule</h4>`,
+		`<h4 class="summary-heading">Top clients</h4>`,
+		`<h4 class="summary-heading">Top hosts</h4>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("shorthand-margin class contract missing %q", want)
+		}
+	}
+	for _, inline := range []string{
+		`style="margin:0.5rem 0 0"`,
+		`style="margin:0.35rem 0 0"`,
+		`style="margin:0.9rem 0 0.3rem"`,
+		`style="margin:0.3rem 0"`,
+	} {
+		if strings.Contains(html, inline) {
+			t.Errorf("element still uses inline shorthand margin %q", inline)
+		}
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }
