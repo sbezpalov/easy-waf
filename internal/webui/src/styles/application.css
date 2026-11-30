@@ -25,6 +25,7 @@
     .msg[data-state="info"] { color: var(--color-info); }
     .msg[data-state="warning"] { color: var(--color-warning); }
     .msg[data-state="error"] { color: var(--color-danger); }
+    .net-overview { color: var(--color-text); }
     .disk-bar-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 0.25rem; }
     .disk-bar-fill { height: 100%; background: #3fb950; border-radius: 4px; transition: width 0.2s; }
     .disk-bar-fill.warn { background: #d29922; }

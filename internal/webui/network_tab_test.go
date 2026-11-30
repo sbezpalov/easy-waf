@@ -50,7 +50,8 @@ const firewall = {managed_ruleset: 'FIREWALL-RULES'};
 const api = {net, firewall, failNet: false, failFirewall: false, absentNetplan: false};
 const makeNode = tag => ({tagName: tag, style: {}, dataset: {}, attrs: {},
   textContent: '', value: '', defaultValue: '', disabled: false, hidden: false,
-  setAttribute(n, v) {this.attrs[n] = v}, removeAttribute(n) {delete this.attrs[n]}});
+  setAttribute(n, v) {this.attrs[n] = v}, removeAttribute(n) {delete this.attrs[n]},
+  getAttribute(n) {return this.attrs[n]}});
 const el = id => elements[id] ||= makeNode('div');
 const context = {
   hostRollback,
@@ -74,6 +75,9 @@ const context = {
   document: {getElementById: id => el(id), createElement: makeNode},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, regionEnd), context);
 
 async function run() {
@@ -84,11 +88,14 @@ async function run() {
   assert.ok(overview.includes('Interface ens18: up'), 'link line renders');
   assert.ok(overview.includes('ens18 inet 192.168.1.2/24'), 'address line renders');
   assert.ok(overview.includes('Route: default via 192.168.1.1 dev ens18'), 'route line renders');
+  assert.equal(el('net-overview').getAttribute('data-state'), undefined);
   assert.equal(el('net-netplan-yaml').value, 'NETPLAN-YAML', 'managed netplan fills the editor');
   assert.equal(el('net-netplan-yaml').defaultValue, 'NETPLAN-YAML');
   assert.equal(el('net-netplan-source').textContent, '');
+  assert.equal(el('net-netplan-source').getAttribute('data-state'), undefined);
   assert.equal(el('net-firewall-rules').value, 'FIREWALL-RULES', 'managed ruleset fills the editor');
   assert.equal(el('net-firewall-load-status').textContent, '');
+  assert.equal(el('net-firewall-load-status').getAttribute('data-state'), undefined);
   assert.deepEqual(updates, ['update'], 'apply buttons refreshed after the load');
 
   api.absentNetplan = true;
@@ -96,6 +103,7 @@ async function run() {
   await context.loadNetworkTab();
   assert.equal(el('net-netplan-source').textContent,
     'The managed file does not exist yet. Applying creates it.');
+  assert.equal(el('net-netplan-source').getAttribute('data-state'), 'info');
   api.absentNetplan = false;
   api.net = net;
 
@@ -103,18 +111,24 @@ async function run() {
   await context.loadNetworkTab();
   assert.equal(el('net-overview').textContent,
     'Network configuration could not be loaded. api-msg:400');
+  assert.equal(el('net-overview').getAttribute('data-state'), 'error');
+  assert.equal(el('net-overview').getAttribute('role'), 'alert');
   api.failNet = false;
 
   api.failFirewall = true;
   await context.loadNetworkTab();
   assert.equal(el('net-firewall-load-status').textContent,
     'Firewall configuration could not be loaded. api-msg:400');
+  assert.equal(el('net-firewall-load-status').getAttribute('data-state'), 'error');
+  assert.equal(el('net-firewall-load-status').getAttribute('role'), 'alert');
   api.failFirewall = false;
 
   api.firewall = {};
   await context.loadNetworkTab();
   assert.equal(el('net-firewall-load-status').textContent,
     'The current managed firewall file could not be read. The editor may show an earlier configuration.');
+  assert.equal(el('net-firewall-load-status').getAttribute('data-state'), 'warning');
+  assert.equal(el('net-firewall-load-status').getAttribute('role'), 'status');
   api.firewall = firewall;
 
   hostRollback.kind = 'netplan';

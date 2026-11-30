@@ -45,7 +45,7 @@
       editor.value = editor.defaultValue = '';
     }
     for (const id of ['net-overview', 'net-netplan-msg', 'net-netplan-source', 'net-firewall-msg', 'net-firewall-load-status']) {
-      document.getElementById(id).textContent = '';
+      setStatusMessage(document.getElementById(id), '');
     }
   }
 
@@ -55,7 +55,8 @@
     const dirty = editor.value !== editor.defaultValue;
     if (!dirty) editor.value = saved;
     if (dirty && editor.value !== saved && editor.defaultValue !== saved) {
-      document.getElementById(messageId).textContent = 'The host configuration changed. Your edits are still in the editor. Review them before applying.';
+      setStatusMessage(document.getElementById(messageId),
+        'The host configuration changed. Your edits are still in the editor. Review them before applying.', 'warning');
     }
     editor.defaultValue = saved;
   }
@@ -63,10 +64,10 @@
   async function loadNetworkTab(options = {}) {
     const generation = ++networkLoadGeneration;
     const ovBox = document.getElementById('net-overview');
-    if (ovBox) ovBox.textContent = 'Loading…';
     const pendingTask = options.skipRollbackStatus ? Promise.resolve() : refreshHostRollbackStatus(false);
     const firewallStatus = document.getElementById('net-firewall-load-status');
     async function loadSection(path, label, status, render) {
+      setStatusMessage(status, 'Loading ' + label.toLowerCase() + '…', 'info');
       try {
         const response = await fetch(path, { headers: hdr(), cache: 'no-store' });
         if (!response.ok) throw new Error(await apiMessage(response));
@@ -74,29 +75,33 @@
         if (generation === networkLoadGeneration) render(data);
       } catch (err) {
         if (generation === networkLoadGeneration) {
-          status.textContent = label + ' could not be loaded.' + (err.message ? ' ' + err.message : '');
+          setStatusMessage(status, label + ' could not be loaded.' + (err.message ? ' ' + err.message : ''), 'error');
         }
       }
     }
     await Promise.all([
       loadSection('/api/v1/host/network', 'Network configuration', ovBox, ov => {
-        ovBox.textContent = formatNetOverview(ov);
+        setStatusMessage(ovBox, formatNetOverview(ov));
+        // The overview is regular content, not an informational status message.
+        ovBox.removeAttribute('data-state');
         const file = findEasyWafNetplan(ov.netplan_files);
         const source = document.getElementById('net-netplan-source');
         if (typeof file?.content === 'string' || ov.managed_netplan_state === 'absent') {
           refreshNetworkEditor('net-netplan-yaml', file?.content ?? '', 'net-netplan-msg');
-          source.textContent = file ? '' : 'The managed file does not exist yet. Applying creates it.';
+          setStatusMessage(source, file ? '' : 'The managed file does not exist yet. Applying creates it.', 'info');
         } else {
-          source.textContent = 'The current managed file could not be read. Applying will write the editor contents to the managed file.';
+          setStatusMessage(source,
+            'The current managed file could not be read. Applying will write the editor contents to the managed file.', 'warning');
         }
       }),
       loadSection('/api/v1/host/firewall', 'Firewall configuration', firewallStatus, fw => {
         if (typeof fw.managed_ruleset !== 'string') {
-          firewallStatus.textContent = 'The current managed firewall file could not be read. The editor may show an earlier configuration.';
+          setStatusMessage(firewallStatus,
+            'The current managed firewall file could not be read. The editor may show an earlier configuration.', 'warning');
           return;
         }
         refreshNetworkEditor('net-firewall-rules', fw.managed_ruleset, 'net-firewall-msg');
-        firewallStatus.textContent = '';
+        setStatusMessage(firewallStatus, '');
       }),
       pendingTask
     ]);

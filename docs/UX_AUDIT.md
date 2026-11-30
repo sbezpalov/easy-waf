@@ -162,6 +162,7 @@ consistent with the audit log.
 | UX-1j General settings feedback — **done** | F2 shared settings loading, Prometheus, Zabbix firewall and notification saves use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1k Power and host rollback feedback — **done** | F2 reboot/shutdown and shared Netplan/firewall apply outcomes use semantic colors and live-region roles; pending confirmation remains a warning | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1l APT feedback — **done** | F2 package checks, upgrades, cleanup, reconnection and interrupted streams distinguish progress, success, uncertain outcomes and confirmed errors | `go generate`, webui node behavior tests, `go vet` — all green |
+| UX-1m Network feedback — **done** | F2 network and managed firewall loading, unreadable configuration and editor conflicts use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1 feedback semantics — **in progress** | F2 remaining modules, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |

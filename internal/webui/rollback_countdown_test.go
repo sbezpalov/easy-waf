@@ -166,9 +166,13 @@ context.saveHostRollbackCapability(capability);
   const rule = element('zabbix-firewall-status');
   await context.loadZabbixFirewallStatus();
   assert.equal(rule.textContent, 'Managed Zabbix rule: unavailable.');
+  assert.equal(rule['data-state'], 'error');
+  assert.equal(rule.role, 'alert');
   firewall = {zabbix_agent_rule: true};
   await context.loadZabbixFirewallStatus();
   assert.equal(rule.textContent, 'Managed Zabbix rule: present.');
+  assert.equal(rule['data-state'], 'info');
+  assert.equal(rule.role, 'status');
   const firewallCapability = {...capability, kind: 'firewall', expires_at: new Date(now + 90000).toISOString()};
   const pendingFirewall = {kind: 'firewall', operation_id: operationID, phase: 'pending',
     expires_at: firewallCapability.expires_at, confirmable: true};
@@ -176,6 +180,7 @@ context.saveHostRollbackCapability(capability);
   firewall = {zabbix_agent_rule: false};
   await context.refreshHostRollbackStatus(true);
   assert.equal(rule.textContent, 'Managed Zabbix rule: absent.', 'rule status did not reload after rollback');
+  assert.equal(rule['data-state'], 'info');
 
   context.showHostRollbackBanner(pendingFirewall, firewallCapability);
   firewall = {zabbix_agent_rule: true};
@@ -188,8 +193,11 @@ context.saveHostRollbackCapability(capability);
   assert.ok(networkStart >= 0 && networkEnd > networkStart, 'network loader not found');
   const editor = {value: '', defaultValue: ''};
   const netplanEditor = {value: '', defaultValue: ''};
+  const networkNode = () => ({textContent: '', style: {},
+    setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}});
   const networkElements = {'net-firewall-rules': editor, 'net-netplan-yaml': netplanEditor,
-    'net-firewall-msg': {}, 'net-firewall-load-status': {}, 'net-netplan-msg': {}, 'net-netplan-source': {}, 'net-overview': {style: {}}};
+    'net-firewall-msg': networkNode(), 'net-firewall-load-status': networkNode(),
+    'net-netplan-msg': networkNode(), 'net-netplan-source': networkNode(), 'net-overview': networkNode()};
   const snapshot = {managed_ruleset: 'managed file', ruleset: 'all kernel tables'};
   const network = {managed_netplan_state: 'absent', netplan_files: [
     {path: '/etc/netplan/50-cloud-init.yaml', content: 'installer configuration'},
@@ -197,6 +205,7 @@ context.saveHostRollbackCapability(capability);
   ]};
   const networkContext = {
     document: {getElementById: id => networkElements[id]},
+    setStatusMessage: context.setStatusMessage,
     hdr: () => ({}), updateHostRollbackApplyButtons: () => {},
     fetch: async path => ({ok: true, json: async () => path === '/api/v1/host/firewall' ? snapshot : network})
   };
@@ -207,9 +216,11 @@ context.saveHostRollbackCapability(capability);
   assert.equal(editor.value, snapshot.managed_ruleset);
   assert.equal(netplanEditor.value, '');
   assert.match(networkElements['net-netplan-source'].textContent, /does not exist/);
+  assert.equal(networkElements['net-netplan-source']['data-state'], 'info');
   network.managed_netplan_state = 'unavailable';
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
   assert.match(networkElements['net-netplan-source'].textContent, /could not be read/);
+  assert.equal(networkElements['net-netplan-source']['data-state'], 'warning');
   network.netplan_files.push({path: '/etc/netplan/99-easy-waf.yaml', content: 'managed netplan'});
   network.managed_netplan_state = 'readable';
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
@@ -222,16 +233,19 @@ context.saveHostRollbackCapability(capability);
   assert.equal(editor.value, 'firewall draft');
   assert.equal(editor.defaultValue, 'changed on host');
   assert.match(networkElements['net-firewall-msg'].textContent, /host configuration changed/);
+  assert.equal(networkElements['net-firewall-msg']['data-state'], 'warning');
   editor.value = editor.defaultValue;
   delete snapshot.managed_ruleset;
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
   assert.equal(editor.value, 'changed on host', 'unavailable file erased the previous configuration');
   assert.equal(editor.defaultValue, 'changed on host');
   assert.match(networkElements['net-firewall-load-status'].textContent, /could not be read/);
+  assert.equal(networkElements['net-firewall-load-status']['data-state'], 'warning');
   snapshot.managed_ruleset = '';
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
   assert.equal(editor.value, '', 'a readable empty file should clear a clean editor');
   assert.equal(networkElements['net-firewall-load-status'].textContent, '');
+  assert.equal(networkElements['net-firewall-load-status']['data-state'], undefined);
   const normalFetch = networkContext.fetch;
   editor.value = 'unsaved firewall rules';
   networkContext.fetch = async path => {
@@ -241,12 +255,15 @@ context.saveHostRollbackCapability(capability);
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
   assert.match(networkElements['net-overview'].textContent, /default via fe80::1 dev eth0/);
   assert.match(networkElements['net-firewall-load-status'].textContent, /Firewall configuration could not be loaded/);
+  assert.equal(networkElements['net-firewall-load-status']['data-state'], 'error');
+  assert.equal(networkElements['net-firewall-load-status'].role, 'alert');
   assert.equal(editor.value, 'unsaved firewall rules');
   networkContext.fetch = async path => path.endsWith('/network')
     ? {ok: true, json: async () => { throw new SyntaxError('Invalid JSON'); }} : normalFetch(path);
   snapshot.managed_ruleset = 'recovered firewall';
   await networkContext.loadNetworkTab({skipRollbackStatus: true});
   assert.match(networkElements['net-overview'].textContent, /Network configuration could not be loaded/);
+  assert.equal(networkElements['net-overview']['data-state'], 'error');
   assert.equal(editor.defaultValue, 'recovered firewall');
   assert.equal(editor.value, 'unsaved firewall rules');
   assert.equal(networkElements['net-firewall-load-status'].textContent, '');

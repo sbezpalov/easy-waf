@@ -73,17 +73,21 @@
     const status = document.getElementById('zabbix-firewall-status');
     const read = ++zabbixFirewallRead;
     if (currentRole !== 'admin') {
-      status.textContent = 'Administrator access is required to read the managed Zabbix rule.';
+      setStatusMessage(status, 'Administrator access is required to read the managed Zabbix rule.', 'warning');
       return;
     }
+    setStatusMessage(status, 'Loading managed Zabbix rule…', 'info');
     let rule;
     try {
       const response = await fetch('/api/v1/host/firewall', { headers: hdr(), cache: 'no-store' });
       if (response.ok) rule = (await response.json()).zabbix_agent_rule;
     } catch (_) { /* report unavailable */ }
     if (read !== zabbixFirewallRead || currentRole !== 'admin') return;
-    status.textContent = rule === true ? 'Managed Zabbix rule: present.'
-      : rule === false ? 'Managed Zabbix rule: absent.' : 'Managed Zabbix rule: unavailable.';
+    if (rule === true || rule === false) {
+      setStatusMessage(status, rule ? 'Managed Zabbix rule: present.' : 'Managed Zabbix rule: absent.', 'info');
+    } else {
+      setStatusMessage(status, 'Managed Zabbix rule: unavailable.', 'error');
+    }
   }
 
   function loadSettingsTab() {
