@@ -49,18 +49,28 @@
 
   async function loadUsersTable() {
     const box = document.getElementById('users-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/host/users', { headers: hdr() });
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, j;
+    try {
+      r = await fetch('/api/v1/host/users', { headers: hdr() });
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      j = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load local users. Use Refresh to retry.' });
+      return false;
     }
-    const j = await r.json().catch(() => ({}));
-    const list = Array.isArray(j.users) ? j.users : [];
+    if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.users)) {
+      tableState(box, 'error', { message: 'The local users API returned an invalid response.' });
+      return false;
+    }
+    const list = j.users;
     if (!list.length) {
       tableState(box, 'empty', { message: 'No local users found.' });
-      return;
+      return true;
     }
     list.sort((a, b) => String(a.username).localeCompare(String(b.username)));
     const rows = list.map((u) => {
@@ -90,6 +100,7 @@
     box.querySelectorAll('.users-del').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, () => deleteHostUser(btn.getAttribute('data-user')));
     });
+    return true;
   }
 
   async function editUserSSHKeys(username) {
@@ -145,11 +156,18 @@
     await loadUsersTable();
   }
 
-  function loadUsersTab() {
-    void loadUsersTable();
+  async function loadUsersTab() {
+    const freshness = document.getElementById('users-loaded-at');
+    freshness.textContent = 'Loading…';
+    const loads = [loadUsersTable()];
+    if (!document.body.classList.contains('role-viewer')) loads.push(loadPanelUsers());
+    const results = await Promise.all(loads);
+    const loaded = results.filter(result => result === true).length;
+    freshness.textContent = loaded === results.length ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded > 0 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
   }
 
-  document.getElementById('btn-users-refresh').onclick = () => loadUsersTable();
+  document.getElementById('btn-users-refresh').onclick = () => loadUsersTab();
 
   document.getElementById('btn-users-create').onclick = async () => {
     const input = document.getElementById('users-new-name');

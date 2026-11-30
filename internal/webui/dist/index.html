@@ -1303,7 +1303,16 @@
       </div>
 
       <div id="tab-users" class="tab-panel">
-        <h2><span aria-hidden="true">☺ </span>Users</h2>
+        <div class="page-header">
+          <div>
+            <h2>Users</h2>
+            <p>Manage panel access, local UNIX accounts and SSH authorized keys.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="users-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-users-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <div class="panel admin-only" style="max-width:100%">
           <h3>Panel users</h3>
           <p class="dash-note" style="margin-top:0">Who can sign in to this panel. <b>Admin</b> can change everything; <b>viewer</b> sees the panel read-only (no host management, no diagnostics bundle). New users and password resets get a temporary password, shown once, that must be changed at first sign-in.</p>
@@ -1324,7 +1333,6 @@
               <input id="users-new-name" type="text" autocomplete="off" placeholder="alice" pattern="[a-z_][a-z0-9_-]*" style="min-width:10rem" />
             </label>
             <button type="button" id="btn-users-create">Create user</button>
-            <button type="button" class="secondary" id="btn-users-refresh">Refresh</button>
           </div>
           <p id="users-msg" class="msg" style="min-height:1rem"></p>
           <div id="users-table" class="table-scroll" style="margin-top:0.35rem"></div>
@@ -2290,28 +2298,28 @@
 
   async function loadPanelUsers() {
     const box = document.getElementById('pu-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading', {message: 'Loading panel users…'});
     let r;
     try {
       r = await fetch('/api/v1/panel-users', { headers: hdr() });
     } catch (_) {
       tableState(box, 'error', {message: 'Could not load panel users. Try again.'});
-      return;
+      return false;
     }
     if (!r.ok) {
       tableState(box, 'error', {message: await apiMessage(r)});
-      return;
+      return false;
     }
     const raw = await r.json().catch(() => null);
     if (!Array.isArray(raw)) {
       tableState(box, 'error', {message: 'The panel users API returned an invalid response.'});
-      return;
+      return false;
     }
     const list = raw;
     if (!list.length) {
       tableState(box, 'empty', {message: 'No panel users found.'});
-      return;
+      return true;
     }
     box.innerHTML = '<table><thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map((u) => '<tr><td>' + esc(u.username) + '</td><td><select name="panel_user_role" class="pu-role" aria-label="Role for ' + esc(u.username) + '" data-user="' + esc(u.username) + '">' +
@@ -2371,6 +2379,7 @@
         document.getElementById('btn-pu-create').focus();
       });
     });
+    return true;
   }
 
   let totpGeneration = 0;
@@ -2561,8 +2570,7 @@
         loadNetworkTab();
         break;
       case 'users':
-        if (!document.body.classList.contains('role-viewer')) loadPanelUsers();
-        loadUsersTab();
+        void loadUsersTab();
         break;
       case 'config':
         void loadEdgeChanges();
@@ -2714,7 +2722,7 @@
 
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
-    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh',
+    'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
@@ -6446,18 +6454,28 @@
 
   async function loadUsersTable() {
     const box = document.getElementById('users-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/host/users', { headers: hdr() });
-    if (!r.ok) {
-      tableState(box, 'error', { message: await apiMessage(r) });
-      return;
+    let r, j;
+    try {
+      r = await fetch('/api/v1/host/users', { headers: hdr() });
+      if (!r.ok) {
+        tableState(box, 'error', { message: await apiMessage(r) });
+        return false;
+      }
+      j = await r.json();
+    } catch (_) {
+      tableState(box, 'error', { message: 'Could not load local users. Use Refresh to retry.' });
+      return false;
     }
-    const j = await r.json().catch(() => ({}));
-    const list = Array.isArray(j.users) ? j.users : [];
+    if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.users)) {
+      tableState(box, 'error', { message: 'The local users API returned an invalid response.' });
+      return false;
+    }
+    const list = j.users;
     if (!list.length) {
       tableState(box, 'empty', { message: 'No local users found.' });
-      return;
+      return true;
     }
     list.sort((a, b) => String(a.username).localeCompare(String(b.username)));
     const rows = list.map((u) => {
@@ -6487,6 +6505,7 @@
     box.querySelectorAll('.users-del').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, () => deleteHostUser(btn.getAttribute('data-user')));
     });
+    return true;
   }
 
   async function editUserSSHKeys(username) {
@@ -6542,11 +6561,18 @@
     await loadUsersTable();
   }
 
-  function loadUsersTab() {
-    void loadUsersTable();
+  async function loadUsersTab() {
+    const freshness = document.getElementById('users-loaded-at');
+    freshness.textContent = 'Loading…';
+    const loads = [loadUsersTable()];
+    if (!document.body.classList.contains('role-viewer')) loads.push(loadPanelUsers());
+    const results = await Promise.all(loads);
+    const loaded = results.filter(result => result === true).length;
+    freshness.textContent = loaded === results.length ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loaded > 0 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
   }
 
-  document.getElementById('btn-users-refresh').onclick = () => loadUsersTable();
+  document.getElementById('btn-users-refresh').onclick = () => loadUsersTab();
 
   document.getElementById('btn-users-create').onclick = async () => {
     const input = document.getElementById('users-new-name');

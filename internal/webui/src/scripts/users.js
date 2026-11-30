@@ -1,27 +1,27 @@
   async function loadPanelUsers() {
     const box = document.getElementById('pu-table');
-    if (!box) return;
+    if (!box) return false;
     tableState(box, 'loading', {message: 'Loading panel users…'});
     let r;
     try {
       r = await fetch('/api/v1/panel-users', { headers: hdr() });
     } catch (_) {
       tableState(box, 'error', {message: 'Could not load panel users. Try again.'});
-      return;
+      return false;
     }
     if (!r.ok) {
       tableState(box, 'error', {message: await apiMessage(r)});
-      return;
+      return false;
     }
     const raw = await r.json().catch(() => null);
     if (!Array.isArray(raw)) {
       tableState(box, 'error', {message: 'The panel users API returned an invalid response.'});
-      return;
+      return false;
     }
     const list = raw;
     if (!list.length) {
       tableState(box, 'empty', {message: 'No panel users found.'});
-      return;
+      return true;
     }
     box.innerHTML = '<table><thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map((u) => '<tr><td>' + esc(u.username) + '</td><td><select name="panel_user_role" class="pu-role" aria-label="Role for ' + esc(u.username) + '" data-user="' + esc(u.username) + '">' +
@@ -81,5 +81,6 @@
         document.getElementById('btn-pu-create').focus();
       });
     });
+    return true;
   }
 

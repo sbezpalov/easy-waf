@@ -40,6 +40,7 @@ const elements = {};
 const states = [], requests = [], confirms = [], toasts = [], modals = [];
 let confirmResult = true;
 let dialogHarness = null;
+let viewer = false, panelUsersResult = true, panelUserLoads = 0;
 let responder = async () => ({ok: true, status: 200, json: async () => null, text: async () => ''});
 const makeBtn = cls => ({className: cls, onclick: null, getAttribute: n => n === 'data-user' ? 'sergey' : null});
 const sshButtons = [makeBtn('users-ssh')];
@@ -61,12 +62,15 @@ const context = {
       dialogHarness = {ta, actions, opts};
     });
   },
-  document: {getElementById: id => el(id), createElement: makeNode},
+  document: {getElementById: id => el(id), createElement: makeNode,
+    body: {classList: {contains: name => name === 'role-viewer' && viewer}}},
   tableState: (b, state, opts) => states.push([state, opts && opts.message]),
   fetch: (url, opts = {}) => {requests.push({url, method: opts.method || 'GET', body: opts.body});
     return responder(url, opts.method || 'GET')},
   hdr: () => ({'X-Test': '1'}),
   apiMessage: async r => 'api-msg:' + r.status,
+  formatHostTime: value => 'T(' + value + ')',
+  loadPanelUsers: async () => {panelUserLoads++; return panelUsersResult},
   esc: s => String(s ?? ''),
   withFocusableBusy: (btn, fn) => fn(),
   withBusy: (btn, fn) => fn(),
@@ -193,6 +197,40 @@ async function run() {
   assert.equal(el('users-msg').textContent, 'api-msg:409');
   assert.equal(el('users-msg')['data-state'], 'error');
   assert.equal(el('users-msg').role, 'alert');
+
+  responder = async () => ({ok: true, status: 200, json: async () => users, text: async () => ''});
+  panelUsersResult = true;
+  panelUserLoads = 0;
+  const refresh = el('btn-users-refresh').onclick();
+  assert.equal(el('users-loaded-at').textContent, 'Loading…');
+  await refresh;
+  assert.match(el('users-loaded-at').textContent, /^Loaded at T\(/);
+  assert.equal(panelUserLoads, 1, 'admin refresh loads both user lists');
+
+  panelUsersResult = false;
+  await context.loadUsersTab();
+  assert.match(el('users-loaded-at').textContent, /^Partial data at T\(/);
+
+  viewer = true;
+  const adminOnlyLoads = panelUserLoads;
+  await context.loadUsersTab();
+  assert.match(el('users-loaded-at').textContent, /^Loaded at T\(/);
+  assert.equal(panelUserLoads, adminOnlyLoads, 'viewer refresh skips the hidden admin-only list');
+
+  viewer = false;
+  panelUsersResult = true;
+  responder = async () => {throw Error('offline')};
+  await context.loadUsersTab();
+  assert.match(el('users-loaded-at').textContent, /^Partial data at T\(/);
+  assert.deepEqual(states.at(-1), ['error', 'Could not load local users. Use Refresh to retry.']);
+
+  panelUsersResult = false;
+  await context.loadUsersTab();
+  assert.equal(el('users-loaded-at').textContent, 'Not loaded');
+
+  responder = async () => ({ok: true, status: 200, json: async () => ({}), text: async () => '{}'});
+  assert.equal(await context.loadUsersTable(), false);
+  assert.deepEqual(states.at(-1), ['error', 'The local users API returned an invalid response.']);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
