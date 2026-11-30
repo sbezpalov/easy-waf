@@ -785,6 +785,40 @@ func TestStageADashboardOperationsGrid(t *testing.T) {
 	}
 }
 
+func TestStageANumericTableCells(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	for _, want := range []string{
+		`th.numeric-cell, td.numeric-cell { text-align: right; font-variant-numeric: tabular-nums; }`,
+		`<th class="numeric-cell">Days left</th>`,
+		`'<td class="numeric-cell">' + (c.days_remaining == null`,
+		`<th class="numeric-cell">Status</th>`,
+		`'</code></td><td class="numeric-cell">' +` + "\n" + `      ev.status`,
+		`<th class="numeric-cell">HTTP status</th>`,
+		`'</td><td>' + matches + '</td><td class="numeric-cell">' + esc(String(event.status))`,
+		`<th class="numeric-cell">Sessions</th>`,
+		`esc(backend.health || 'Unknown') + '</td><td class="numeric-cell">' +`,
+		`<th class="numeric-cell">Banned</th>`,
+		`<td class="numeric-cell">' + ips.length`,
+		`<th class="numeric-cell">UID</th>`,
+		`<th class="numeric-cell">Keys</th>`,
+		`<td class="numeric-cell">${esc(u.uid || '—')}</td>`,
+		`<td class="numeric-cell">${esc(keyLabel)}</td>`,
+		`<th class="numeric-cell">ID</th>`,
+		`'<tr><td class="numeric-cell"><code>' + esc(id)`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("numeric table cell contract missing %q", want)
+		}
+	}
+	if got := strings.Count(html, `<td class="numeric-cell">' + c.count`); got != 3 {
+		t.Errorf("blocked summary numeric count cells = %d, want 3", got)
+	}
+}
+
 func TestStageAProgressiveDisclosure(t *testing.T) {
 	page, err := Assets.ReadFile("dist/index.html")
 	if err != nil {

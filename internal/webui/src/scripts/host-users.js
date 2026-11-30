@@ -81,17 +81,17 @@
         : `<button type="button" class="danger users-del" data-user="${esc(name)}">Delete</button>`;
       return `<tr>
         <td><code>${esc(name)}</code></td>
-        <td>${esc(u.uid || '—')}</td>
+        <td class="numeric-cell">${esc(u.uid || '—')}</td>
         <td><code>${esc(u.home || '—')}</code></td>
         <td><code>${esc(u.shell || '—')}</code></td>
-        <td>${esc(keyLabel)}</td>
+        <td class="numeric-cell">${esc(keyLabel)}</td>
         <td class="row row--tight">
           <button type="button" class="secondary users-ssh" data-user="${esc(name)}">SSH keys</button>
           ${delBtn}
         </td>
       </tr>`;
     }).join('');
-    box.innerHTML = `<table><thead><tr><th>User</th><th>UID</th><th>Home</th><th>Shell</th><th>Keys</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+    box.innerHTML = `<table><thead><tr><th>User</th><th class="numeric-cell">UID</th><th>Home</th><th>Shell</th><th class="numeric-cell">Keys</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('.users-ssh').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, () => editUserSSHKeys(btn.getAttribute('data-user')));
     });

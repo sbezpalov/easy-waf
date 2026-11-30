@@ -57,10 +57,10 @@
             esc(jail.name) + '" data-ip="' + esc(ip) + '">Unban</button>'
           ).join('<br />')
         : '<span class="dash-note">none</span>';
-      return '<tr><td><code>' + esc(jail.name) + '</code></td><td>' + ips.length + '</td><td>' + ipCells + '</td></tr>';
+      return '<tr><td><code>' + esc(jail.name) + '</code></td><td class="numeric-cell">' + ips.length + '</td><td>' + ipCells + '</td></tr>';
     }).join('');
     wrap.innerHTML =
-      '<table><thead><tr><th>Jail</th><th>Banned</th><th>IPs</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      '<table><thead><tr><th>Jail</th><th class="numeric-cell">Banned</th><th>IPs</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   document.getElementById('btn-f2b-refresh').onclick = () => { void loadFail2banOverview(); };

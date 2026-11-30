@@ -377,7 +377,7 @@
         '<td><code>' + esc(c.mode || '') + '</code></td>' +
         '<td>' + certStatusPillHTML(c.status || '', certFailedTitle(c)) + '</td>' +
         '<td><code>' + esc(formatHostTime(c.not_after)) + '</code></td>' +
-        '<td>' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
+        '<td class="numeric-cell">' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
         '<td class="row row--table-actions">' + actions.join(' ') + '</td>';
       tbody.appendChild(tr);
       tr.querySelectorAll('[data-cert-action]').forEach(button => {
@@ -656,16 +656,16 @@
       (events.length < sum.total ? '. Showing the latest ' + events.length + '.' : '');
     const rows = (list, fmt) => (list || []).map(fmt).join('') || '<tr><td class="dash-note">—</td></tr>';
     ruleRows.innerHTML = rows(sum.by_rule, (c) =>
-      '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td>' + c.count + '</td></tr>');
+      '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
     ipRows.innerHTML = rows(sum.top_ips, (c) =>
-      '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td>' + c.count +
+      '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td class="numeric-cell">' + c.count +
       '</td><td><button type="button" class="secondary" data-block-ip="' + esc(c.key) + '">Blacklist</button></td></tr>');
     hostRows.innerHTML = rows(sum.top_hosts, (c) =>
-      '<tr><td>' + esc(c.key) + '</td><td>' + c.count + '</td></tr>');
+      '<tr><td>' + esc(c.key) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
     const empty = data.truncated ? 'No blocked requests in the available journal sample.' : 'Nothing blocked in this period.';
     tbody.innerHTML = events.map((ev) =>
       '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
-      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td>' +
+      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td class="numeric-cell">' +
       ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
     if (!events.length) showState('empty', empty);
     return true;
@@ -700,7 +700,7 @@
       tbody.innerHTML = data.events.map((event) => {
         const matches = event.matches.map((match) => esc(match.id) + ' (' + esc(match.action) + ')').join(', ');
         return '<tr><td>' + esc(formatHostTime(event.time)) + '</td><td>' + esc(event.host) +
-          '</td><td>' + matches + '</td><td>' + esc(String(event.status)) + '</td></tr>';
+          '</td><td>' + matches + '</td><td class="numeric-cell">' + esc(String(event.status)) + '</td></tr>';
       }).join('');
       if (data.events.length === 0) {
         const message = data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.';
@@ -1008,11 +1008,11 @@
           const backendTone = backendStatus.toUpperCase().startsWith('UP') ? 'success' : (backendStatus ? 'warning' : 'unknown');
           return '<tr><td><code>' + esc(backend.name || '') + '</code></td><td>' +
             statusBadge(backendStatus || 'Unknown', backendTone) + '</td><td>' +
-            esc(backend.health || 'Unknown') + '</td><td>' +
+            esc(backend.health || 'Unknown') + '</td><td class="numeric-cell">' +
             (backend.sessions_cur != null ? esc(String(backend.sessions_cur)) : 'Unknown') +
             '</td><td class="backend-servers">' + servers + '</td></tr>';
         }).join('');
-        table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th>Sessions</th><th>Servers</th></tr></thead><tbody>' +
+        table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th class="numeric-cell">Sessions</th><th>Servers</th></tr></thead><tbody>' +
           rows + '</tbody></table></div>';
       }
     } else {

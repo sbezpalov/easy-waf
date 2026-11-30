@@ -53,6 +53,7 @@
     code { background: var(--color-surface-1); padding: 0.15rem 0.35rem; border-radius: var(--radius-sm); font-family: var(--font-mono); overflow-wrap: anywhere; }
     table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
     th, td { border-bottom: 1px solid var(--border); padding: 0.5rem; text-align: left; font-size: 0.9rem; }
+    th.numeric-cell, td.numeric-cell { text-align: right; font-variant-numeric: tabular-nums; }
     button { min-height: var(--control-height); background: var(--accent); color: #fff; border: 1px solid transparent; padding: 0.4rem 0.8rem; border-radius: var(--radius-md); cursor: pointer; font: inherit; }
     button.secondary { background: #21262d; color: #e6edf3; }
     button.btn-app-delete { border: 1px solid #f85149; }
@@ -1011,7 +1012,7 @@
                 <th>Mode</th>
                 <th>Status</th>
                 <th>Expires</th>
-                <th>Days left</th>
+                <th class="numeric-cell">Days left</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -1832,7 +1833,7 @@
           </div>
           <table class="section-gap">
             <thead>
-              <tr><th>Time</th><th>Client</th><th>Host</th><th>Request</th><th>Status</th><th>Rule</th></tr>
+              <tr><th>Time</th><th>Client</th><th>Host</th><th>Request</th><th class="numeric-cell">Status</th><th>Rule</th></tr>
             </thead>
             <tbody id="blocked-tbody"></tbody>
           </table>
@@ -1863,7 +1864,7 @@
             <span id="policy-matches-status" class="msg dash-note" role="status"></span>
           </form>
           <table>
-            <thead><tr><th>Time</th><th>Host</th><th>Matched rules, in order</th><th>HTTP status</th></tr></thead>
+            <thead><tr><th>Time</th><th>Host</th><th>Matched rules, in order</th><th class="numeric-cell">HTTP status</th></tr></thead>
             <tbody id="policy-matches-tbody"></tbody>
           </table>
         </section>
@@ -4943,7 +4944,7 @@
         '<td><code>' + esc(c.mode || '') + '</code></td>' +
         '<td>' + certStatusPillHTML(c.status || '', certFailedTitle(c)) + '</td>' +
         '<td><code>' + esc(formatHostTime(c.not_after)) + '</code></td>' +
-        '<td>' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
+        '<td class="numeric-cell">' + (c.days_remaining == null ? '—' : esc(String(c.days_remaining))) + '</td>' +
         '<td class="row row--table-actions">' + actions.join(' ') + '</td>';
       tbody.appendChild(tr);
       tr.querySelectorAll('[data-cert-action]').forEach(button => {
@@ -5222,16 +5223,16 @@
       (events.length < sum.total ? '. Showing the latest ' + events.length + '.' : '');
     const rows = (list, fmt) => (list || []).map(fmt).join('') || '<tr><td class="dash-note">—</td></tr>';
     ruleRows.innerHTML = rows(sum.by_rule, (c) =>
-      '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td>' + c.count + '</td></tr>');
+      '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
     ipRows.innerHTML = rows(sum.top_ips, (c) =>
-      '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td>' + c.count +
+      '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td class="numeric-cell">' + c.count +
       '</td><td><button type="button" class="secondary" data-block-ip="' + esc(c.key) + '">Blacklist</button></td></tr>');
     hostRows.innerHTML = rows(sum.top_hosts, (c) =>
-      '<tr><td>' + esc(c.key) + '</td><td>' + c.count + '</td></tr>');
+      '<tr><td>' + esc(c.key) + '</td><td class="numeric-cell">' + c.count + '</td></tr>');
     const empty = data.truncated ? 'No blocked requests in the available journal sample.' : 'Nothing blocked in this period.';
     tbody.innerHTML = events.map((ev) =>
       '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
-      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td>' +
+      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td class="numeric-cell">' +
       ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
     if (!events.length) showState('empty', empty);
     return true;
@@ -5266,7 +5267,7 @@
       tbody.innerHTML = data.events.map((event) => {
         const matches = event.matches.map((match) => esc(match.id) + ' (' + esc(match.action) + ')').join(', ');
         return '<tr><td>' + esc(formatHostTime(event.time)) + '</td><td>' + esc(event.host) +
-          '</td><td>' + matches + '</td><td>' + esc(String(event.status)) + '</td></tr>';
+          '</td><td>' + matches + '</td><td class="numeric-cell">' + esc(String(event.status)) + '</td></tr>';
       }).join('');
       if (data.events.length === 0) {
         const message = data.truncated ? 'No matches in the available journal sample.' : 'No matches in this period.';
@@ -5574,11 +5575,11 @@
           const backendTone = backendStatus.toUpperCase().startsWith('UP') ? 'success' : (backendStatus ? 'warning' : 'unknown');
           return '<tr><td><code>' + esc(backend.name || '') + '</code></td><td>' +
             statusBadge(backendStatus || 'Unknown', backendTone) + '</td><td>' +
-            esc(backend.health || 'Unknown') + '</td><td>' +
+            esc(backend.health || 'Unknown') + '</td><td class="numeric-cell">' +
             (backend.sessions_cur != null ? esc(String(backend.sessions_cur)) : 'Unknown') +
             '</td><td class="backend-servers">' + servers + '</td></tr>';
         }).join('');
-        table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th>Sessions</th><th>Servers</th></tr></thead><tbody>' +
+        table.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Backend</th><th>Runtime status</th><th>Health field</th><th class="numeric-cell">Sessions</th><th>Servers</th></tr></thead><tbody>' +
           rows + '</tbody></table></div>';
       }
     } else {
@@ -6221,13 +6222,13 @@
       const dur = esc(d.duration || d.decision || '');
       const exp = esc(formatHostTime(d.expires_at || d.until));
       return (
-        '<tr><td><code>' + esc(id) + '</code></td><td><code>' + esc(ip) + '</code></td><td>' + typ + '</td><td>' + scen +
+        '<tr><td class="numeric-cell"><code>' + esc(id) + '</code></td><td><code>' + esc(ip) + '</code></td><td>' + typ + '</td><td>' + scen +
         '</td><td>' + dur + '</td><td>' + exp + '</td><td><button type="button" class="secondary cs-unban" data-id="' +
         esc(id) + '" data-ip="' + esc(ip) + '" data-wl="' + (isWL ? '1' : '0') + '">' + btnLabel + '</button></td></tr>'
       );
     }).join('');
     wrap.innerHTML =
-      '<table><thead><tr><th>ID</th><th>Value (IP)</th><th>Type</th><th>Scenario</th><th>Duration</th><th>Expires</th><th></th></tr></thead><tbody>' +
+      '<table><thead><tr><th class="numeric-cell">ID</th><th>Value (IP)</th><th>Type</th><th>Scenario</th><th>Duration</th><th>Expires</th><th></th></tr></thead><tbody>' +
       rows +
       '</tbody></table>';
   }
@@ -6291,10 +6292,10 @@
             esc(jail.name) + '" data-ip="' + esc(ip) + '">Unban</button>'
           ).join('<br />')
         : '<span class="dash-note">none</span>';
-      return '<tr><td><code>' + esc(jail.name) + '</code></td><td>' + ips.length + '</td><td>' + ipCells + '</td></tr>';
+      return '<tr><td><code>' + esc(jail.name) + '</code></td><td class="numeric-cell">' + ips.length + '</td><td>' + ipCells + '</td></tr>';
     }).join('');
     wrap.innerHTML =
-      '<table><thead><tr><th>Jail</th><th>Banned</th><th>IPs</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      '<table><thead><tr><th>Jail</th><th class="numeric-cell">Banned</th><th>IPs</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   document.getElementById('btn-f2b-refresh').onclick = () => { void loadFail2banOverview(); };
@@ -6913,17 +6914,17 @@
         : `<button type="button" class="danger users-del" data-user="${esc(name)}">Delete</button>`;
       return `<tr>
         <td><code>${esc(name)}</code></td>
-        <td>${esc(u.uid || '—')}</td>
+        <td class="numeric-cell">${esc(u.uid || '—')}</td>
         <td><code>${esc(u.home || '—')}</code></td>
         <td><code>${esc(u.shell || '—')}</code></td>
-        <td>${esc(keyLabel)}</td>
+        <td class="numeric-cell">${esc(keyLabel)}</td>
         <td class="row row--tight">
           <button type="button" class="secondary users-ssh" data-user="${esc(name)}">SSH keys</button>
           ${delBtn}
         </td>
       </tr>`;
     }).join('');
-    box.innerHTML = `<table><thead><tr><th>User</th><th>UID</th><th>Home</th><th>Shell</th><th>Keys</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+    box.innerHTML = `<table><thead><tr><th>User</th><th class="numeric-cell">UID</th><th>Home</th><th>Shell</th><th class="numeric-cell">Keys</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
     box.querySelectorAll('.users-ssh').forEach((btn) => {
       btn.onclick = () => withFocusableBusy(btn, () => editUserSSHKeys(btn.getAttribute('data-user')));
     });
