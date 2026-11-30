@@ -299,6 +299,20 @@ func TestStageAWidePanelsUseNamedModifier(t *testing.T) {
 	}
 }
 
+func TestStageAReservedMessagesUseNamedModifier(t *testing.T) {
+	page, err := Assets.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(page)
+	if !strings.Contains(html, `.msg--reserved { min-height: 1rem; }`) {
+		t.Error("reserved-message modifier is missing")
+	}
+	if strings.Contains(html, `min-height:1rem`) {
+		t.Error("status message still uses an inline reserved height")
+	}
+}
+
 func TestStageADashboardFailureDoesNotBecomeZero(t *testing.T) {
 	runStageANodeTest(t, stageADashboardTest)
 }

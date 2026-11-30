@@ -191,6 +191,7 @@ consistent with the audit log.
 | UX-2p Application and Network forms — **done** | F7 is complete: routing, certificate, advanced policy, Netplan and nftables controls use explicit labels, associated hints/statuses and shared field layout; no unassociated wrapping labels remain | application/publication/Network behavior and form contract tests, webui tests, `go vet` — all green |
 | UX-2q Action hierarchy — **done** | F8 panel submit actions use primary styling, destructive operations use danger styling, and application deletion keeps readable contrast; selectors and behavior are unchanged | action-class contract, webui tests, `go vet` — all green |
 | UX-2r Wide panel classes — **done** | F9 replaces the repeated full-width inline override on 34 panels with `panel--wide`; unrelated declarations remain intact | wide-panel contract, webui tests, `go vet` — all green |
+| UX-2s Reserved status classes — **done** | F9 replaces inline reserved heights on 17 status messages with `msg--reserved`; semantic states and live regions are unchanged | status-class contract, webui tests, `go vet` — all green |
 | UX-2 shared structure | F9 remaining class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
