@@ -1,5 +1,14 @@
       <section id="tab-about" class="tab-panel" aria-labelledby="about-title">
-        <h2 id="about-title">About Easy Home WAF</h2>
+        <div class="page-header">
+          <div>
+            <h2 id="about-title">About Easy Home WAF</h2>
+            <p>Product build, component versions, license and third-party attribution.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="about-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-about-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <p id="about-status" class="dash-note msg" role="status"></p>
         <section class="panel" style="max-width:100%;overflow-wrap:anywhere" aria-labelledby="about-build-title">
           <h3 id="about-build-title">Product and build</h3>

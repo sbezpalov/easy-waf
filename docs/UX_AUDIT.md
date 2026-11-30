@@ -175,7 +175,8 @@ consistent with the audit log.
 | UX-1w Certificate and component states — **done** | F4 is complete: certificate inventory and About components render shared loading, empty and error states; malformed About responses no longer leave an unexplained empty table | `go generate`, certificate/About behavior tests, webui tests, `go vet` — all green |
 | UX-2a Primary screen headers — **done** | F3 Applications, Certificates and Fail2Ban adopt the Dashboard header pattern with freshness and one primary refresh action; duplicate controls are removed | header contract and loading/success/error behavior tests, webui tests, `go vet` — all green |
 | UX-2b Settings screen headers — **done** | F3 Settings, Security and CrowdSec share the standard header and freshness driven by the common settings loader; duplicate load actions are removed | shared loading/success/error behavior tests, webui tests, `go vet` — all green |
-| UX-2 shared structure | F3 remaining screen headers, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
+| UX-2c Network and About headers — **done** | F3 Network and About gain standard headers, read-only refresh actions and truthful freshness; Network distinguishes full, partial and failed loads | network/About behavior and rollback regression tests, webui tests, `go vet` — all green |
+| UX-2 shared structure | F3 System, MCP, Users, Edge changes and Events headers; F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |
 | UX-4 style consolidation | finish inline-style removal together with Phase 4 of `WEBUI_MAINTAINABILITY.md` | `go test ./internal/webui/...` |
 

@@ -119,7 +119,7 @@ const end = page.indexOf('  async function refreshSession(', start);
 assert.ok(start >= 0 && end > start);
 async function run() {
   for (const scenario of ['success', 'missing', 'malformed', 'rejected', 'offline']) {
-    const elements = {'header-version': {textContent: 'vOLD'}, 'dash-version': {textContent: 'OLD'}};
+    const elements = {'header-version': {textContent: 'vOLD'}, 'dash-version': {textContent: 'OLD'}, 'btn-about-refresh': {}};
     let calls = 0;
     const context = {document: {getElementById: id => elements[id]}, hdr: () => ({Authorization: 'fixture'}),
       fetch: async (path, init) => {
@@ -197,6 +197,7 @@ async function run() {
     const loading = context.loadAbout();
     if (scenario === 'loading') {
       assert.match(elements.get('about-components').innerHTML, /data-state="loading">Loading component versions/);
+      assert.equal(elements.get('about-loaded-at').textContent, 'Loading…');
       release();
     }
     await loading;
@@ -205,8 +206,10 @@ async function run() {
       assert.equal(elements.get('about-status').attrs['data-state'], 'error');
       assert.equal(elements.get('about-status').attrs.role, 'alert');
       assert.match(elements.get('about-components').innerHTML, /data-state="error">Could not load product information/);
+      assert.equal(elements.get('about-loaded-at').textContent, 'Not loaded');
       continue;
     }
+    assert.match(elements.get('about-loaded-at').textContent, /^Loaded at /);
     assert.equal(elements.get('about-status').textContent, '');
     assert.equal(elements.get('about-status').attrs['data-state'], undefined);
     assert.equal(elements.get('about-status').attrs.role, 'status');

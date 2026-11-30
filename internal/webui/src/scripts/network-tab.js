@@ -63,6 +63,8 @@
 
   async function loadNetworkTab(options = {}) {
     const generation = ++networkLoadGeneration;
+    const freshness = document.getElementById('network-loaded-at');
+    freshness.textContent = 'Loading…';
     const ovBox = document.getElementById('net-overview');
     const pendingTask = options.skipRollbackStatus ? Promise.resolve() : refreshHostRollbackStatus(false);
     const firewallStatus = document.getElementById('net-firewall-load-status');
@@ -72,14 +74,17 @@
         const response = await fetch(path, { headers: hdr(), cache: 'no-store' });
         if (!response.ok) throw new Error(await apiMessage(response));
         const data = await response.json();
-        if (generation === networkLoadGeneration) render(data);
+        if (generation !== networkLoadGeneration) return false;
+        render(data);
+        return true;
       } catch (err) {
         if (generation === networkLoadGeneration) {
           setStatusMessage(status, label + ' could not be loaded.' + (err.message ? ' ' + err.message : ''), 'error');
         }
+        return false;
       }
     }
-    await Promise.all([
+    const results = await Promise.all([
       loadSection('/api/v1/host/network', 'Network configuration', ovBox, ov => {
         setStatusMessage(ovBox, formatNetOverview(ov));
         // The overview is regular content, not an informational status message.
@@ -105,8 +110,14 @@
       }),
       pendingTask
     ]);
-    if (generation === networkLoadGeneration) updateHostRollbackApplyButtons();
+    if (generation !== networkLoadGeneration) return;
+    const loadedSections = results.slice(0, 2).filter(Boolean).length;
+    freshness.textContent = loadedSections === 2 ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loadedSections === 1 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+    updateHostRollbackApplyButtons();
   }
+
+  document.getElementById('btn-network-refresh').onclick = () => { void loadNetworkTab(); };
 
   document.getElementById('btn-net-netplan-apply').onclick = async () => {
     if (hostRollback.kind || hostRollback.statusUnknown) return;

@@ -96,6 +96,7 @@ async function run() {
   assert.equal(el('net-firewall-rules').value, 'FIREWALL-RULES', 'managed ruleset fills the editor');
   assert.equal(el('net-firewall-load-status').textContent, '');
   assert.equal(el('net-firewall-load-status').getAttribute('data-state'), undefined);
+  assert.match(el('network-loaded-at').textContent, /^Loaded at /);
   assert.deepEqual(updates, ['update'], 'apply buttons refreshed after the load');
 
   api.absentNetplan = true;
@@ -113,6 +114,7 @@ async function run() {
     'Network configuration could not be loaded. api-msg:400');
   assert.equal(el('net-overview').getAttribute('data-state'), 'error');
   assert.equal(el('net-overview').getAttribute('role'), 'alert');
+  assert.match(el('network-loaded-at').textContent, /^Partial data at /);
   api.failNet = false;
 
   api.failFirewall = true;

@@ -197,7 +197,8 @@ context.saveHostRollbackCapability(capability);
     setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}});
   const networkElements = {'net-firewall-rules': editor, 'net-netplan-yaml': netplanEditor,
     'net-firewall-msg': networkNode(), 'net-firewall-load-status': networkNode(),
-    'net-netplan-msg': networkNode(), 'net-netplan-source': networkNode(), 'net-overview': networkNode()};
+    'net-netplan-msg': networkNode(), 'net-netplan-source': networkNode(), 'net-overview': networkNode(),
+    'network-loaded-at': networkNode(), 'btn-network-refresh': networkNode()};
   const snapshot = {managed_ruleset: 'managed file', ruleset: 'all kernel tables'};
   const network = {managed_netplan_state: 'absent', netplan_files: [
     {path: '/etc/netplan/50-cloud-init.yaml', content: 'installer configuration'},
@@ -206,7 +207,7 @@ context.saveHostRollbackCapability(capability);
   const networkContext = {
     document: {getElementById: id => networkElements[id]},
     setStatusMessage: context.setStatusMessage,
-    hdr: () => ({}), updateHostRollbackApplyButtons: () => {},
+    hdr: () => ({}), formatHostTime: () => 'fixture', updateHostRollbackApplyButtons: () => {},
     fetch: async path => ({ok: true, json: async () => path === '/api/v1/host/firewall' ? snapshot : network})
   };
   vm.runInNewContext(page.slice(networkStart, networkEnd), networkContext);

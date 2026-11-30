@@ -1264,7 +1264,16 @@
         </section>
       </section>
       <div id="tab-network" class="tab-panel">
-        <h2><span aria-hidden="true">⇄ </span>Network</h2>
+        <div class="page-header">
+          <div>
+            <h2>Network</h2>
+            <p>Host interfaces, managed Netplan configuration and firewall rules.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="network-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-network-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <div class="panel" style="max-width:100%">
           <h3>Overview</h3>
           <div id="net-overview" role="status" tabindex="0" aria-label="Network overview" class="msg dash-note net-overview" style="white-space:pre-wrap;max-height:50vh;overflow:auto">Loading…</div>
@@ -1542,7 +1551,16 @@
       </div>
 
       <section id="tab-about" class="tab-panel" aria-labelledby="about-title">
-        <h2 id="about-title">About Easy Home WAF</h2>
+        <div class="page-header">
+          <div>
+            <h2 id="about-title">About Easy Home WAF</h2>
+            <p>Product build, component versions, license and third-party attribution.</p>
+          </div>
+          <div class="page-header-actions">
+            <span class="freshness" id="about-loaded-at" aria-live="polite">Not loaded</span>
+            <button type="button" class="secondary" id="btn-about-refresh" data-viewer-action="true">Refresh</button>
+          </div>
+        </div>
         <p id="about-status" class="dash-note msg" role="status"></p>
         <section class="panel" style="max-width:100%;overflow-wrap:anywhere" aria-labelledby="about-build-title">
           <h3 id="about-build-title">Product and build</h3>
@@ -2636,6 +2654,8 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
+    const freshness = document.getElementById('about-loaded-at');
+    freshness.textContent = 'Loading…';
     const showState = (state, message) => {
       components.innerHTML = '<tr><td colspan="3">' + stateView(state, message) + '</td></tr>';
     };
@@ -2671,17 +2691,22 @@
       }
       document.getElementById('about-license').textContent = data.license_text || 'License text unavailable.';
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
+      freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
       setStatusMessage(status, '');
     } catch (_) {
       if (gen === aboutGeneration) {
+        freshness.textContent = 'Not loaded';
         showState('error', 'Could not load product information.');
         setStatusMessage(status, 'Could not load product information.', 'error');
       }
     }
   }
 
+  document.getElementById('btn-about-refresh').onclick = () => { void loadAbout(); };
+
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
+    'btn-network-refresh', 'btn-about-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
@@ -7779,6 +7804,8 @@
 
   async function loadNetworkTab(options = {}) {
     const generation = ++networkLoadGeneration;
+    const freshness = document.getElementById('network-loaded-at');
+    freshness.textContent = 'Loading…';
     const ovBox = document.getElementById('net-overview');
     const pendingTask = options.skipRollbackStatus ? Promise.resolve() : refreshHostRollbackStatus(false);
     const firewallStatus = document.getElementById('net-firewall-load-status');
@@ -7788,14 +7815,17 @@
         const response = await fetch(path, { headers: hdr(), cache: 'no-store' });
         if (!response.ok) throw new Error(await apiMessage(response));
         const data = await response.json();
-        if (generation === networkLoadGeneration) render(data);
+        if (generation !== networkLoadGeneration) return false;
+        render(data);
+        return true;
       } catch (err) {
         if (generation === networkLoadGeneration) {
           setStatusMessage(status, label + ' could not be loaded.' + (err.message ? ' ' + err.message : ''), 'error');
         }
+        return false;
       }
     }
-    await Promise.all([
+    const results = await Promise.all([
       loadSection('/api/v1/host/network', 'Network configuration', ovBox, ov => {
         setStatusMessage(ovBox, formatNetOverview(ov));
         // The overview is regular content, not an informational status message.
@@ -7821,8 +7851,14 @@
       }),
       pendingTask
     ]);
-    if (generation === networkLoadGeneration) updateHostRollbackApplyButtons();
+    if (generation !== networkLoadGeneration) return;
+    const loadedSections = results.slice(0, 2).filter(Boolean).length;
+    freshness.textContent = loadedSections === 2 ? 'Loaded at ' + formatHostTime(Date.now()) :
+      loadedSections === 1 ? 'Partial data at ' + formatHostTime(Date.now()) : 'Not loaded';
+    updateHostRollbackApplyButtons();
   }
+
+  document.getElementById('btn-network-refresh').onclick = () => { void loadNetworkTab(); };
 
   document.getElementById('btn-net-netplan-apply').onclick = async () => {
     if (hostRollback.kind || hostRollback.statusUnknown) return;

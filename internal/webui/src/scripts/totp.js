@@ -288,6 +288,8 @@
     const gen = ++aboutGeneration;
     const status = document.getElementById('about-status');
     const components = document.getElementById('about-components');
+    const freshness = document.getElementById('about-loaded-at');
+    freshness.textContent = 'Loading…';
     const showState = (state, message) => {
       components.innerHTML = '<tr><td colspan="3">' + stateView(state, message) + '</td></tr>';
     };
@@ -323,17 +325,22 @@
       }
       document.getElementById('about-license').textContent = data.license_text || 'License text unavailable.';
       document.getElementById('about-notice').textContent = data.notice || 'Notice text unavailable.';
+      freshness.textContent = 'Loaded at ' + formatHostTime(Date.now());
       setStatusMessage(status, '');
     } catch (_) {
       if (gen === aboutGeneration) {
+        freshness.textContent = 'Not loaded';
         showState('error', 'Could not load product information.');
         setStatusMessage(status, 'Could not load product information.', 'error');
       }
     }
   }
 
+  document.getElementById('btn-about-refresh').onclick = () => { void loadAbout(); };
+
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
+    'btn-network-refresh', 'btn-about-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh'
