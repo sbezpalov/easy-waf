@@ -43,7 +43,8 @@ const rows = [
     config_snippet_preview: 'previous cfg'},
 ];
 const groups = {'.btn-rollback': []};
-const msg = {textContent: '', className: ''};
+const msg = {textContent: '', className: '',
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
 const box = {innerHTML: '', querySelectorAll: s => groups[s] || []};
 const refreshBtn = {};
 const states = [], notices = [], requests = [], refreshed = [];
@@ -72,6 +73,9 @@ const context = {
   }},
 };
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 vm.runInContext(page.slice(start, end), context);
 
 async function run() {
@@ -117,7 +121,8 @@ async function run() {
   assert.deepEqual(notices[0], ['Previous edge configuration restored.', 'ok']);
   assert.deepEqual(notices[1], ['pending', null]);
   assert.ok(refreshed.includes('edge'), 'edge status refreshes');
-  assert.equal(msg.className, 'warn');
+  assert.equal(msg['data-state'], 'warning', 'restored edge still has an unknown saved-state relationship');
+  assert.equal(msg.role, 'status');
   assert.ok(msg.textContent.includes('Previous edge configuration restored.'));
 
   requests.length = 0; notices.length = 0;
@@ -133,7 +138,8 @@ async function run() {
   await btn.onclick();
   assert.deepEqual(notices[0], ['api-error-409', 'err']);
   assert.equal(msg.textContent, 'api-error-409');
-  assert.equal(msg.className, 'warn');
+  assert.equal(msg['data-state'], 'error');
+  assert.equal(msg.role, 'alert');
 
   responder = async () => ({ok: true, status: 200, json: async () => rows});
   requests.length = 0;

@@ -40,6 +40,7 @@ const elements = new Map(), calls = [], notices = [], confirmations = [], tableS
 const button = {getAttribute: name => name === 'data-id' ? '23' : 'abcdef0123456789'};
 function element(id) {
   if (!elements.has(id)) elements.set(id, {textContent: '', className: '', innerHTML: '',
+    setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
     querySelectorAll: () => [button]});
   return elements.get(id);
 }
@@ -63,6 +64,9 @@ const context = {document: {getElementById: element}, hdr: () => ({}), encodeURI
     return {kind: 'rollback', ok: scenario !== 'rejected'};
   }};
 vm.createContext(context);
+const statusHelperStart = page.indexOf('  function setStatusMessage(');
+assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
 const start = page.indexOf('  async function loadRevisions(');
 const end = page.indexOf('  let cachedSettings =', start);
 assert.ok(start >= 0 && end > start, 'missing revision interaction');
@@ -83,12 +87,14 @@ async function run() {
   assert.equal(lists, 2, 'refresh revision list after operation');
   if (scenario === 'rejected') {
     assert.equal(message.textContent, 'Rollback failed', 'rejection must survive list refresh');
-    assert.equal(message.className, 'warn'); assert.equal(pending, null); assert.equal(edgeRefreshes, 0);
+    assert.equal(message['data-state'], 'error'); assert.equal(message.role, 'alert');
+    assert.equal(pending, null); assert.equal(edgeRefreshes, 0);
     assert.ok(notices.some(([, kind]) => kind === 'err'));
   } else {
     assert.match(message.textContent, /restored/i, 'success must survive list refresh');
     assert.match(message.textContent, /saved applications and settings/i);
     assert.match(message.textContent, /unknown/i);
+    assert.equal(message['data-state'], 'warning'); assert.equal(message.role, 'status');
     assert.equal(pending, null, 'rollback must not claim which saved generation is applied');
     assert.equal(edgeRefreshes, 1, 'rollback must refresh persistent edge truth');
     assert.ok(notices.some(([, kind]) => kind === 'ok'));
@@ -101,6 +107,7 @@ async function run() {
   await element('btn-revisions-refresh').onclick();
   for (let i = 0; i < 5; i++) await Promise.resolve();
   assert.equal(message.textContent, '', 'manual refresh clears old operation feedback');
+  assert.equal(message['data-state'], undefined, 'manual refresh clears stale semantic state');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

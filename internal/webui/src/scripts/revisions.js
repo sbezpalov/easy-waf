@@ -29,7 +29,7 @@
     const msg = document.getElementById('revisions-msg');
     const box = document.getElementById('revisions-table');
     if (!msg || !box) return;
-    if (!preserveMessage) msg.textContent = '';
+    if (!preserveMessage) setStatusMessage(msg, '');
     tableState(box, 'loading');
     const r = await fetch('/api/v1/revisions?limit=50', { headers: hdr() });
     if (r.status === 403) { refreshSession(); return; }
@@ -58,17 +58,15 @@
         const sha = btn.getAttribute('data-sha');
         const okRb = await confirmDialog('Restore edge revision ' + shortSha(sha) + '?\n\nSaved applications and settings are unchanged. A later Apply or restart can replace this configuration. Review saved settings after rollback.', { danger: true, okLabel: 'Rollback' });
         if (!okRb) return;
-        msg.textContent = '';
+        setStatusMessage(msg, '');
         const rr = await fetch(`/api/v1/revisions/${encodeURIComponent(id)}/rollback`, { method: 'POST', headers: hdr() });
         if (rr.ok) {
           toast('Previous edge configuration restored.', 'ok');
           markPendingApply(null);
           await refreshEdgeStatus();
-          msg.textContent = 'Previous edge configuration restored. Saved applications and settings are unchanged. Their relationship to the restored edge is unknown until Apply or startup reconciliation.';
-          msg.className = 'warn';
+          setStatusMessage(msg, 'Previous edge configuration restored. Saved applications and settings are unchanged. Their relationship to the restored edge is unknown until Apply or startup reconciliation.', 'warning');
         } else {
-          { const __m = await apiMessage(rr); toast(__m, 'err'); msg.textContent = __m; }
-          msg.className = 'warn';
+          { const __m = await apiMessage(rr); toast(__m, 'err'); setStatusMessage(msg, __m, 'error'); }
         }
         await loadRevisions(true);
       };
