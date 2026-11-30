@@ -159,6 +159,7 @@ consistent with the audit log.
 | UX-1g Management TLS feedback — **done** | F2 installation progress, success, rejection and unknown outcomes use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1h ACME and certificate inventory feedback — **done** | F2 ACME readiness, settings validation/save and certificate inventory use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1i Security settings feedback — **done** | F2 WAF, edge network, shared settings loading and GeoIP save/upload use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
+| UX-1j General settings feedback — **done** | F2 shared settings loading, Prometheus, Zabbix firewall and notification saves use semantic colors and live-region roles | `go generate`, webui node behavior tests, `go vet` — all green |
 | UX-1 feedback semantics — **in progress** | F2 remaining modules, F4 `stateView` adoption per module | extend existing node harness per module |
 | UX-2 shared structure | F3 common page header, F7 form system migration, F8 action hierarchy, F9 class extraction | generator byte tests replaced by behavior tests as regions move |
 | UX-3 screen restructure | F10 Dashboard/Security/Events grouping, F13 progressive disclosure, F14 table readability | route/reflow matrix, manual screen review |

@@ -64,7 +64,8 @@ let now = Date.now(), nextTimer = 0;
 const timers = new Map(), timeouts = new Map(), notices = [], elements = new Map(), storage = new Map();
 const state = {timer: null, statusRetry: null, polling: false, statusUnknown: true, statusWarned: false, expiryNotified: false};
 const element = id => {
-  if (!elements.has(id)) elements.set(id, {hidden: true, classList: {
+  if (!elements.has(id)) elements.set(id, {hidden: true, textContent: '',
+    setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}, classList: {
     add: () => {element(id).hidden = true}, remove: () => {element(id).hidden = false},
     toggle: (_, force) => {element(id).hidden = !!force},
     contains: cls => id === 'tab-settings' && cls === 'active'
@@ -259,6 +260,7 @@ context.saveHostRollbackCapability(capability);
   const applyContext = {
     cachedSettings: {firewall_zabbix_agent: false},
     document: {getElementById: element}, hdr: () => ({}), toast: () => {},
+    apiMessage: async () => 'fixture rejection',
     confirmDialog: async () => true, loadZabbixFirewallStatus: async () => {},
     saveHostRollbackCapability: cap => {savedCapability = cap;},
     showHostRollbackBanner: () => true, refreshHostRollbackStatus: async () => {},
@@ -271,10 +273,35 @@ context.saveHostRollbackCapability(capability);
     }
   };
   element('firewall-zabbix-agent').checked = false;
-  vm.runInNewContext(page.slice(applyStart, applyEnd), applyContext);
+  vm.createContext(applyContext);
+  const statusHelperStart = page.indexOf('  function setStatusMessage(');
+  assert.ok(statusHelperStart >= 0, 'setStatusMessage helper is missing');
+  vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), applyContext);
+  vm.runInContext(page.slice(applyStart, applyEnd), applyContext);
   await element('btn-zabbix-firewall-apply').onclick();
   assert.deepEqual(posted, [{enabled: false, reapply: true, rollback_seconds: 90}]);
   assert.equal(savedCapability.commit_url, '/api/v1/host/firewall/commit');
   assert.equal(savedCapability.token, applied.token);
+
+  applyContext.fetch = async () => ({ok: false, status: 500});
+  await element('btn-zabbix-firewall-apply').onclick();
+  assert.equal(element('settings-msg').textContent, 'fixture rejection');
+  assert.equal(element('settings-msg')['data-state'], 'error');
+  assert.equal(element('settings-msg').role, 'alert');
+
+  applyContext.fetch = async path => path === '/api/v1/settings'
+    ? {ok: true, json: async () => ({firewall_zabbix_agent: false})}
+    : {ok: true, json: async () => ({status: 'unchanged'})};
+  await element('btn-zabbix-firewall-apply').onclick();
+  assert.match(element('settings-msg').textContent, /already absent/);
+  assert.equal(element('settings-msg')['data-state'], 'success');
+  assert.equal(element('settings-msg').role, 'status');
+
+  applyContext.cachedSettings = null;
+  applyContext.fetch = async () => assert.fail('Zabbix apply submitted before saved settings were available');
+  await element('btn-zabbix-firewall-apply').onclick();
+  assert.match(element('settings-msg').textContent, /load from server/i);
+  assert.equal(element('settings-msg')['data-state'], 'warning');
+  assert.equal(element('settings-msg').role, 'status');
 })().catch(err => {console.error(err); process.exitCode = 1});
 `

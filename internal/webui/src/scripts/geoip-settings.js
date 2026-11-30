@@ -124,10 +124,7 @@
     const csm = document.getElementById('cs-settings-msg');
     const security = document.getElementById('security-settings-status');
     setStatusMessage(security, 'Loading saved settings…', 'info');
-    if (sm) {
-      sm.textContent = '';
-      sm.className = 'warn';
-    }
+    setStatusMessage(sm, '');
     setStatusMessage(cm, '');
     setStatusMessage(csm, '');
     renderACMEConfigurationStatus(null);
@@ -142,7 +139,7 @@
       cachedSettings = saved;
     } catch (_) {
       if (!current()) return;
-      if (sm) sm.textContent = 'Could not load settings. Use the load button on this page to retry.';
+      setStatusMessage(sm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(security, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(cm, 'Could not load settings. Use the load button on this page to retry.', 'error');
       setStatusMessage(csm, 'Could not load settings. Use the load button on this page to retry.', 'error');
@@ -193,10 +190,7 @@
       if (field.id === 'geoip-provider') syncGeoIPMaxMindRow();
     }
     setStatusMessage(security, '');
-    if (sm) {
-      sm.textContent = 'Loaded from server.';
-      sm.className = 'ok';
-    }
+    setStatusMessage(sm, 'Loaded from server.', 'success');
   }
 
   function loadIpwlToggleFromSettings() {
@@ -1209,37 +1203,28 @@
   if (btnPromSave) {
     btnPromSave.onclick = async () => {
       const sm = document.getElementById('settings-msg');
-      if (sm) {
-        sm.textContent = '';
-        sm.className = 'warn';
-      }
+      setStatusMessage(sm, '');
       if (!cachedSettings) {
-        if (sm) sm.textContent = 'Use Load from server first.';
+        setStatusMessage(sm, 'Use Load from server first.', 'warning');
         return;
       }
       const patch = { prometheus_enabled: !!document.getElementById('prometheus-enabled').checked };
       const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(patch) });
       if (!r.ok) {
-        if (sm) sm.textContent = await r.text();
+        setStatusMessage(sm, await r.text(), 'error');
         return;
       }
       cachedSettings = await r.json();
-      if (sm) {
-        sm.textContent = 'Prometheus toggle saved.';
-        sm.className = 'ok';
-      }
+      setStatusMessage(sm, 'Prometheus toggle saved.', 'success');
     };
   }
   const btnZabbixFw = document.getElementById('btn-zabbix-firewall-apply');
   if (btnZabbixFw) {
     btnZabbixFw.onclick = async () => {
       const sm = document.getElementById('settings-msg');
-      if (sm) {
-        sm.textContent = '';
-        sm.className = 'warn';
-      }
+      setStatusMessage(sm, '');
       if (!cachedSettings) {
-        if (sm) sm.textContent = 'Use Load from server first.';
+        setStatusMessage(sm, 'Use Load from server first.', 'warning');
         return;
       }
       const enabled = !!document.getElementById('firewall-zabbix-agent').checked;
@@ -1258,7 +1243,7 @@
       if (!r.ok) {
         const __m = await apiMessage(r);
         toast(__m, 'err');
-        if (sm) sm.textContent = __m;
+        setStatusMessage(sm, __m, 'error');
         return;
       }
       const j = await r.json();
@@ -1275,16 +1260,13 @@
         const msg = enabled
           ? 'Preference saved. The managed Zabbix rule is already present.'
           : 'Preference saved. The managed Zabbix rule is already absent.';
-        if (sm) { sm.textContent = msg; sm.className = 'ok'; }
+        setStatusMessage(sm, msg, 'success');
         toast(msg, 'ok');
         return;
       }
       if (!j || !j.token || !j.operation_id || !j.expires_at) {
         clearHostRollbackCapability();
-        if (sm) {
-          sm.textContent = 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.';
-          sm.className = 'warn';
-        }
+        setStatusMessage(sm, 'Applied, but the confirmation capability could not be verified. Waiting for the server safety rollback.', 'warning');
         toast('Applied, but confirmation cannot be verified. Waiting for the safety rollback.', 'err', 12000);
         await refreshHostRollbackStatus(true);
         return;
@@ -1305,10 +1287,7 @@
         confirmable: true,
         total: 1
       }, capability)) {
-        if (sm) {
-          sm.textContent = 'Safety window expired. Verifying the current configuration.';
-          sm.className = 'warn';
-        }
+        setStatusMessage(sm, 'Safety window expired. Verifying the current configuration.', 'warning');
         await refreshHostRollbackStatus(true);
         return;
       }
@@ -1343,12 +1322,9 @@
   if (btnNotifySave) {
     btnNotifySave.onclick = async () => {
       const sm = document.getElementById('settings-msg');
-      if (sm) {
-        sm.textContent = '';
-        sm.className = 'warn';
-      }
+      setStatusMessage(sm, '');
       if (!cachedSettings) {
-        if (sm) sm.textContent = 'Use Load from server first.';
+        setStatusMessage(sm, 'Use Load from server first.', 'warning');
         return;
       }
       const spike = parseInt(document.getElementById('notify-spike-threshold').value || '0', 10);
@@ -1363,8 +1339,7 @@
         const hasNewDraft = tokenField.value.trim() !== patch.notify_telegram_bot_token;
         if (!hasNewDraft) tokenField.value = '';
         tokenField.placeholder = saved.notify_telegram_bot_token_set ? '•••• token stored — enter a new one to replace' : '123456:ABC... from @BotFather';
-        sm.textContent = hasNewDraft ? 'Notifications saved. The token entered during save is still a draft.' : 'Notifications saved.';
-        sm.className = 'ok';
+        setStatusMessage(sm, hasNewDraft ? 'Notifications saved. The token entered during save is still a draft.' : 'Notifications saved.', 'success');
       });
     };
   }

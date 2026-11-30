@@ -50,6 +50,7 @@ function fixture() {
  vm.runInContext(page.slice(statusHelperStart, page.indexOf('\n  }', statusHelperStart) + 4), context);
  include(context, '  function renderACMEConfigurationStatus(', '  async function loadSettingsPanel(');
  include(context, '  async function loadSettingsPanel(', '  function loadIpwlToggleFromSettings(');
+ include(context, '  const btnPromSave =', '  async function saveCredentialSettings(');
  include(context, "  document.getElementById('btn-acme-settings-save').onclick", "  document.getElementById('btn-cs-settings-save').onclick");
  const busyStart=page.indexOf('  async function withFocusableBusy(');
  vm.runInContext(page.slice(busyStart,page.indexOf('\n  }',busyStart)+4),context);
@@ -85,12 +86,31 @@ async function run() {
    if(mode==='session-ended'){assert.equal(c.cachedSettings,null);assert.equal(feedback,'');}
    if(mode==='offline')assert.match(feedback,/unknown/);
    if(mode==='edited')assert.match(feedback,/draft/);
-   if(message==='cs-settings-msg' && mode!=='session-ended') {
+   if(mode!=='session-ended') {
     assert.equal(get(message)['data-state'],mode==='offline'?'error':'success');
     assert.equal(get(message).role,mode==='offline'?'alert':'status');
    }
    assert.equal(get(button).getAttribute('aria-busy'),undefined);
   }
+ }
+ for(const scenario of ['missing','saved','rejected']) {
+  const {context:c,get}=fixture();
+  if(scenario!=='missing')c.cachedSettings={acme_staging:false,prometheus_enabled:false};
+  get('prometheus-enabled').checked=true;
+  let calls=0;
+  c.fetch=async(path,init)=>{calls++;assert.equal(path,'/api/v1/settings');assert.equal(init.method,'PATCH');
+   return {ok:scenario!=='rejected',json:async()=>({acme_staging:false,prometheus_enabled:true}),text:async()=>'fixture rejection'};};
+  await get('btn-prometheus-save').onclick();
+  const message=get('settings-msg');
+  if(scenario==='missing') {
+   assert.equal(calls,0);assert.match(message.textContent,/load from server/i);
+   assert.equal(message['data-state'],'warning');assert.equal(message.role,'status');continue;
+  }
+  assert.equal(calls,1);
+  assert.equal(message['data-state'],scenario==='rejected'?'error':'success');
+  assert.equal(message.role,scenario==='rejected'?'alert':'status');
+  if(scenario==='rejected')assert.equal(message.textContent,'fixture rejection');
+  else {assert.equal(message.textContent,'Prometheus toggle saved.');assert.equal(c.cachedSettings.prometheus_enabled,true);}
  }
  assert.match(page, /id="acme-configuration-status"[^>]*aria-live="polite"/);
  {
@@ -148,12 +168,16 @@ async function run() {
    assert.equal(get('certs-settings-msg')['data-state'],'error');
    assert.equal(get('certs-settings-msg').role,'alert');
    assert.match(get('settings-msg').textContent,/could not load settings/i);
+   assert.equal(get('settings-msg')['data-state'],'error');
+   assert.equal(get('settings-msg').role,'alert');
    assert.equal(get('cs-settings-msg')['data-state'],'error');
    assert.equal(get('cs-settings-msg').role,'alert');
    assert.equal(get('security-settings-status')['data-state'],'error');
    assert.equal(get('security-settings-status').role,'alert');
    continue;
   }
+  assert.equal(get('settings-msg')['data-state'],'success');
+  assert.equal(get('settings-msg').role,'status');
   assert.equal(get('security-settings-status')['data-state'],undefined);
   assert.equal(get('acme-email').value,settings.acme_email);
   assert.equal(get('acme-staging').checked,settings.acme_staging);
