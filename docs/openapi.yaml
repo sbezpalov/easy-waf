@@ -1,0 +1,1721 @@
+openapi: 3.1.0
+info:
+  title: Easy Home WAF Management API
+  version: 1.6.1
+  description: >
+    Control-plane REST API, health/metrics endpoints, and MCP OAuth/diagnostics routes
+    exposed on the Easy Home WAF management listener. Generated routes are contract-tested
+    against internal/api/server.go via internal/api/openapi_test.go.
+servers:
+  - url: https://{host}:8443
+    description: Management HTTPS listener
+    variables:
+      host:
+        default: 127.0.0.1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Management session JWT returned by POST /api/v1/auth/login.
+    stepUpHeader:
+      type: apiKey
+      in: header
+      name: X-Step-Up-Token
+      description: Fresh password-confirmation token returned by POST /api/v1/auth/confirm.
+    mcpBearerAuth:
+      type: http
+      scheme: bearer
+      description: Static diagnostics token (EASY_WAF_MCP_API_TOKEN) or OAuth access token.
+    metricsBearerAuth:
+      type: http
+      scheme: bearer
+      description: Static Prometheus scrape token (EASY_WAF_METRICS_TOKEN).
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+    StatusResponse:
+      type: object
+      properties:
+        state_dir:
+          type: string
+        version:
+          type: string
+        timezone:
+          type: string
+    CustomHeader:
+      type: object
+      required: [name, value]
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+    ApplicationSecurity:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [full, balanced, trusted-lan, reverse-proxy-only, custom]
+        rate_limit_enabled:
+          type: boolean
+        path_acl_enabled:
+          type: boolean
+        method_filter_enabled:
+          type: boolean
+        basic_waf_enabled:
+          type: boolean
+        bot_protection_enabled:
+          type: boolean
+        ip_blacklist_enabled:
+          type: boolean
+        ip_allowlist_enabled:
+          type: boolean
+        geoip_enabled:
+          type: boolean
+        crowdsec_enabled:
+          type: boolean
+        geoip_policy:
+          type: string
+          enum: [allow, deny]
+        geoip_country_list:
+          type: array
+          items:
+            type: string
+        monitor_only:
+          type: boolean
+        normalize_uri:
+          type: boolean
+    Application:
+      type: object
+      required: [name, public_host, backend_host, backend_port, profile]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        public_host:
+          type: string
+        backend_host:
+          type: string
+        backend_port:
+          type: integer
+        backend_https:
+          type: boolean
+        backend_tls_verify:
+          type: string
+          enum: [required, none]
+        backend_tls_ca_file:
+          type: string
+        backend_tls_server_name:
+          type: string
+        backend_h2:
+          type: boolean
+        compression_enabled:
+          type: boolean
+        custom_response_headers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomHeader'
+        websocket:
+          type: boolean
+        maintenance:
+          type: boolean
+        listen_mode:
+          type: string
+          enum: [https_only, http_only, http_and_https, redirect_to_https]
+        profile:
+          type: string
+        certificate_id:
+          type: string
+        enabled:
+          type: boolean
+        security:
+          $ref: '#/components/schemas/ApplicationSecurity'
+    ConfigBundle:
+      type: object
+      required: [schema_version, settings, applications]
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        exported_at:
+          type: string
+          format: date-time
+        settings:
+          type: object
+        applications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        ipbl_local:
+          type: array
+          items:
+            type: object
+        ipbl_sources:
+          type: array
+          items:
+            type: object
+        ipwl_local:
+          type: array
+          items:
+            type: object
+        blocked_user_agents:
+          type: array
+          items:
+            type: object
+    ConfigImportResponse:
+      type: object
+      properties:
+        dry_run:
+          type: boolean
+        applied:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            type: string
+        diff:
+          type: object
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Process is running
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe including PostgreSQL connectivity
+      responses:
+        '200':
+          description: Ready
+        '503':
+          description: Database unavailable
+  /help/backup-restore.txt:
+    get:
+      tags: [Operations]
+      summary: Plaintext backup and disaster recovery guide
+      responses:
+        '200':
+          description: Recovery guide text
+  /metrics:
+    get:
+      tags: [Metrics]
+      summary: Prometheus scrape endpoint
+      security:
+        - metricsBearerAuth: []
+      responses:
+        '200':
+          description: Prometheus exposition format
+        '401':
+          description: Missing or invalid metrics token
+        '404':
+          description: Prometheus export disabled
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      tags: [MCP OAuth]
+      summary: OAuth 2.0 protected resource metadata for MCP
+      responses:
+        '200':
+          description: Resource metadata
+  /.well-known/oauth-authorization-server:
+    get:
+      tags: [MCP OAuth]
+      summary: OAuth 2.0 authorization server metadata
+      responses:
+        '200':
+          description: Authorization server metadata
+  /oauth/register:
+    post:
+      tags: [MCP OAuth]
+      summary: Dynamic OAuth client registration
+      responses:
+        '201':
+          description: Client registered
+  /oauth/authorize:
+    get:
+      tags: [MCP OAuth]
+      summary: Start OAuth PKCE authorization request
+      responses:
+        '200':
+          description: Authorization prompt
+  /oauth/token:
+    post:
+      tags: [MCP OAuth]
+      summary: Exchange authorization code or refresh token
+      responses:
+        '200':
+          description: Token response
+  /mcp:
+    get:
+      tags: [MCP]
+      summary: Streamable HTTP MCP transport channel
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: MCP stream opened
+    post:
+      tags: [MCP]
+      summary: Streamable HTTP MCP JSON-RPC message
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: MCP JSON-RPC response
+    delete:
+      tags: [MCP]
+      summary: Close MCP session
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: MCP session closed
+  /api/v1/mcp/diagnostics/ready:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Read-only readiness check for MCP diagnostics
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Ready
+  /api/v1/mcp/diagnostics/doctor:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Diagnostics doctor report
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Doctor summary
+  /api/v1/mcp/diagnostics/edge:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Edge status summary
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Edge status
+  /api/v1/mcp/diagnostics/haproxy:
+    get:
+      tags: [MCP Diagnostics]
+      summary: HAProxy binary and live config verification
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: HAProxy check output
+  /api/v1/mcp/diagnostics/applications:
+    get:
+      tags: [MCP Diagnostics]
+      summary: List published applications
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Applications list
+  /api/v1/mcp/diagnostics/application:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Inspect single application by id or host
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Application details
+  /api/v1/mcp/diagnostics/certificates:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Certificate expiry diagnostics
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Certificate expiry status
+  /api/v1/mcp/diagnostics/revisions:
+    get:
+      tags: [MCP Diagnostics]
+      summary: List edge revisions
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Revisions list
+  /api/v1/mcp/diagnostics/geoip:
+    get:
+      tags: [MCP Diagnostics]
+      summary: GeoIP status for MCP diagnostics
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: GeoIP summary
+  /api/v1/mcp/diagnostics/why-blocked:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Explain why an IP address was blocked
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Blocking evidence
+  /api/v1/mcp/diagnostics/recent-events:
+    get:
+      tags: [MCP Diagnostics]
+      summary: Recent refused and policy events
+      security:
+        - mcpBearerAuth: []
+      responses:
+        '200':
+          description: Recent events
+  /api/v1/auth/status:
+    get:
+      tags: [Auth]
+      summary: Check enrollment requirement
+      responses:
+        '200':
+          description: Auth bootstrap state
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate panel user and issue JWT
+      responses:
+        '200':
+          description: Signed JWT
+  /api/v1/auth/enroll:
+    post:
+      tags: [Auth]
+      summary: Create initial admin account using enrollment secret
+      responses:
+        '200':
+          description: Enrolled account and JWT
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current authenticated panel session details
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user info
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke active JWT sessions for the user
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Logged out
+  /api/v1/auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change current user password
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Password updated
+  /api/v1/auth/confirm:
+    post:
+      tags: [Auth]
+      summary: Confirm password for step-up sensitive operations
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Step-up confirmed
+  /api/v1/auth/totp/enable:
+    post:
+      tags: [Auth]
+      summary: Enable TOTP MFA with verification code
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: TOTP enabled
+  /api/v1/auth/totp/setup:
+    post:
+      tags: [Auth]
+      summary: Generate TOTP secret and provisioning URI
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: TOTP setup secret
+  /api/v1/auth/totp/disable:
+    post:
+      tags: [Auth]
+      summary: Disable TOTP MFA
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: TOTP disabled
+  /api/v1/status:
+    get:
+      tags: [Status]
+      summary: Control-plane status and running version
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Status payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+  /api/v1/about:
+    get:
+      tags: [Status]
+      summary: Product metadata, version, and Git SHA build info
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Product metadata
+  /api/v1/edge/status:
+    get:
+      tags: [Status]
+      summary: Edge config generation, pending apply state, and runtime SHA
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Edge status
+  /api/v1/integrations/mcp/status:
+    get:
+      tags: [MCP Admin]
+      summary: Management MCP daemon status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: MCP daemon state
+  /api/v1/integrations/mcp/grants:
+    get:
+      tags: [MCP Admin]
+      summary: List OAuth grants for MCP clients
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Grant list
+  /api/v1/integrations/mcp/grants/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [MCP Admin]
+      summary: Update MCP OAuth grant lifetime
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Updated
+    delete:
+      tags: [MCP Admin]
+      summary: Revoke MCP OAuth grant
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Revoked
+  /api/v1/integrations/mcp/approve:
+    post:
+      tags: [MCP Admin]
+      summary: Approve pending MCP OAuth authorization request
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Approved
+  /api/v1/integrations/mcp/deny:
+    post:
+      tags: [MCP Admin]
+      summary: Deny pending MCP OAuth authorization request
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Denied
+  /api/v1/system/services:
+    get:
+      tags: [Status]
+      summary: Core systemd unit states
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Unit status list
+  /api/v1/profiles:
+    get:
+      tags: [Catalogue]
+      summary: Available application security profiles
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profile catalogue
+  /api/v1/security/modes:
+    get:
+      tags: [Security]
+      summary: Available application security mode presets
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Mode presets
+  /api/v1/applications:
+    get:
+      tags: [Applications]
+      summary: List published applications
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Applications array
+    post:
+      tags: [Applications]
+      summary: Create or update a published application and auto-apply HAProxy
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Application'
+      responses:
+        '200':
+          description: Saved application
+  /api/v1/applications/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Applications]
+      summary: Get single application
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application object
+    delete:
+      tags: [Applications]
+      summary: Delete application and auto-apply HAProxy
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/applications/{id}/diagnostics:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Applications]
+      summary: Check DNS, backend reachability, and edge readiness for an application
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application diagnostics report
+  /api/v1/applications/{id}/maintenance:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Applications]
+      summary: Toggle application 503 maintenance mode
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated application
+  /api/v1/applications/{id}/security:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Applications]
+      summary: Get per-application security configuration
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application security config
+    put:
+      tags: [Applications]
+      summary: Replace per-application security configuration
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated application security config
+    patch:
+      tags: [Applications]
+      summary: Partially update per-application security configuration
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated application security config
+  /api/v1/applications/{id}/security/mode:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Applications]
+      summary: Apply a named security mode preset to an application
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated application security config
+  /api/v1/certificates/summary:
+    get:
+      tags: [Certificates]
+      summary: Aggregate counts and per-certificate attention state
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Certificate summary
+  /api/v1/certificates:
+    get:
+      tags: [Certificates]
+      summary: List TLS certificates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Certificate list
+    post:
+      tags: [Certificates]
+      summary: Create or update TLS certificate record
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Saved certificate
+  /api/v1/certificates/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Certificates]
+      summary: Delete TLS certificate
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/certificates/{id}/request-issue:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Certificates]
+      summary: Queue ACME issuance or renewal for a certificate
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '202':
+          description: Queued for ACME worker
+  /api/v1/revisions:
+    get:
+      tags: [Revisions]
+      summary: List HAProxy artifact revisions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Revisions list
+  /api/v1/revisions/{id}/rollback:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Revisions]
+      summary: Roll back HAProxy artifacts to a saved revision
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Rollback applied
+  /api/v1/apply:
+    post:
+      tags: [Revisions]
+      summary: Render, validate, promote, and reload HAProxy configuration
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Apply result
+  /api/v1/config/export:
+    get:
+      tags: [Config Bundle]
+      summary: Export settings, applications, IP lists, and UA rules with secrets stripped
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Declarative config JSON bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigBundle'
+  /api/v1/config/import:
+    post:
+      tags: [Config Bundle]
+      summary: Validate (dry-run by default) or apply a declarative config JSON bundle
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      parameters:
+        - in: query
+          name: dry_run
+          schema:
+            type: boolean
+            default: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigBundle'
+      responses:
+        '200':
+          description: Validation diff or applied result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigImportResponse'
+  /api/v1/integrations/crowdsec:
+    get:
+      tags: [Integrations]
+      summary: CrowdSec LAPI/bouncer availability status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: CrowdSec status
+  /api/v1/integrations/crowdsec/decisions:
+    get:
+      tags: [Integrations]
+      summary: Active CrowdSec decisions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Decisions list
+    post:
+      tags: [Integrations]
+      summary: Add a manual CrowdSec decision
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Decision created
+  /api/v1/integrations/crowdsec/decisions/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Integrations]
+      summary: Delete a CrowdSec decision
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Decision removed
+  /api/v1/integrations/fail2ban:
+    get:
+      tags: [Integrations]
+      summary: Fail2Ban jails overview
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Fail2Ban overview
+  /api/v1/integrations/fail2ban/jails/{jail}:
+    parameters:
+      - in: path
+        name: jail
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Integrations]
+      summary: Single Fail2Ban jail status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Jail status
+  /api/v1/integrations/fail2ban/unban:
+    post:
+      tags: [Integrations]
+      summary: Unban an IP from a Fail2Ban jail
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: IP unbanned
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      summary: Read global settings (secrets omitted, *_set booleans included)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Global settings
+    put:
+      tags: [Settings]
+      summary: Method disabled (use PATCH /api/v1/settings)
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '405':
+          description: Method not allowed
+    patch:
+      tags: [Settings]
+      summary: Merge partial update into global settings
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated global settings
+  /api/v1/settings/management-tls:
+    put:
+      tags: [Settings]
+      summary: Replace management HTTPS certificate and private key PEM
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: TLS certificate replaced
+  /api/v1/settings/management-identity:
+    get:
+      tags: [Settings]
+      summary: Read OAuth management issuer/domain identity
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Identity configuration
+    put:
+      tags: [Settings]
+      summary: Set OAuth management issuer/domain identity
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Identity saved
+    delete:
+      tags: [Settings]
+      summary: Clear custom OAuth management identity
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Identity cleared
+  /api/v1/notify/test:
+    post:
+      tags: [Settings]
+      summary: Send a test notification across configured channels
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Notification delivery status
+  /api/v1/ipbl/local:
+    get:
+      tags: [IP Lists]
+      summary: List local IP blacklist entries
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Local IPBL entries
+    post:
+      tags: [IP Lists]
+      summary: Create or update local IP blacklist entry
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Saved IPBL entry
+  /api/v1/ipbl/local/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [IP Lists]
+      summary: Delete local IP blacklist entry
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/ipbl/sources:
+    get:
+      tags: [IP Lists]
+      summary: List external IPBL feed sources
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: External IPBL sources
+    post:
+      tags: [IP Lists]
+      summary: Create or update external IPBL feed source
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Saved IPBL source
+  /api/v1/ipbl/sources/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [IP Lists]
+      summary: Delete external IPBL feed source
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/ipbl/sync:
+    post:
+      tags: [IP Lists]
+      summary: Fetch external IPBL feeds and update HAProxy maps
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Sync result
+  /api/v1/ipwl/local:
+    get:
+      tags: [IP Lists]
+      summary: List local IP allowlist entries
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Local IPWL entries
+    post:
+      tags: [IP Lists]
+      summary: Create or update local IP allowlist entry
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Saved IPWL entry
+  /api/v1/ipwl/local/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [IP Lists]
+      summary: Delete local IP allowlist entry
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/security/blocked:
+    get:
+      tags: [Security]
+      summary: Paginated edge-blocked request events from HAProxy journal
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Blocked events page and summary
+  /api/v1/security/monitor:
+    get:
+      tags: [Security]
+      summary: Paginated monitor-only detections (monitor:*) from HAProxy journal
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Monitor detections page and summary
+  /api/v1/security/policy-matches:
+    get:
+      tags: [Security]
+      summary: Ordered publication rule match events from HAProxy journal
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Policy match events
+  /api/v1/security/blocked-ua:
+    get:
+      tags: [Security]
+      summary: List blocked User-Agent substring patterns
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Blocked User-Agent entries
+    post:
+      tags: [Security]
+      summary: Add blocked User-Agent substring pattern
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Created User-Agent rule
+  /api/v1/security/blocked-ua/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Security]
+      summary: Delete blocked User-Agent rule
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/geoip/lookup:
+    get:
+      tags: [GeoIP]
+      summary: Look up country metadata for a query IP
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: GeoIP lookup result
+  /api/v1/geoip/stats:
+    get:
+      tags: [GeoIP]
+      summary: GeoIP cache and provider statistics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: GeoIP statistics
+  /api/v1/geoip/providers:
+    get:
+      tags: [GeoIP]
+      summary: Available GeoIP lookup providers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Providers list
+  /api/v1/geoip/reload:
+    post:
+      tags: [GeoIP]
+      summary: Reload GeoIP database or clear lookup cache
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Reloaded
+  /api/v1/geoip/database:
+    post:
+      tags: [GeoIP]
+      summary: Upload a MaxMind Country MMDB database
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: MMDB installed
+  /api/v1/stats/haproxy:
+    get:
+      tags: [Statistics]
+      summary: Raw HAProxy stats socket snapshot
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: HAProxy stats
+  /api/v1/stats/summary:
+    get:
+      tags: [Statistics]
+      summary: Summarized HAProxy frontend and backend counters
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Summarized metrics
+  /api/v1/audit:
+    get:
+      tags: [Audit]
+      summary: Paginated administrative audit log
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Audit entries
+  /api/v1/panel-users:
+    get:
+      tags: [Users]
+      summary: List panel accounts
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Panel users
+    post:
+      tags: [Users]
+      summary: Create panel account
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Created panel user
+  /api/v1/panel-users/{username}:
+    parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Users]
+      summary: Update panel user role or active state
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated panel user
+    delete:
+      tags: [Users]
+      summary: Delete panel user
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/panel-users/{username}/reset-password:
+    parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Reset password for a panel user
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Temporary password issued
+  /api/v1/panel-users/{username}/totp:
+    parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Clear TOTP factor for a panel user
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: TOTP reset
+  /api/v1/diagnostics/bundle:
+    post:
+      tags: [Diagnostics]
+      summary: Generate redacted diagnostic support archive
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Tarball stream
+  /api/v1/host/network:
+    get:
+      tags: [Host]
+      summary: Read network interfaces and netplan state
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Network state
+  /api/v1/host/network/netplan:
+    put:
+      tags: [Host]
+      summary: Deprecated direct netplan write (returns 410 Gone)
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '410':
+          description: Use apply and commit
+  /api/v1/host/network/netplan/apply:
+    post:
+      tags: [Host]
+      summary: Apply netplan config with timed rollback
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Pending confirmation token
+  /api/v1/host/network/netplan/commit:
+    post:
+      tags: [Host]
+      summary: Confirm pending netplan apply
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Committed
+  /api/v1/host/hostname:
+    get:
+      tags: [Host]
+      summary: Get appliance hostname
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Hostname
+    put:
+      tags: [Host]
+      summary: Set appliance hostname
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated hostname
+  /api/v1/host/timezone:
+    get:
+      tags: [Host]
+      summary: Get appliance timezone and valid IANA zones
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Timezone state
+    put:
+      tags: [Host]
+      summary: Set appliance timezone
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated timezone
+  /api/v1/host/firewall:
+    get:
+      tags: [Host]
+      summary: Get nftables status and ruleset
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Firewall ruleset
+  /api/v1/host/firewall/ruleset:
+    put:
+      tags: [Host]
+      summary: Deprecated direct firewall write (returns 410 Gone)
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '410':
+          description: Use apply-rollback and commit
+  /api/v1/host/firewall/apply:
+    post:
+      tags: [Host]
+      summary: Deprecated direct firewall apply (returns 410 Gone)
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '410':
+          description: Use apply-rollback and commit
+  /api/v1/host/firewall/apply-rollback:
+    post:
+      tags: [Host]
+      summary: Apply nftables ruleset with automatic rollback
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Pending confirmation token
+  /api/v1/host/firewall/commit:
+    post:
+      tags: [Host]
+      summary: Confirm pending nftables apply
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Committed
+  /api/v1/host/firewall/zabbix-agent:
+    post:
+      tags: [Host]
+      summary: Toggle RFC1918 TCP 10050 Zabbix agent firewall rule
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated preference and firewall token
+  /api/v1/host/changes/pending:
+    get:
+      tags: [Host]
+      summary: List pending host network or firewall rollback timers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending operations
+  /api/v1/host/services:
+    get:
+      tags: [Host]
+      summary: List allowlisted systemd unit states
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Services list
+  /api/v1/host/services/{unit}/{action}:
+    parameters:
+      - in: path
+        name: unit
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: action
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Host]
+      summary: Execute allowlisted lifecycle action on a systemd unit
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Service action completed
+  /api/v1/host/backup/status:
+    get:
+      tags: [Host]
+      summary: Read local backup status
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Backup status
+  /api/v1/host/journal:
+    get:
+      tags: [Host]
+      summary: Read allowlisted systemd unit journal lines
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Journal output
+  /api/v1/host/updates:
+    get:
+      tags: [Host Updates]
+      summary: List pending APT package updates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Available updates
+  /api/v1/host/updates/update:
+    post:
+      tags: [Host Updates]
+      summary: Run apt update
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Updated package index
+  /api/v1/host/updates/update/stream:
+    post:
+      tags: [Host Updates]
+      summary: Stream apt update progress as NDJSON
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: NDJSON stream
+  /api/v1/host/updates/upgrade:
+    post:
+      tags: [Host Updates]
+      summary: Run apt upgrade
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Upgrade result
+  /api/v1/host/updates/upgrade/stream:
+    post:
+      tags: [Host Updates]
+      summary: Stream apt upgrade progress as NDJSON
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: NDJSON stream
+  /api/v1/host/updates/upgrade/log:
+    get:
+      tags: [Host Updates]
+      summary: Read saved APT upgrade log
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Upgrade log text
+  /api/v1/host/updates/upgrade/status:
+    get:
+      tags: [Host Updates]
+      summary: Read current APT upgrade execution state
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Upgrade state
+  /api/v1/host/updates/attach/stream:
+    post:
+      tags: [Host Updates]
+      summary: Attach read-only NDJSON stream to running APT job
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: NDJSON stream
+  /api/v1/host/updates/autoremove/preview:
+    get:
+      tags: [Host Updates]
+      summary: Preview packages removable by apt autoremove
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Preview list
+  /api/v1/host/updates/autoremove/stream:
+    post:
+      tags: [Host Updates]
+      summary: Stream apt autoremove progress as NDJSON
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: NDJSON stream
+  /api/v1/host/updates/clean:
+    post:
+      tags: [Host Updates]
+      summary: Run apt clean
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Cache cleaned
+  /api/v1/host/disk:
+    get:
+      tags: [Host]
+      summary: Filesystem disk utilization
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Disk usage
+  /api/v1/host/power/reboot:
+    post:
+      tags: [Host]
+      summary: Reboot appliance host
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '202':
+          description: Reboot scheduled
+  /api/v1/host/power/shutdown:
+    post:
+      tags: [Host]
+      summary: Power off appliance host
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '202':
+          description: Shutdown scheduled
+  /api/v1/host/users:
+    get:
+      tags: [Host]
+      summary: List local OS accounts
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Local accounts
+    post:
+      tags: [Host]
+      summary: Create local OS account
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: Created user
+  /api/v1/host/users/{name}:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Host]
+      summary: Delete local OS account
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '204':
+          description: Deleted
+  /api/v1/host/users/{name}/ssh-keys:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Host]
+      summary: Replace authorized SSH keys for local OS account
+      security:
+        - bearerAuth: []
+        - stepUpHeader: []
+      responses:
+        '200':
+          description: SSH keys updated
+  /api/v1/host/diagnostics/ping:
+    post:
+      tags: [Host]
+      summary: Run bounded ICMP ping diagnostic from host
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ping output
+  /api/v1/host/diagnostics/trace:
+    post:
+      tags: [Host]
+      summary: Run bounded traceroute diagnostic from host
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Traceroute output

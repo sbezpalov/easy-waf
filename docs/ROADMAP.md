@@ -4,18 +4,18 @@ This roadmap tracks planned product milestones for **Easy Home WAF** beyond the 
 
 ## Tier 1 — High-ROI Quick Wins (1.7.x)
 
-- **Per-application WAF monitor-only mode & opt-in URI normalization:** Allow operators to observe WAF, GeoIP, path, body, and CrowdSec matches in HAProxy logs without blocking live traffic, and opt into `http-request normalize-uri` plus URL-decoded ACL matching per application.
-- **Richer Prometheus metrics & Grafana dashboard:** Export HAProxy frontend denied request totals, per-backend HTTP status counters (`2xx`/`4xx`/`5xx`), and backend response latency (`ms`), with matching panels in [`configs/grafana/easy-waf-dashboard.json`](../configs/grafana/easy-waf-dashboard.json).
-- **Unified operational alert envelope & homelab channels:** Extend certificate attention webhooks additively with the unified `Event` fields (`host`, `time`, `severity`, `title`, `text`) while preserving `certificates`, and add native **ntfy** and **Discord** notification channels.
-- **Web UI maintainability completion:** Finish splitting the remaining monolithic JS files (`totp.js`, `geoip-settings.js`) into responsibility-owned modules under `internal/webui/src/scripts/` and adopt dev-time type checking (`tsc --checkJs --noEmit`).
+- **Done — Per-application WAF monitor-only mode & opt-in URI normalization:** Observability (`monitor_only` + `monitor:<rule>` captures, `GET /api/v1/security/monitor`, Events **Monitor-only detections** panel) and `normalize_uri` (`http-request normalize-uri` + `,url_dec` WAF ACLs) are implemented.
+- **Done — Richer Prometheus metrics & Grafana dashboard:** HAProxy frontend denied request totals, per-backend HTTP status counters (`2xx`/`4xx`/`5xx`), and backend response latency (`ms`) are exported and wired into [`configs/grafana/easy-waf-dashboard.json`](../configs/grafana/easy-waf-dashboard.json).
+- **Done — Unified operational alert envelope & homelab channels:** Certificate attention webhooks include additive unified `Event` fields (`host`, `time`, `severity`, `title`, `text`) alongside native **ntfy** and **Discord** channels.
+- **Partial — Web UI maintainability completion:** `totp.js` and `geoip-settings.js` are split into responsibility-owned modules under `internal/webui/src/scripts/` (dev-time `tsc --checkJs --noEmit` remains planned).
 - **Acceptance & docs refresh:** Complete DNS-01 acceptance (`AC-03`), add real appliance screenshots to [README.md](../README.md), and archive older candidate run logs out of [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Tier 2 — Adoption, Automation & Edge Ergonomics (1.7–1.8)
 
 - **Edge-only Docker container image:** Ship an unprivileged container image running `easy-waf-api`, `easy-waf-acmed`, and HAProxy without `easy-waf-hostd`, as designed in [ADR 0003](adr/0003-docker-edge-only.md) (Option C).
-- **Scoped, revocable API tokens & OpenAPI 3.1 specification:** Introduce DB-managed, permission-scoped automation tokens for IaC/CI workflows without weakening browser step-up auth, backed by a machine-readable OpenAPI 3.1 contract.
-- **Day-0 guided setup wizard & declarative config export/import:** Add a first-run onboarding flow after console enrollment and a config-only JSON/YAML export/dry-run import (excluding private keys) for GitOps and clean appliance rebuilds.
-- **Modern edge primitives:** Add client mTLS verification, per-application custom response headers, and gRPC (`proto h2`) / response compression toggles.
+- **Partial — Scoped, revocable API tokens & OpenAPI 3.1 specification:** A bi-directionally tested OpenAPI 3.1 contract is published at [`docs/openapi.yaml`](openapi.yaml); DB-managed permission-scoped automation tokens remain planned.
+- **Partial — Day-0 guided setup wizard & declarative config export/import:** Declarative config JSON export (`GET /api/v1/config/export`, secrets stripped) and dry-run import (`POST /api/v1/config/import`) with UI controls are implemented; the Day-0 onboarding wizard remains planned.
+- **Partial — Modern edge primitives:** Per-application `custom_response_headers`, gzip `compression_enabled`, and `backend_h2` (`alpn h2,http/1.1` / `proto h2`) toggles are implemented; client mTLS verification remains planned.
 - **Day-2 operator UX:** Provide UI-triggered encrypted backup download / offsite push (S3 / WebDAV) and guided Netplan/nftables form editors alongside the advanced raw editor.
 
 ## Tier 3 — SME Readiness & Next-Gen WAF (2.0)

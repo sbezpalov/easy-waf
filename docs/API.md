@@ -3,6 +3,7 @@
 The management API of `easy-waf-api`: the same API the built-in web UI uses.
 Every route is registered in [`internal/api/server.go`](../internal/api/server.go)
 and, for `/api/v1/host/*`, in [`internal/api/host_handlers.go`](../internal/api/host_handlers.go).
+A machine-readable OpenAPI 3.1 contract covering every mounted route lives in [`docs/openapi.yaml`](openapi.yaml) and is verified bi-directionally against `Server.Router()` by [`internal/api/openapi_test.go`](../internal/api/openapi_test.go).
 When this page and the code disagree, the code is right — please fix the page.
 
 ## Contents
