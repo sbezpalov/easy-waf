@@ -24,5 +24,23 @@
           <p id="revisions-msg" class="msg"></p>
           <div id="revisions-table" class="table-scroll"></div>
         </div>
+        <section class="panel panel--wide admin-only" aria-labelledby="config-bundle-title">
+          <h3 id="config-bundle-title">Declarative configuration</h3>
+          <p class="dash-note dash-note--flush">Export settings, applications, IP lists, and User-Agent rules as JSON with secrets stripped, or validate a bundle with a dry-run before applying.</p>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-config-export">Export configuration JSON</button>
+          </div>
+          <div class="form-field section-gap">
+            <label for="config-import-json">Bundle JSON</label>
+            <textarea id="config-import-json" class="mono-input" rows="6" placeholder="{&#10;  &quot;schema_version&quot;: 1&#10;}" autocapitalize="none" spellcheck="false" aria-describedby="config-import-hint config-bundle-msg"></textarea>
+            <span class="field-hint" id="config-import-hint">Paste an exported JSON bundle. Existing secrets stay preserved when omitted. Always validate with Dry run first.</span>
+          </div>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-config-dryrun">Validate (Dry run)</button>
+            <button type="button" class="danger" id="btn-config-import">Import &amp; apply</button>
+          </div>
+          <p id="config-bundle-msg" class="msg msg--reserved" role="status"></p>
+          <pre id="config-bundle-diff" class="log-pre hidden"></pre>
+        </section>
       </div>
 

@@ -1743,6 +1743,24 @@
           <p id="revisions-msg" class="msg"></p>
           <div id="revisions-table" class="table-scroll"></div>
         </div>
+        <section class="panel panel--wide admin-only" aria-labelledby="config-bundle-title">
+          <h3 id="config-bundle-title">Declarative configuration</h3>
+          <p class="dash-note dash-note--flush">Export settings, applications, IP lists, and User-Agent rules as JSON with secrets stripped, or validate a bundle with a dry-run before applying.</p>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-config-export">Export configuration JSON</button>
+          </div>
+          <div class="form-field section-gap">
+            <label for="config-import-json">Bundle JSON</label>
+            <textarea id="config-import-json" class="mono-input" rows="6" placeholder="{&#10;  &quot;schema_version&quot;: 1&#10;}" autocapitalize="none" spellcheck="false" aria-describedby="config-import-hint config-bundle-msg"></textarea>
+            <span class="field-hint" id="config-import-hint">Paste an exported JSON bundle. Existing secrets stay preserved when omitted. Always validate with Dry run first.</span>
+          </div>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-config-dryrun">Validate (Dry run)</button>
+            <button type="button" class="danger" id="btn-config-import">Import &amp; apply</button>
+          </div>
+          <p id="config-bundle-msg" class="msg msg--reserved" role="status"></p>
+          <pre id="config-bundle-diff" class="log-pre hidden"></pre>
+        </section>
       </div>
 
       <div id="tab-settings" class="tab-panel">
@@ -4699,6 +4717,114 @@
 
   document.getElementById('btn-edge-refresh').onclick = () => loadEdgeChanges();
   document.getElementById('btn-revisions-refresh').onclick = () => loadRevisions();
+
+  async function exportConfigBundle() {
+    const btn = document.getElementById('btn-config-export');
+    const msg = document.getElementById('config-bundle-msg');
+    if (!btn || !msg) return;
+    await withBusy(btn, async () => {
+      setStatusMessage(msg, 'Exporting configuration…', 'info');
+      let r;
+      try {
+        r = await fetch('/api/v1/config/export', { headers: hdr() });
+      } catch (e) {
+        setStatusMessage(msg, e && e.message ? e.message : 'Export failed.', 'error');
+        return;
+      }
+      if (r.status === 401) { setTok(''); refreshSession(); return; }
+      if (!r.ok) {
+        const message = await apiMessage(r);
+        setStatusMessage(msg, message, 'error');
+        toast(message, 'err');
+        return;
+      }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'easy-waf-config.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatusMessage(msg, 'Export downloaded (secrets stripped).', 'success');
+    });
+  }
+
+  async function runConfigImport(dryRun) {
+    const input = document.getElementById('config-import-json');
+    const msg = document.getElementById('config-bundle-msg');
+    const diffEl = document.getElementById('config-bundle-diff');
+    const btn = document.getElementById(dryRun ? 'btn-config-dryrun' : 'btn-config-import');
+    if (!input || !msg || !btn) return;
+    const raw = input.value.trim();
+    if (!raw) {
+      setStatusMessage(msg, 'Paste a declarative JSON bundle first.', 'warning');
+      return;
+    }
+    if (!dryRun) {
+      const ok = await confirmDialog(
+        'Import and apply this declarative configuration bundle? This updates settings, applications, IP lists, and User-Agent rules, then applies HAProxy.',
+        { danger: true, okLabel: 'Import & apply' }
+      );
+      if (!ok) return;
+    }
+    await withBusy(btn, async () => {
+      setStatusMessage(msg, dryRun ? 'Validating bundle…' : 'Applying bundle…', 'info');
+      if (diffEl) { diffEl.textContent = ''; diffEl.classList.add('hidden'); }
+      let r;
+      try {
+        r = await fetch('/api/v1/config/import?dry_run=' + (dryRun ? 'true' : 'false'), {
+          method: 'POST', headers: hdr(), body: raw
+        });
+      } catch (e) {
+        setStatusMessage(msg, e && e.message ? e.message : 'Import request failed.', 'error');
+        return;
+      }
+      if (r.status === 401) { setTok(''); refreshSession(); return; }
+      if (!r.ok) {
+        const message = await apiMessage(r);
+        setStatusMessage(msg, message, 'error');
+        toast(message, 'err');
+        return;
+      }
+      const res = await r.json().catch(() => null);
+      if (!res || !res.diff) {
+        setStatusMessage(msg, 'Unexpected response from the server.', 'error');
+        return;
+      }
+      const d = res.diff;
+      const lines = [
+        'Settings changed: ' + (d.settings_changed ? 'yes' : 'no'),
+        'Applications: create ' + d.applications.create + ', update ' + d.applications.update + ', unchanged ' + d.applications.unchanged,
+        'IP blacklist: create ' + d.ipbl_local.create + ', update ' + d.ipbl_local.update + ', unchanged ' + d.ipbl_local.unchanged,
+        'IPBL feeds: create ' + d.ipbl_sources.create + ', update ' + d.ipbl_sources.update + ', unchanged ' + d.ipbl_sources.unchanged,
+        'IP allowlist: create ' + d.ipwl_local.create + ', update ' + d.ipwl_local.update + ', unchanged ' + d.ipwl_local.unchanged,
+        'Blocked User-Agents: create ' + d.blocked_user_agents.create + ', update ' + d.blocked_user_agents.update + ', unchanged ' + d.blocked_user_agents.unchanged
+      ];
+      if (Array.isArray(res.warnings) && res.warnings.length) {
+        lines.push('', 'Warnings:', ...res.warnings.map((w) => '- ' + w));
+      }
+      if (diffEl) {
+        diffEl.textContent = lines.join('\n');
+        diffEl.classList.remove('hidden');
+      }
+      if (dryRun) {
+        setStatusMessage(msg, res.warnings && res.warnings.length ? 'Dry-run validated with warnings.' : 'Dry-run valid. No changes applied.', res.warnings && res.warnings.length ? 'warning' : 'success');
+      } else {
+        setStatusMessage(msg, 'Configuration bundle imported and applied.', 'success');
+        toast('Configuration imported', 'ok');
+        void refreshEdgeStatus();
+      }
+    });
+  }
+
+  const btnConfigExport = document.getElementById('btn-config-export');
+  if (btnConfigExport) btnConfigExport.onclick = () => { void exportConfigBundle(); };
+  const btnConfigDryRun = document.getElementById('btn-config-dryrun');
+  if (btnConfigDryRun) btnConfigDryRun.onclick = () => { void runConfigImport(true); };
+  const btnConfigImport = document.getElementById('btn-config-import');
+  if (btnConfigImport) btnConfigImport.onclick = () => { void runConfigImport(false); };
 
   let cachedSettings = null;
   let appsListCache = [];

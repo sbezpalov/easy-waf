@@ -284,6 +284,14 @@ Security profiles (`internal/profiles`) drive per‑application behaviour in the
 
 See [SECURITY_PROFILES.md](SECURITY_PROFILES.md).
 
+## Declarative export and dry-run import
+
+Administrators can export control-plane configuration as a JSON bundle (`GET /api/v1/config/export`, or **Edge changes → Declarative configuration → Export configuration JSON**) and apply bundles back with step-up confirmation (`POST /api/v1/config/import?dry_run=true|false`):
+
+- **Secrets stripped on export:** `crowdsec_lapi_key`, `notify_webhook_url`, `notify_telegram_bot_token`, `notify_ntfy_token`, `notify_discord_webhook_url`, write-only `edge_token` values, panel user credentials/TOTP secrets, and TLS private keys/certificates are excluded from exported bundles.
+- **Dry-run by default:** `POST /api/v1/config/import` defaults to `dry_run=true`, validates `schema_version: 1`, settings, applications, IP lists, and User-Agent rules, checks whether referenced `certificate_id` values exist locally, and returns a diff summary + warnings without writing to PostgreSQL.
+- **Preserved host secrets on import:** When imported secret fields are omitted or empty, existing stored credentials stay intact. Applying (`dry_run=false`) refuses enabled HTTPS applications that reference missing certificates so HAProxy apply cannot be broken mid-rollout, records `config_imported` in the audit log, and runs auto-apply unless `EASY_WAF_NO_AUTO_APPLY=1` is set.
+
 ## Nginx on the edge
 
 The product does **not** require a separate Nginx in front of HAProxy for the MVP: HTTP‑01 challenges are served via HAProxy → `bk_acme` → the `easy-waf-api` loopback listener on `127.0.0.1:8089`. A standalone Nginx is optional for unrelated sites on the same host.

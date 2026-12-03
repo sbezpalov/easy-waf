@@ -55,6 +55,7 @@ type Server struct {
 	HAProxyMetrics  *metrics.HAProxyCollector
 	statsOnce       sync.Once
 	Prom            *metrics.PrometheusExporter
+	bundleBackend   configBundleBackend
 }
 
 func (s *Server) Router() chi.Router {
@@ -146,6 +147,7 @@ func (s *Server) Router() chi.Router {
 				r.Get("/stats/summary", s.handleStatsSummary)
 				r.Get("/audit", s.listAudit)
 				r.With(auth.RequireAdmin).Get("/panel-users", s.listPanelUsers)
+				r.With(auth.RequireAdmin).Get("/config/export", s.exportConfigBundle)
 
 				// Trust-boundary / outage-capable writes: stolen admin JWT must
 				// not widen management ACL, rebuild the edge, or dump diagnostics
@@ -202,6 +204,7 @@ func (s *Server) Router() chi.Router {
 						r.Delete("/panel-users/{username}", s.deletePanelUser)
 						r.Delete("/panel-users/{username}/totp", s.resetPanelUserTOTP)
 						r.Post("/diagnostics/bundle", s.postDiagnosticsBundle)
+						r.Post("/config/import", s.importConfigBundle)
 					})
 
 					r.Post("/auth/totp/setup", s.totpSetup)
