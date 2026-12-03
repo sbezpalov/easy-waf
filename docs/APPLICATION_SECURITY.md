@@ -77,6 +77,13 @@ The application API uses the order of the `policy_rules` array. For example, `{"
 
 Presets are applied with `POST /api/v1/applications/{id}/security/mode` (see `internal/profiles/modes.go`). `custom` leaves toggles under manual control. After any change, the API normalises `mode` with `DetectMode` from the current toggle vector.
 
+### Monitor-only mode and URI normalization
+
+Two opt-in flags on `Application.security` (`false` by default) help operators tune protections safely and resist encoded path/query evasion:
+
+- **`monitor_only`**: Heuristic protections (**GeoIP**, **Bot protection**, **Basic WAF**, **Method filter**, **Profile path blocks**, **Restricted paths**, **Multipart/body policy**, **CrowdSec**, and backend **Rate limiting**) record `monitor:<rule>` in HAProxy's request capture slot without returning 403/405/411/413/415/429. Explicit access controls (**path allowlist**, **required headers / edge tokens**, **ordered publication rules**, **IP allowlist/blacklist**, **forward auth**, **maintenance**, and universal `/.git`/`/.env`/`TRACE CONNECT` blocks) remain enforced.
+- **`normalize_uri`**: Enables HAProxy `http-request normalize-uri` (`percent-decode-unreserved`, `path-merge-slashes`, `path-strip-dot` before basic WAF, and `path-strip-dotdot` immediately after basic WAF) and switches basic WAF ACLs to `query,url_dec` / `path,url_dec`.
+
 ## Use cases
 
 - **Home Assistant on a public IP** — profile `home-assistant` with the desired security-mode layers. One publication normally serves the web UI, Companion and API. Restricting `/api` to LAN CIDRs also blocks external `/api/websocket` and API clients; add such a restriction only when that is intended. See [HOME_ASSISTANT.md](HOME_ASSISTANT.md).

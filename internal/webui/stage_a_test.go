@@ -81,6 +81,8 @@ func TestStageASemanticShellAndTruthfulDashboard(t *testing.T) {
 		`<label for="notify-ntfy-token">ntfy access token (optional)</label>`,
 		`<label for="notify-discord-url">Discord webhook URL</label>`,
 		`<label for="notify-spike-threshold">Blocked-requests spike alert</label>`,
+		`for="app-monitor-only"`,
+		`for="app-normalize-uri"`,
 		`<label for="mcp-local-only">`,
 		`aria-describedby="mcp-network-help mcp-network-status"`,
 		`<label for="mcp-approval-lifetime">Approval duration</label>`,

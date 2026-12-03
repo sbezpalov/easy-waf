@@ -805,7 +805,9 @@ backend {{backendName $a.Application.PublicHost}}
 	stick-table type ip size 200k expire 5m store http_req_rate(10s)
 	http-request track-sc0 src
 	acl rl_abuse_{{$i}} sc0_http_req_rate gt {{$a.RateLimitBurst}}
-{{- if and $.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}}
+{{- if $a.Application.Security.MonitorOnly}}
+	# monitor_only: rate limit tracked in stick-table without denying
+{{- else if and $.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}}
 	acl be_ipwl_white_{{$i}} src -f {{$.IPAllowlistMapPath}}
 	http-request deny deny_status 429 if rl_abuse_{{$i}} !be_ipwl_white_{{$i}}
 {{- else}}
@@ -886,6 +888,8 @@ backend {{backendName $a.Application.PublicHost}}
 {{- $a := .App -}}
 {{- $host := .HostACL -}}
 {{- $acme := acmeSuffix .SkipACME -}}
+{{- $mon := "" -}}
+{{- if $a.Application.Security.MonitorOnly}}{{- $mon = "monitor:"}}{{- end -}}
 	# === Application: {{$a.Application.Name}} ({{$a.Application.PublicHost}}) ===
 {{- if $a.Exposure.Allowlist}}
 	# Allowlist is evaluated before the IP allow shortcut, so a trusted source still cannot reach other paths.
@@ -915,51 +919,89 @@ backend {{backendName $a.Application.PublicHost}}
 {{- if $a.UsePerAppGeo}}
 	acl app_{{$a.ACLTag}}_geo src -f {{$a.GeoEnforceMapPath}}
 {{- if eq $a.Application.Security.GeoIPPolicy "deny"}}
-	http-request capture str(geoip) id 1 if {{$host}} app_{{$a.ACLTag}}_geo{{$acme}}
+	http-request capture str({{$mon}}geoip) id 1 if {{$host}} app_{{$a.ACLTag}}_geo{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_geo{{$acme}}
+{{- end}}
 {{- else}}
-	http-request capture str(geoip) id 1 if {{$host}} !app_{{$a.ACLTag}}_geo{{$acme}}
+	http-request capture str({{$mon}}geoip) id 1 if {{$host}} !app_{{$a.ACLTag}}_geo{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} !app_{{$a.ACLTag}}_geo{{$acme}}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if and $root.Settings.BlockEmptyUA $a.Application.Security.BotProtectionEnabled}}
 	acl app_{{$a.ACLTag}}_empty_ua req.hdr(User-Agent) -m len 0
-	http-request capture str(empty_ua) id 1 if {{$host}} app_{{$a.ACLTag}}_empty_ua{{$acme}}
+	http-request capture str({{$mon}}empty_ua) id 1 if {{$host}} app_{{$a.ACLTag}}_empty_ua{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_empty_ua{{$acme}}
+{{- end}}
 {{- end}}
 {{- if and $root.UseBlockedUserAgents $a.Application.Security.BotProtectionEnabled}}
 	acl app_{{$a.ACLTag}}_bad_ua req.hdr(User-Agent) -m sub -i -f {{$root.BlockedUserAgentsMapPath}}
-	http-request capture str(bad_ua) id 1 if {{$host}} app_{{$a.ACLTag}}_bad_ua{{$acme}}
+	http-request capture str({{$mon}}bad_ua) id 1 if {{$host}} app_{{$a.ACLTag}}_bad_ua{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_bad_ua{{$acme}}
 {{- end}}
+{{- end}}
+{{- if $a.Application.Security.NormalizeURI}}
+	http-request normalize-uri percent-decode-unreserved if {{$host}}{{$acme}}
+	http-request normalize-uri path-merge-slashes if {{$host}}{{$acme}}
+	http-request normalize-uri path-strip-dot if {{$host}}{{$acme}}
+{{- end}}
 {{- if $a.Application.Security.BasicWAFEnabled}}
+{{- if $a.Application.Security.NormalizeURI}}
+	acl app_{{$a.ACLTag}}_sqli query,url_dec -m reg -i (union\s+select|insert\s+into|drop\s+table|delete\s+from|update[^;]*set|;.*--)
+	acl app_{{$a.ACLTag}}_sqli_path path,url_dec -m reg -i (union\s+select|insert\s+into|drop\s+table|\.\./\.\.)
+	acl app_{{$a.ACLTag}}_xss query,url_dec -m reg -i (<script|javascript:|on(error|load|click|mouse)\s*=)
+	acl app_{{$a.ACLTag}}_xss_path path,url_dec -m reg -i (<script|javascript:)
+	acl app_{{$a.ACLTag}}_traversal path,url_dec -m reg -i \.\./
+{{- else}}
 	acl app_{{$a.ACLTag}}_sqli query -m reg -i (union\s+select|insert\s+into|drop\s+table|delete\s+from|update[^;]*set|;.*--)
 	acl app_{{$a.ACLTag}}_sqli_path path -m reg -i (union\s+select|insert\s+into|drop\s+table|\.\./\.\.)
 	acl app_{{$a.ACLTag}}_xss query -m reg -i (<script|javascript:|on(error|load|click|mouse)\s*=)
 	acl app_{{$a.ACLTag}}_xss_path path -m reg -i (<script|javascript:)
 	acl app_{{$a.ACLTag}}_traversal path -m reg -i \.\./
-	http-request capture str(sqli) id 1 if {{$host}} app_{{$a.ACLTag}}_sqli{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}sqli) id 1 if {{$host}} app_{{$a.ACLTag}}_sqli{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_sqli{{$acme}}
-	http-request capture str(sqli) id 1 if {{$host}} app_{{$a.ACLTag}}_sqli_path{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}sqli) id 1 if {{$host}} app_{{$a.ACLTag}}_sqli_path{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_sqli_path{{$acme}}
-	http-request capture str(xss) id 1 if {{$host}} app_{{$a.ACLTag}}_xss{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}xss) id 1 if {{$host}} app_{{$a.ACLTag}}_xss{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_xss{{$acme}}
-	http-request capture str(xss) id 1 if {{$host}} app_{{$a.ACLTag}}_xss_path{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}xss) id 1 if {{$host}} app_{{$a.ACLTag}}_xss_path{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_xss_path{{$acme}}
-	http-request capture str(traversal) id 1 if {{$host}} app_{{$a.ACLTag}}_traversal{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}traversal) id 1 if {{$host}} app_{{$a.ACLTag}}_traversal{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_traversal{{$acme}}
+{{- end}}
+{{- end}}
+{{- if $a.Application.Security.NormalizeURI}}
+	http-request normalize-uri path-strip-dotdot if {{$host}}{{$acme}}
 {{- end}}
 {{- if $a.Application.Security.MethodFilterEnabled}}
 {{- range $k, $m := $a.Profile.ExtraBlockedMethods}}
 	acl app_{{$a.ACLTag}}_bm_{{$k}}_{{methodSlug $m}} method {{$m}}
-	http-request capture str(method) id 1 if {{$host}} app_{{$a.ACLTag}}_bm_{{$k}}_{{methodSlug $m}}{{$acme}}
+	http-request capture str({{$mon}}method) id 1 if {{$host}} app_{{$a.ACLTag}}_bm_{{$k}}_{{methodSlug $m}}{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 405 if {{$host}} app_{{$a.ACLTag}}_bm_{{$k}}_{{methodSlug $m}}{{$acme}}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if $a.Application.Security.PathACLEnabled}}
 {{- range $j, $p := $a.Profile.BlockPaths}}
-	http-request capture str(blocked_path) id 1 if {{$host}}{{$acme}} { path_beg {{$p}} }
+	http-request capture str({{$mon}}blocked_path) id 1 if {{$host}}{{$acme}} { path_beg {{$p}} }
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}}{{$acme}} { path_beg {{$p}} }
+{{- end}}
 {{- end}}
 {{- end}}
 {{- range $ri, $rp := $a.Application.RestrictedPaths}}
@@ -968,8 +1010,10 @@ backend {{backendName $a.Application.PublicHost}}
 	# Per-app restricted path: {{$a.Application.Name}} {{$rp.PathPrefix}}
 	acl app_{{$a.ACLTag}}_rp_{{$ri}}_path path_beg {{$rp.PathPrefix}}
 	acl app_{{$a.ACLTag}}_rp_{{$ri}}_net src {{$rpCidr}}
-	http-request capture str(restricted_path) id 1 if {{$host}} app_{{$a.ACLTag}}_rp_{{$ri}}_path !app_{{$a.ACLTag}}_rp_{{$ri}}_net{{$acme}}
+	http-request capture str({{$mon}}restricted_path) id 1 if {{$host}} app_{{$a.ACLTag}}_rp_{{$ri}}_path !app_{{$a.ACLTag}}_rp_{{$ri}}_net{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_rp_{{$ri}}_path !app_{{$a.ACLTag}}_rp_{{$ri}}_net{{$acme}}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if $a.BlockMultipart}}
@@ -980,33 +1024,47 @@ backend {{backendName $a.Application.PublicHost}}
 	acl app_{{$a.ACLTag}}_mp_allowed path -m str {{exactPaths $a.Application.Security.MultipartAllowedPaths}}
 	acl app_{{$a.ACLTag}}_mp_allowed path_beg {{dirPrefixes $a.Application.Security.MultipartAllowedPaths}}
 	acl app_{{$a.ACLTag}}_mp_dots path -m reg -i (\.|%2e){2}
-	http-request capture str(multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart !app_{{$a.ACLTag}}_mp_allowed{{$acme}}
+	http-request capture str({{$mon}}multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart !app_{{$a.ACLTag}}_mp_allowed{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 415 content-type text/plain string "multipart requests are blocked on this path" if {{$host}} app_{{$a.ACLTag}}_multipart !app_{{$a.ACLTag}}_mp_allowed{{$acme}}
-	http-request capture str(multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart app_{{$a.ACLTag}}_mp_dots{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart app_{{$a.ACLTag}}_mp_dots{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 415 content-type text/plain string "multipart requests are blocked on this path" if {{$host}} app_{{$a.ACLTag}}_multipart app_{{$a.ACLTag}}_mp_dots{{$acme}}
+{{- end}}
 {{- else}}
-	http-request capture str(multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart{{$acme}}
+	http-request capture str({{$mon}}multipart) id 1 if {{$host}} app_{{$a.ACLTag}}_multipart{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 415 content-type text/plain string "multipart requests are blocked on this path" if {{$host}} app_{{$a.ACLTag}}_multipart{{$acme}}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if $a.MaxBodyBytes}}
 	# HAProxy cannot count a streamed body, so one of undeclared length is refused.
 	acl app_{{$a.ACLTag}}_body_method method POST PUT PATCH
-	http-request capture str(body_size) id 1 if {{$host}} { req.hdr_val(content-length) gt {{$a.MaxBodyBytes}} }{{$acme}}
+	http-request capture str({{$mon}}body_size) id 1 if {{$host}} { req.hdr_val(content-length) gt {{$a.MaxBodyBytes}} }{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 413 content-type text/plain string "request body too large" if {{$host}} { req.hdr_val(content-length) gt {{$a.MaxBodyBytes}} }{{$acme}}
-	http-request capture str(content_length) id 1 if {{$host}} { req.fhdr(transfer-encoding) -m found }{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}content_length) id 1 if {{$host}} { req.fhdr(transfer-encoding) -m found }{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 411 content-type text/plain string "Content-Length required" if {{$host}} { req.fhdr(transfer-encoding) -m found }{{$acme}}
-	http-request capture str(content_length) id 1 if {{$host}} app_{{$a.ACLTag}}_body_method !{ req.hdr(content-length) -m found }{{$acme}}
+{{- end}}
+	http-request capture str({{$mon}}content_length) id 1 if {{$host}} app_{{$a.ACLTag}}_body_method !{ req.hdr(content-length) -m found }{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
 	http-request return status 411 content-type text/plain string "Content-Length required" if {{$host}} app_{{$a.ACLTag}}_body_method !{ req.hdr(content-length) -m found }{{$acme}}
+{{- end}}
 {{- end}}
 {{- if and $root.UseCrowdSecFilter $a.Application.Security.CrowdSecEnabled}}
 	# No body group: nothing here inspects bodies, so no request is buffered for it.
 	# The bouncer answers in txn.crowdsec.remediation; without this deny its decisions do nothing.
 	# When it cannot be reached the variable stays unset and traffic passes (fail open).
 	http-request send-spoe-group {{$root.Settings.CrowdSecEngineName}} crowdsec-http-no-body if {{$host}}{{$acme}}
-	http-request capture str(crowdsec) id 1 if {{$host}}{{$acme}} { var(txn.crowdsec.remediation) -m found } !{ var(txn.crowdsec.remediation) -m str allow }
+	http-request capture str({{$mon}}crowdsec) id 1 if {{$host}}{{$acme}} { var(txn.crowdsec.remediation) -m found } !{ var(txn.crowdsec.remediation) -m str allow }
+{{- if not $a.Application.Security.MonitorOnly}}
 	# A page rather than a bare 403: the visitor learns why and what to send the owner.
 	http-request return status 403 content-type "text/html; charset=utf-8" hdr Cache-Control no-store lf-string "<!doctype html><title>Access denied</title><h1>Access denied</h1><p>Your address %[src] is blocked on this site by CrowdSec, a shared reputation service. If this is a mistake, send this address to the site owner.</p>" if {{$host}}{{$acme}} { var(txn.crowdsec.remediation) -m found } !{ var(txn.crowdsec.remediation) -m str allow }
+{{- end}}
 {{- end}}
 {{end}}
 `

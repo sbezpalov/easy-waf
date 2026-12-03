@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/easy-waf/easy-waf/internal/config"
 )
 
 func TestGoldenReverseProxyOnlyMinimalRules(t *testing.T) {
@@ -41,5 +43,107 @@ func TestGoldenMixedAppsCrowdSecFilter(t *testing.T) {
 	}
 	if !strings.Contains(s, "http-request send-spoe-group") {
 		t.Fatal("expected send-spoe-group for CrowdSec-enabled apps")
+	}
+}
+
+func TestRenderMonitorOnlyAndNormalizeURI(t *testing.T) {
+	sec := config.DefaultApplicationSecurity()
+	sec.MonitorOnly = true
+	sec.NormalizeURI = true
+	app := config.Application{
+		ID:            "app-mon",
+		Name:          "Monitored App",
+		PublicHost:    "mon.example.com",
+		BackendHost:   "10.0.0.10",
+		BackendPort:   8080,
+		Profile:       "balanced",
+		CertificateID: "cert-1",
+		ListenMode:    "http_and_https",
+		Enabled:       true,
+		Security:      sec,
+		RestrictedPaths: []config.RestrictedPath{
+			{PathPrefix: "/admin", AllowedCIDRs: []string{"192.168.1.0/24"}},
+		},
+		PathPolicy: &config.PathPolicy{
+			Mode:  config.PathModeAllowlist,
+			Allow: []string{"/api"},
+		},
+	}
+	gs := config.DefaultSettings("/var/lib/easy-waf")
+	gs.SPOEConfigPath = "/etc/haproxy/crowdsec.cfg"
+	res, err := Render(RenderInput{
+		Settings:     gs,
+		Applications: []config.Application{app},
+		Certificates: map[string]config.Certificate{
+			"cert-1": {ID: "cert-1", PrimaryDomain: "mon.example.com", BundlePath: "/var/lib/easy-waf/certs/mon.pem"},
+		},
+		CRTListPath:        "/var/lib/easy-waf/haproxy/crt-list.txt",
+		IPBlacklistMapPath: "/var/lib/easy-waf/haproxy/ip_blacklist.map",
+		UseIPBlacklist:     true,
+		IPAllowlistMapPath: "/var/lib/easy-waf/haproxy/ip_allowlist.map",
+		UseIPAllowlist:     true,
+	})
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	cfg := res.HAProxyConfig
+
+	// Explicit access boundaries remain enforced even in monitor-only mode.
+	for _, enforced := range []string{
+		"http-request capture str(path_allowlist) id 1",
+		"http-request deny deny_status 404 if",
+		"http-request capture str(ip_blacklist) id 1",
+		"http-request deny deny_status 403 if app_app-mon_host app_app-mon_black",
+		"http-request deny deny_status 403 if http_app_app-mon_host app_app-mon_black",
+	} {
+		if !strings.Contains(cfg, enforced) {
+			t.Errorf("expected explicit control %q to remain enforced:\n%s", enforced, cfg)
+		}
+	}
+
+	// Heuristic WAF/bot/path/restricted/CrowdSec layers capture monitor:* without denying.
+	for _, monCap := range []string{
+		"http-request capture str(monitor:empty_ua) id 1",
+		"http-request capture str(monitor:sqli) id 1",
+		"http-request capture str(monitor:xss) id 1",
+		"http-request capture str(monitor:traversal) id 1",
+		"http-request capture str(monitor:method) id 1",
+		"http-request capture str(monitor:blocked_path) id 1",
+		"http-request capture str(monitor:restricted_path) id 1",
+		"http-request capture str(monitor:crowdsec) id 1",
+		"# monitor_only: rate limit tracked in stick-table without denying",
+	} {
+		if !strings.Contains(cfg, monCap) {
+			t.Errorf("expected monitor capture/comment %q in config", monCap)
+		}
+	}
+	for _, unexpectedDeny := range []string{
+		"http-request deny deny_status 403 if app_app-mon_host app_app-mon_sqli",
+		"http-request deny deny_status 403 if app_app-mon_host app_app-mon_empty_ua",
+		"http-request deny deny_status 405 if app_app-mon_host app_app-mon_bm_",
+		"http-request deny deny_status 403 if app_app-mon_host app_app-mon_rp_",
+		"http-request return status 403 content-type \"text/html; charset=utf-8\"",
+		"http-request deny deny_status 429",
+	} {
+		if strings.Contains(cfg, unexpectedDeny) {
+			t.Errorf("monitor_only must not emit blocking directive %q", unexpectedDeny)
+		}
+	}
+
+	// URI normalization directives and url_dec ACLs appear when normalize_uri is true.
+	for _, norm := range []string{
+		"http-request normalize-uri percent-decode-unreserved if app_app-mon_host",
+		"http-request normalize-uri path-merge-slashes if app_app-mon_host",
+		"http-request normalize-uri path-strip-dot if app_app-mon_host",
+		"http-request normalize-uri path-strip-dotdot if app_app-mon_host",
+		"acl app_app-mon_sqli query,url_dec -m reg -i",
+		"acl app_app-mon_sqli_path path,url_dec -m reg -i",
+		"acl app_app-mon_xss query,url_dec -m reg -i",
+		"acl app_app-mon_xss_path path,url_dec -m reg -i",
+		"acl app_app-mon_traversal path,url_dec -m reg -i",
+	} {
+		if !strings.Contains(cfg, norm) {
+			t.Errorf("expected normalization rule %q in config", norm)
+		}
 	}
 }

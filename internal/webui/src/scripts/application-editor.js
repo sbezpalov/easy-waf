@@ -639,7 +639,9 @@
     '🔒IPBL': 'IP blacklist (local + external feeds)',
     '✅Allow': 'IP allowlist bypass',
     '🌍Geo': 'GeoIP country filter',
-    '🤖Bot': 'Bot protection (empty / known-bad User-Agent)'
+    '🤖Bot': 'Bot protection (empty / known-bad User-Agent)',
+    '👁Monitor': 'Monitor-only mode: heuristic WAF, GeoIP, path, body, and CrowdSec hits are logged without blocking',
+    '⇄URI': 'URI normalization and URL-decoded basic WAF checks enabled'
   };
 
   function appSecurityBadges(sec) {
@@ -652,6 +654,8 @@
     if (cachedSettings && cachedSettings.ipwl_enabled && sec.ip_allowlist_enabled) out.push('✅Allow');
     if (sec.geoip_enabled) out.push('🌍Geo');
     if (sec.bot_protection_enabled) out.push('🤖Bot');
+    if (sec.monitor_only) out.push('👁Monitor');
+    if (sec.normalize_uri) out.push('⇄URI');
     return out.length
       ? out.map((x) => '<span class="app-badge" title="' + esc(BADGE_TITLES[x] || x) + '">' + x + '</span>').join('')
       : '<span class="app-badge">(layers off)</span>';
@@ -774,6 +778,10 @@
     syncSecurityModeHelp();
     clearPublicationErrors();
     fillBodyPolicy(a.security || {});
+    const monEl = document.getElementById('app-monitor-only');
+    if (monEl) monEl.checked = !!(a.security && a.security.monitor_only);
+    const normEl = document.getElementById('app-normalize-uri');
+    if (normEl) normEl.checked = !!(a.security && a.security.normalize_uri);
     fillPathPolicy(a.path_policy || null);
     fillPublicationRules(a.policy_rules || []);
     clearRestrictedPathRows();
@@ -782,7 +790,7 @@
     document.getElementById('app-advanced').open = !!(
       (a.backend_servers || []).length || a.health_path || a.maintenance || a.forward_auth_url ||
       (a.restricted_paths || []).some((rp) => rp.path_prefix || (rp.allowed_cidrs || []).length) ||
-      a.path_policy
+      a.path_policy || (a.security && (a.security.monitor_only || a.security.normalize_uri))
     );
     updatePublicationReview();
     window.location.hash = '#apps';

@@ -43,6 +43,8 @@ const (
 	// JournalGrepPolicy requires a whole rule tag after the host and
 	// refusal-reason slots. Empty slots are possible between rule matches.
 	JournalGrepPolicy = httplogPrefix + ` \{[^|}]+\|[^|}]*(?:\|[^|}]*)*\|` + policyCapture + `(?:\|[^}]*)?\} "`
+	// JournalGrepMonitor selects monitor-only detections recorded in slot 1.
+	JournalGrepMonitor = httplogPrefix + ` \{[^|}]+\|monitor:[^|}]*(?:\|[^}]*)?\} "`
 )
 
 // HAProxy can clip the end of the request line after writing the refusal
@@ -58,17 +60,38 @@ const maxPath = 256
 // ParseLine returns the event for one httplog message, or false when the line is
 // not httplog or the edge did not refuse the request.
 func ParseLine(msg string) (Event, bool) {
+	ev, term, ok := parseHttplogParts(msg)
+	if !ok {
+		return Event{}, false
+	}
+	// PR: an http-request rule refused it. LR: HAProxy answered itself, which
+	// is a refusal only for 4xx (redirects are LR too).
+	if !(strings.HasPrefix(term, "PR") || (strings.HasPrefix(term, "LR") && ev.Status >= 400 && ev.Status < 500)) {
+		return Event{}, false
+	}
+	if ev.Rule == "" {
+		ev.Rule = fallbackRule(ev)
+	}
+	return ev, true
+}
+
+// ParseMonitorLine returns the event for an httplog message carrying a
+// monitor:<rule> capture in slot 1 (even when the request was allowed through).
+func ParseMonitorLine(msg string) (Event, bool) {
+	ev, _, ok := parseHttplogParts(msg)
+	if !ok || !strings.HasPrefix(ev.Rule, "monitor:") {
+		return Event{}, false
+	}
+	return ev, true
+}
+
+func parseHttplogParts(msg string) (Event, string, bool) {
 	m := httplogRE.FindStringSubmatch(strings.TrimSpace(msg))
 	if m == nil {
-		return Event{}, false
+		return Event{}, "", false
 	}
 	status, _ := strconv.Atoi(m[4])
 	term := m[5]
-	// PR: an http-request rule refused it. LR: HAProxy answered itself, which
-	// is a refusal only for 4xx (redirects are LR too).
-	if !(strings.HasPrefix(term, "PR") || (strings.HasPrefix(term, "LR") && status >= 400 && status < 500)) {
-		return Event{}, false
-	}
 	ev := Event{
 		ClientIP: m[1],
 		Frontend: strings.TrimSuffix(m[2], "~"),
@@ -94,10 +117,7 @@ func ParseLine(msg string) (Event, bool) {
 			ev.Path += "…"
 		}
 	}
-	if ev.Rule == "" {
-		ev.Rule = fallbackRule(ev)
-	}
-	return ev, true
+	return ev, term, true
 }
 
 func stripOrigin(target string) string {
@@ -134,6 +154,18 @@ type journalEntry struct {
 func ParseJournal(sample string) (events []Event, lines int) {
 	lines = scanJournal(sample, func(message string, at time.Time) {
 		if ev, ok := ParseLine(message); ok {
+			ev.Time = at
+			events = append(events, ev)
+		}
+	})
+	return events, lines
+}
+
+// ParseMonitorJournal parses a bounded journalctl JSON sample and returns
+// monitor-only detections in input order and the number of journal lines examined.
+func ParseMonitorJournal(sample string) (events []Event, lines int) {
+	lines = scanJournal(sample, func(message string, at time.Time) {
+		if ev, ok := ParseMonitorLine(message); ok {
 			ev.Time = at
 			events = append(events, ev)
 		}

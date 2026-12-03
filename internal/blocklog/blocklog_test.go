@@ -154,3 +154,36 @@ func TestSummarize(t *testing.T) {
 		t.Fatalf("top hosts: %+v", s.TopHosts)
 	}
 }
+
+func TestParseMonitorLineAndJournal(t *testing.T) {
+	lineMonitorOK := `172.17.0.1:49596 [11/Nov/2026:19:47:40.434] fe_https~ bk_app_example/s1 0/0/1/2/3 200 217 - - ---- 1/1/0/0/0 0/0 {app.example|monitor:sqli} "GET /?q=union%20select HTTP/1.1"`
+	lineMonitorDenied := `172.17.0.1:49597 [11/Nov/2026:19:47:41.000] fe_https~ fe_https/<NOSRV> 0/-1/-1/-1/0 403 192 - - PR-- 1/1/0/0/0 0/0 {app.example|monitor:crowdsec} "GET / HTTP/1.1"`
+
+	// Monitor hits that allowed the request through (200 ----) must NOT count as refused blocks.
+	if ev, ok := ParseLine(lineMonitorOK); ok {
+		t.Fatalf("allowed monitor request parsed as blocked: %+v", ev)
+	}
+	ev, ok := ParseMonitorLine(lineMonitorOK)
+	if !ok || ev.Rule != "monitor:sqli" || ev.Host != "app.example" || ev.Status != 200 || ev.Path != "/" {
+		t.Fatalf("unexpected monitor event: ok=%t ev=%+v", ok, ev)
+	}
+	if _, ok := ParseMonitorLine(lineDeny); ok {
+		t.Fatal("non-monitor block should not match ParseMonitorLine")
+	}
+	if _, ok := ParseMonitorLine(lineOK); ok {
+		t.Fatal("ordinary 200 without monitor capture should not match ParseMonitorLine")
+	}
+
+	sample := strings.Join([]string{
+		`{"MESSAGE":"` + strings.ReplaceAll(lineMonitorOK, `"`, `\"`) + `","__REALTIME_TIMESTAMP":"1794426460434000"}`,
+		`{"MESSAGE":"` + strings.ReplaceAll(lineMonitorDenied, `"`, `\"`) + `","__REALTIME_TIMESTAMP":"1794426461000000"}`,
+		`{"MESSAGE":"` + strings.ReplaceAll(lineOK, `"`, `\"`) + `","__REALTIME_TIMESTAMP":"1794426462000000"}`,
+	}, "\n")
+	events, lines := ParseMonitorJournal(sample)
+	if lines != 3 || len(events) != 2 {
+		t.Fatalf("lines=%d events=%+v", lines, events)
+	}
+	if events[0].Rule != "monitor:sqli" || events[1].Rule != "monitor:crowdsec" {
+		t.Fatalf("unexpected journal monitor rules: %+v", events)
+	}
+}

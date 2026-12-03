@@ -97,6 +97,10 @@
       const selectedMode = document.getElementById('app-security-mode').value || 'balanced';
       body.security = securityForPublication(selectedMode, body.security);
       body.security = withBodyPolicy(body.security);
+      const monEl = document.getElementById('app-monitor-only');
+      if (monEl) body.security.monitor_only = monEl.checked;
+      const normEl = document.getElementById('app-normalize-uri');
+      if (normEl) body.security.normalize_uri = normEl.checked;
       if (selectedMode === 'reverse-proxy-only') {
         const accepted = await confirmDialog(
           'Save "' + body.name + '" as Reverse Proxy Only?\n\nAll WAF-style protection layers are disabled for ' + body.public_host + '. Routing and TLS still apply. You can restore a protection preset by editing the application.',

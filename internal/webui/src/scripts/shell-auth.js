@@ -44,6 +44,10 @@
     document.getElementById('btn-app-cert-create-toggle').setAttribute('aria-expanded', 'false');
     document.getElementById('app-advanced').open = false;
     fillBodyPolicy({});
+    const monEl = document.getElementById('app-monitor-only');
+    if (monEl) monEl.checked = false;
+    const normEl = document.getElementById('app-normalize-uri');
+    if (normEl) normEl.checked = false;
     fillPathPolicy(null);
     fillPublicationRules([]);
     const nlm = document.getElementById('listen-mode');

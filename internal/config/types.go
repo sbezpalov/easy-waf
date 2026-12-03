@@ -52,6 +52,14 @@ type ApplicationSecurity struct {
 	BlockMultipartOverride *bool `json:"block_multipart_override,omitempty"`
 	// Path prefixes that may still receive multipart requests when they are blocked.
 	MultipartAllowedPaths []string `json:"multipart_allowed_paths,omitempty"`
+
+	// MonitorOnly logs heuristic protection hits (GeoIP, bots, basic WAF,
+	// method/path blocks, body policy, CrowdSec, rate limit) without denying.
+	// Explicit access boundaries (path allowlist, path headers, IP lists,
+	// publication rules, forward auth, maintenance) remain enforced.
+	MonitorOnly bool `json:"monitor_only,omitempty"`
+	// NormalizeURI enables HAProxy URI normalization and URL-decoded basic WAF ACLs.
+	NormalizeURI bool `json:"normalize_uri,omitempty"`
 }
 
 // DefaultApplicationSecurity is used for new applications and when JSON is missing fields.
@@ -84,6 +92,8 @@ func NormalizeApplicationSecurity(s *ApplicationSecurity) {
 		def.MaxBodyBytesOverride = s.MaxBodyBytesOverride
 		def.BlockMultipartOverride = s.BlockMultipartOverride
 		def.MultipartAllowedPaths = s.MultipartAllowedPaths
+		def.MonitorOnly = s.MonitorOnly
+		def.NormalizeURI = s.NormalizeURI
 		*s = def
 		return
 	}

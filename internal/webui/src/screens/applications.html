@@ -239,6 +239,17 @@
             <span class="field-hint" id="body-mp-paths-hint">Exceptions that may receive multipart bodies when multipart is blocked.</span>
           </div>
         </div>
+        <h4>Detection and normalization</h4>
+        <div class="publication-fields">
+          <div class="form-field">
+            <label class="form-check" for="app-monitor-only"><input id="app-monitor-only" type="checkbox" aria-describedby="app-monitor-only-hint" /> <span>Monitor-only mode</span></label>
+            <span class="field-hint" id="app-monitor-only-hint">Log WAF, GeoIP, bot, path, body, and CrowdSec hits as <code>monitor:*</code> without blocking; IP lists, path allowlists, forward auth, and maintenance remain enforced.</span>
+          </div>
+          <div class="form-field">
+            <label class="form-check" for="app-normalize-uri"><input id="app-normalize-uri" type="checkbox" aria-describedby="app-normalize-uri-hint" /> <span>Normalize URIs</span></label>
+            <span class="field-hint" id="app-normalize-uri-hint">Normalize request paths and URL-decode basic WAF rules before evaluating path and query ACLs.</span>
+          </div>
+        </div>
         </details>
 
         <section class="publication-step" aria-labelledby="publication-review-title">

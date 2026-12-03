@@ -930,6 +930,17 @@
             <span class="field-hint" id="body-mp-paths-hint">Exceptions that may receive multipart bodies when multipart is blocked.</span>
           </div>
         </div>
+        <h4>Detection and normalization</h4>
+        <div class="publication-fields">
+          <div class="form-field">
+            <label class="form-check" for="app-monitor-only"><input id="app-monitor-only" type="checkbox" aria-describedby="app-monitor-only-hint" /> <span>Monitor-only mode</span></label>
+            <span class="field-hint" id="app-monitor-only-hint">Log WAF, GeoIP, bot, path, body, and CrowdSec hits as <code>monitor:*</code> without blocking; IP lists, path allowlists, forward auth, and maintenance remain enforced.</span>
+          </div>
+          <div class="form-field">
+            <label class="form-check" for="app-normalize-uri"><input id="app-normalize-uri" type="checkbox" aria-describedby="app-normalize-uri-hint" /> <span>Normalize URIs</span></label>
+            <span class="field-hint" id="app-normalize-uri-hint">Normalize request paths and URL-decode basic WAF rules before evaluating path and query ACLs.</span>
+          </div>
+        </div>
         </details>
 
         <section class="publication-step" aria-labelledby="publication-review-title">
@@ -2895,6 +2906,10 @@
     document.getElementById('btn-app-cert-create-toggle').setAttribute('aria-expanded', 'false');
     document.getElementById('app-advanced').open = false;
     fillBodyPolicy({});
+    const monEl = document.getElementById('app-monitor-only');
+    if (monEl) monEl.checked = false;
+    const normEl = document.getElementById('app-normalize-uri');
+    if (normEl) normEl.checked = false;
     fillPathPolicy(null);
     fillPublicationRules([]);
     const nlm = document.getElementById('listen-mode');
@@ -4110,7 +4125,9 @@
     '🔒IPBL': 'IP blacklist (local + external feeds)',
     '✅Allow': 'IP allowlist bypass',
     '🌍Geo': 'GeoIP country filter',
-    '🤖Bot': 'Bot protection (empty / known-bad User-Agent)'
+    '🤖Bot': 'Bot protection (empty / known-bad User-Agent)',
+    '👁Monitor': 'Monitor-only mode: heuristic WAF, GeoIP, path, body, and CrowdSec hits are logged without blocking',
+    '⇄URI': 'URI normalization and URL-decoded basic WAF checks enabled'
   };
 
   function appSecurityBadges(sec) {
@@ -4123,6 +4140,8 @@
     if (cachedSettings && cachedSettings.ipwl_enabled && sec.ip_allowlist_enabled) out.push('✅Allow');
     if (sec.geoip_enabled) out.push('🌍Geo');
     if (sec.bot_protection_enabled) out.push('🤖Bot');
+    if (sec.monitor_only) out.push('👁Monitor');
+    if (sec.normalize_uri) out.push('⇄URI');
     return out.length
       ? out.map((x) => '<span class="app-badge" title="' + esc(BADGE_TITLES[x] || x) + '">' + x + '</span>').join('')
       : '<span class="app-badge">(layers off)</span>';
@@ -4245,6 +4264,10 @@
     syncSecurityModeHelp();
     clearPublicationErrors();
     fillBodyPolicy(a.security || {});
+    const monEl = document.getElementById('app-monitor-only');
+    if (monEl) monEl.checked = !!(a.security && a.security.monitor_only);
+    const normEl = document.getElementById('app-normalize-uri');
+    if (normEl) normEl.checked = !!(a.security && a.security.normalize_uri);
     fillPathPolicy(a.path_policy || null);
     fillPublicationRules(a.policy_rules || []);
     clearRestrictedPathRows();
@@ -4253,7 +4276,7 @@
     document.getElementById('app-advanced').open = !!(
       (a.backend_servers || []).length || a.health_path || a.maintenance || a.forward_auth_url ||
       (a.restricted_paths || []).some((rp) => rp.path_prefix || (rp.allowed_cidrs || []).length) ||
-      a.path_policy
+      a.path_policy || (a.security && (a.security.monitor_only || a.security.normalize_uri))
     );
     updatePublicationReview();
     window.location.hash = '#apps';
@@ -6880,6 +6903,10 @@
       const selectedMode = document.getElementById('app-security-mode').value || 'balanced';
       body.security = securityForPublication(selectedMode, body.security);
       body.security = withBodyPolicy(body.security);
+      const monEl = document.getElementById('app-monitor-only');
+      if (monEl) body.security.monitor_only = monEl.checked;
+      const normEl = document.getElementById('app-normalize-uri');
+      if (normEl) body.security.normalize_uri = normEl.checked;
       if (selectedMode === 'reverse-proxy-only') {
         const accepted = await confirmDialog(
           'Save "' + body.name + '" as Reverse Proxy Only?\n\nAll WAF-style protection layers are disabled for ' + body.public_host + '. Routing and TLS still apply. You can restore a protection preset by editing the application.',
