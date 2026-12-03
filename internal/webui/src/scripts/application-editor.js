@@ -782,6 +782,16 @@
     if (monEl) monEl.checked = !!(a.security && a.security.monitor_only);
     const normEl = document.getElementById('app-normalize-uri');
     if (normEl) normEl.checked = !!(a.security && a.security.normalize_uri);
+    const compEl = document.getElementById('app-compression');
+    if (compEl) compEl.checked = !!a.compression_enabled;
+    const h2El = document.getElementById('app-backend-h2');
+    if (h2El) h2El.checked = !!a.backend_h2;
+    const customHdrsEl = document.getElementById('app-custom-headers');
+    if (customHdrsEl) {
+      customHdrsEl.value = (a.custom_response_headers || [])
+        .map((h) => (h.name || '') + ': ' + (h.value || ''))
+        .join('\n');
+    }
     fillPathPolicy(a.path_policy || null);
     fillPublicationRules(a.policy_rules || []);
     clearRestrictedPathRows();
@@ -790,7 +800,9 @@
     document.getElementById('app-advanced').open = !!(
       (a.backend_servers || []).length || a.health_path || a.maintenance || a.forward_auth_url ||
       (a.restricted_paths || []).some((rp) => rp.path_prefix || (rp.allowed_cidrs || []).length) ||
-      a.path_policy || (a.security && (a.security.monitor_only || a.security.normalize_uri))
+      a.path_policy || a.compression_enabled || a.backend_h2 ||
+      (a.custom_response_headers || []).length ||
+      (a.security && (a.security.monitor_only || a.security.normalize_uri))
     );
     updatePublicationReview();
     window.location.hash = '#apps';
@@ -850,6 +862,10 @@
       const sec = a.security || {};
       const mode = sec.mode || 'balanced';
       const ws = a.websocket ? ' <span class="app-badge">WS</span>' : '';
+      const h2b = a.backend_h2 ? ' <span class="app-badge" title="HTTP/2 backend preferred">H2</span>' : '';
+      const gzipb = a.compression_enabled ? ' <span class="app-badge" title="Gzip response compression enabled">GZIP</span>' : '';
+      const hdrCount = (a.custom_response_headers || []).length;
+      const hdrb = hdrCount ? ' <span class="app-badge" title="Custom response headers">+' + hdrCount + ' hdr</span>' : '';
       const lmb = ' ' + listenModeBadge(a.listen_mode);
       const rpoWarn = mode === 'reverse-proxy-only' ? '<div class="app-card-warn">⚠ DEBUG MODE — no WAF protections</div>' : '';
       const diagnosticsID = appDiagnosticsDOMID(a.id);
@@ -857,7 +873,7 @@
   <div class="app-card-head">
     <div>
       <p class="app-card-title">${esc(a.name)}</p>
-      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
+      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${h2b}${gzipb}${hdrb}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
     </div>
     <div class="row app-card-actions">
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>

@@ -250,6 +250,22 @@
             <span class="field-hint" id="app-normalize-uri-hint">Normalize request paths and URL-decode basic WAF rules before evaluating path and query ACLs.</span>
           </div>
         </div>
+        <h4>Edge HTTP options</h4>
+        <div class="publication-fields">
+          <div class="form-field">
+            <label class="form-check" for="app-compression"><input id="app-compression" type="checkbox" aria-describedby="app-compression-hint" /> <span>Enable gzip compression</span></label>
+            <span class="field-hint" id="app-compression-hint">Compress text, CSS, JavaScript, JSON, XML, and SVG responses on this backend.</span>
+          </div>
+          <div class="form-field">
+            <label class="form-check" for="app-backend-h2"><input id="app-backend-h2" type="checkbox" aria-describedby="app-backend-h2-hint" /> <span>Prefer HTTP/2 to backend</span></label>
+            <span class="field-hint" id="app-backend-h2-hint">Negotiate HTTP/2 with ALPN over HTTPS backends or h2c over plain HTTP backends.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-custom-headers">Custom response headers (<code>Name: Value</code> per line)</label>
+            <textarea id="app-custom-headers" class="mono-input" rows="3" placeholder="X-Frame-Options: SAMEORIGIN" autocapitalize="none" spellcheck="false" aria-describedby="app-custom-headers-hint"></textarea>
+            <span class="field-hint" id="app-custom-headers-hint">Up to 16 response headers emitted via HAProxy <code>http-response set-header</code>; quotes, backslashes, <code>%</code>, and hop-by-hop headers are rejected.</span>
+          </div>
+        </div>
         </details>
 
         <section class="publication-step" aria-labelledby="publication-review-title">

@@ -48,6 +48,12 @@
     if (monEl) monEl.checked = false;
     const normEl = document.getElementById('app-normalize-uri');
     if (normEl) normEl.checked = false;
+    const compEl = document.getElementById('app-compression');
+    if (compEl) compEl.checked = false;
+    const h2El = document.getElementById('app-backend-h2');
+    if (h2El) h2El.checked = false;
+    const customHdrsEl = document.getElementById('app-custom-headers');
+    if (customHdrsEl) customHdrsEl.value = '';
     fillPathPolicy(null);
     fillPublicationRules([]);
     const nlm = document.getElementById('listen-mode');

@@ -37,6 +37,24 @@
   document.getElementById('app-cert-domain').addEventListener('input', (event) => { event.currentTarget.dataset.edited = 'true'; });
 
   document.getElementById('save').onclick = async () => {
+    const parseCustomResponseHeaders = (text) => {
+      const out = [];
+      for (const rawLine of String(text || '').split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const sep = line.indexOf(':');
+        if (sep <= 0) {
+          throw new Error('Custom response header "' + line + '" must use "Name: Value" syntax.');
+        }
+        const name = line.slice(0, sep).trim();
+        const value = line.slice(sep + 1).trim();
+        if (!name || !value) {
+          throw new Error('Custom response header "' + line + '" requires both a header name and value.');
+        }
+        out.push({ name, value });
+      }
+      return out;
+    };
     const saveBtn = document.getElementById('save');
     await withBusy(saveBtn, async () => {
       const edit = document.getElementById('app-edit-id');
@@ -58,6 +76,14 @@
         showPublicationErrors({}, e.message + ' Nothing has been submitted.');
         return;
       }
+      let customHeaders;
+      try {
+        const hdrsEl = document.getElementById('app-custom-headers');
+        customHeaders = hdrsEl ? parseCustomResponseHeaders(hdrsEl.value) : [];
+      } catch (e) {
+        showPublicationErrors({}, e.message + ' Nothing has been submitted.');
+        return;
+      }
       const body = {
         name: draft.name,
         public_host: draft.public_host,
@@ -74,6 +100,11 @@
         certificate_id: draft.certificate_id,
         restricted_paths: collectRestrictedPaths()
       };
+      const compEl = document.getElementById('app-compression');
+      if (compEl) body.compression_enabled = compEl.checked;
+      const h2El = document.getElementById('app-backend-h2');
+      if (h2El) body.backend_h2 = h2El.checked;
+      if (document.getElementById('app-custom-headers')) body.custom_response_headers = customHeaders;
       const healthPath = document.getElementById('app-health-path');
       const checkPath = healthPath.value.trim();
       if (!editId || checkPath !== healthPath.defaultValue.trim()) body.health_path = checkPath;

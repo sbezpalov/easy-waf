@@ -49,12 +49,20 @@ func acmeSuffix(skip bool) string {
 // backendTLSOptions is the TLS part of the server line for host. Without a
 // backend_tls_server_name each server is verified against its own host.
 func backendTLSOptions(app config.Application, host string) string {
+	h2 := ""
+	if app.BackendH2 {
+		if app.BackendHTTPS {
+			h2 = " alpn h2,http/1.1"
+		} else {
+			h2 = " proto h2"
+		}
+	}
 	if !app.BackendHTTPS {
-		return ""
+		return h2
 	}
 	config.NormalizeBackendTLS(&app)
 	if app.BackendTLSVerify == config.BackendTLSVerifyNone {
-		return " ssl verify none"
+		return " ssl verify none" + h2
 	}
 	ca := strings.TrimSpace(app.BackendTLSCAFile)
 	if ca == "" {
@@ -64,5 +72,5 @@ func backendTLSOptions(app config.Application, host string) string {
 	if verifyHost == "" {
 		verifyHost = strings.Trim(host, "[]")
 	}
-	return fmt.Sprintf(" ssl verify required ca-file %s sni str(%s) verifyhost %s", ca, verifyHost, verifyHost)
+	return fmt.Sprintf(" ssl verify required ca-file %s sni str(%s) verifyhost %s%s", ca, verifyHost, verifyHost, h2)
 }

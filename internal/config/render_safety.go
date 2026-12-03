@@ -44,7 +44,56 @@ var (
 	validConfigFilePathRe = regexp.MustCompile(`^[A-Za-z0-9._~+@:/-]+$`)
 	// Proxy, engine and ACL identifiers.
 	validHAProxyIdentRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+	// RFC 7230 field-name token (capped at 64 bytes).
+	validCustomHeaderNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]{1,64}$`)
 )
+
+var forbiddenResponseHeaders = map[string]struct{}{
+	"connection": {}, "content-length": {}, "host": {}, "keep-alive": {},
+	"proxy-authenticate": {}, "proxy-authorization": {}, "te": {},
+	"trailer": {}, "transfer-encoding": {}, "upgrade": {},
+}
+
+// ValidateCustomResponseHeaders ensures per-application response headers cannot
+// smuggle HTTP framing, break out of HAProxy quotes, or expand log-format tokens.
+func ValidateCustomResponseHeaders(headers []CustomHeader) error {
+	if len(headers) > MaxCustomResponseHeaders {
+		return fmt.Errorf("custom_response_headers: at most %d entries", MaxCustomResponseHeaders)
+	}
+	seen := make(map[string]struct{}, len(headers))
+	for i, h := range headers {
+		name := strings.TrimSpace(h.Name)
+		if name == "" || h.Name != name {
+			return fmt.Errorf("custom_response_headers[%d].name must not be empty or have leading/trailing whitespace", i)
+		}
+		if !validCustomHeaderNameRe.MatchString(name) {
+			return fmt.Errorf("custom_response_headers[%d].name contains invalid HTTP header characters", i)
+		}
+		lower := strings.ToLower(name)
+		if _, banned := forbiddenResponseHeaders[lower]; banned {
+			return fmt.Errorf("custom_response_headers[%d].name %q is reserved and cannot be overridden", i, name)
+		}
+		if _, dup := seen[lower]; dup {
+			return fmt.Errorf("custom_response_headers[%d].name %q is duplicated", i, name)
+		}
+		seen[lower] = struct{}{}
+
+		val := strings.TrimSpace(h.Value)
+		if val == "" || h.Value != val {
+			return fmt.Errorf("custom_response_headers[%d].value must not be empty or have leading/trailing whitespace", i)
+		}
+		if len(val) > 512 {
+			return fmt.Errorf("custom_response_headers[%d].value exceeds 512 bytes", i)
+		}
+		for j := 0; j < len(val); j++ {
+			b := val[j]
+			if b < 0x20 || b >= 0x7f || b == '"' || b == '\\' || b == '%' {
+				return fmt.Errorf("custom_response_headers[%d].value contains disallowed characters", i)
+			}
+		}
+	}
+	return nil
+}
 
 // ValidateConfigFilePath rejects a filesystem path that could break out of the
 // configuration line it is rendered into.
@@ -374,6 +423,9 @@ func ValidateApplicationRenderSafety(app *Application) error {
 		return err
 	}
 	if err := ValidatePublicationRules(app.PolicyRules); err != nil {
+		return err
+	}
+	if err := ValidateCustomResponseHeaders(app.CustomResponseHeaders); err != nil {
 		return err
 	}
 	for i, rp := range app.RestrictedPaths {

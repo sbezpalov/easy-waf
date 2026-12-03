@@ -147,3 +147,64 @@ func TestRenderMonitorOnlyAndNormalizeURI(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderModernEdgePrimitives(t *testing.T) {
+	sec := config.DefaultApplicationSecurity()
+	tlsH2App := config.Application{
+		ID:                 "app-tls-h2",
+		Name:               "TLS H2 App",
+		PublicHost:         "tls-h2.example",
+		BackendHost:        "10.0.0.10",
+		BackendPort:        8443,
+		BackendHTTPS:       true,
+		BackendTLSVerify:   config.BackendTLSVerifyRequired,
+		BackendH2:          true,
+		CompressionEnabled: true,
+		CustomResponseHeaders: []config.CustomHeader{
+			{Name: "X-Frame-Options", Value: "SAMEORIGIN"},
+			{Name: "Content-Security-Policy", Value: "default-src 'self'; object-src 'none'"},
+		},
+		CertificateID: "cert-1",
+		Profile:       "balanced",
+		Enabled:       true,
+		Security:      sec,
+	}
+	plainH2App := config.Application{
+		ID:          "app-plain-h2",
+		Name:        "Plain H2 App",
+		PublicHost:  "plain-h2.example",
+		BackendHost: "10.0.0.11",
+		BackendPort: 8080,
+		BackendH2:   true,
+		Profile:     "balanced",
+		ListenMode:  "http_only",
+		Enabled:     true,
+		Security:    sec,
+	}
+	gs := config.DefaultSettings("/var/lib/easy-waf")
+	res, err := Render(RenderInput{
+		Applications: []config.Application{tlsH2App, plainH2App},
+		Settings:     gs,
+		Certificates: map[string]config.Certificate{
+			"cert-1": {ID: "cert-1", PrimaryDomain: "tls-h2.example", BundlePath: "/var/lib/easy-waf/certs/tls-h2.pem"},
+		},
+		CRTListPath: "/var/lib/easy-waf/haproxy/crt-list.txt",
+	})
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	cfg := res.HAProxyConfig
+	for _, want := range []string{
+		"server s1 10.0.0.10:8443 ssl verify required",
+		"alpn h2,http/1.1 check",
+		"server s1 10.0.0.11:8080 proto h2 check",
+		"compression algo gzip",
+		"compression type text/html text/plain text/css application/javascript application/json application/xml image/svg+xml",
+		`http-response set-header X-Frame-Options "SAMEORIGIN"`,
+		`http-response set-header Content-Security-Policy "default-src 'self'; object-src 'none'"`,
+	} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("expected modern edge directive %q in rendered config", want)
+		}
+	}
+}

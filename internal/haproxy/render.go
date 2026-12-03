@@ -845,6 +845,13 @@ backend {{backendName $a.Application.PublicHost}}
 	{{- if $a.Application.BackendBalance }}
 	balance {{$a.Application.BackendBalance}}
 	{{- end }}
+	{{- if $a.Application.CompressionEnabled }}
+	compression algo gzip
+	compression type text/html text/plain text/css application/javascript application/json application/xml image/svg+xml
+	{{- end }}
+	{{- range $ch := $a.Application.CustomResponseHeaders }}
+	http-response set-header {{$ch.Name}} "{{$ch.Value}}"
+	{{- end }}
 	{{- range $s := $a.Servers }}
 	server {{$s.Name}} {{backendAddr $s.Host $s.Port}}{{$s.TLS}}{{if $s.UsesDNS}} resolvers easy_waf_dns init-addr last,libc,none{{end}} check inter 3s fall 3 rise 2{{if $s.Backup}} backup{{end}}
 	{{- end }}

@@ -138,16 +138,28 @@ type Application struct {
 	RestrictedPaths        []RestrictedPath `json:"restricted_paths,omitempty"`
 	// PathPolicy is optional exposure control (allowlist, required headers, per-path timeouts and rate limits).
 	// A nil value means the client omitted it. On update the API keeps the stored policy.
-	PathPolicy    *PathPolicy       `json:"path_policy,omitempty"`
-	PolicyRules   []PublicationRule `json:"policy_rules,omitempty"`
-	Profile       string            `json:"profile"`
-	CertificateID string            `json:"certificate_id,omitempty"`
+	PathPolicy            *PathPolicy       `json:"path_policy,omitempty"`
+	PolicyRules           []PublicationRule `json:"policy_rules,omitempty"`
+	CustomResponseHeaders []CustomHeader    `json:"custom_response_headers,omitempty"`
+	CompressionEnabled    bool              `json:"compression_enabled,omitempty"`
+	BackendH2             bool              `json:"backend_h2,omitempty"`
+	Profile               string            `json:"profile"`
+	CertificateID         string            `json:"certificate_id,omitempty"`
 	// ListenMode controls publishing on fe_http / fe_https: https_only (default), http_only, http_and_https, redirect_to_https.
 	ListenMode string              `json:"listen_mode,omitempty"`
 	Enabled    bool                `json:"enabled"`
 	Security   ApplicationSecurity `json:"security"`
 	CreatedAt  time.Time           `json:"created_at"`
 	UpdatedAt  time.Time           `json:"updated_at"`
+}
+
+// MaxCustomResponseHeaders caps custom_response_headers per application.
+const MaxCustomResponseHeaders = 16
+
+// CustomHeader defines an HTTP response header emitted on the application backend.
+type CustomHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // TCPService forwards one TCP port to a backend, optionally only from AllowCIDRs.

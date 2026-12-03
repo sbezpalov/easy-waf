@@ -326,11 +326,13 @@ func (s *Server) upsertApp(w http.ResponseWriter, r *http.Request) {
 	}
 	var payload struct {
 		config.Application
-		Enabled           *bool      `json:"enabled"`
-		Maintenance       *bool      `json:"maintenance"`
-		HealthPath        *string    `json:"health_path"`
-		PathPrefix        *string    `json:"path_prefix"`
-		ExpectedUpdatedAt *time.Time `json:"expected_updated_at"`
+		Enabled            *bool      `json:"enabled"`
+		Maintenance        *bool      `json:"maintenance"`
+		CompressionEnabled *bool      `json:"compression_enabled"`
+		BackendH2          *bool      `json:"backend_h2"`
+		HealthPath         *string    `json:"health_path"`
+		PathPrefix         *string    `json:"path_prefix"`
+		ExpectedUpdatedAt  *time.Time `json:"expected_updated_at"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -400,6 +402,16 @@ func (s *Server) upsertApp(w http.ResponseWriter, r *http.Request) {
 	} else if haveOld {
 		a.Maintenance = old.Maintenance
 	}
+	if payload.CompressionEnabled != nil {
+		a.CompressionEnabled = *payload.CompressionEnabled
+	} else if haveOld {
+		a.CompressionEnabled = old.CompressionEnabled
+	}
+	if payload.BackendH2 != nil {
+		a.BackendH2 = *payload.BackendH2
+	} else if haveOld {
+		a.BackendH2 = old.BackendH2
+	}
 	// An older client that does not know forward auth must not switch it off.
 	if _, ok := present["forward_auth_url"]; haveOld && !ok {
 		a.ForwardAuthURL = old.ForwardAuthURL
@@ -453,6 +465,18 @@ func (s *Server) upsertApp(w http.ResponseWriter, r *http.Request) {
 		a.PolicyRules = old.PolicyRules
 	}
 	if err := config.ValidatePublicationRules(a.PolicyRules); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	chJSON, chSupplied := present["custom_response_headers"]
+	if chSupplied && strings.TrimSpace(string(chJSON)) == "null" {
+		http.Error(w, "custom_response_headers must be an array", http.StatusBadRequest)
+		return
+	}
+	if haveOld && !chSupplied {
+		a.CustomResponseHeaders = old.CustomResponseHeaders
+	}
+	if err := config.ValidateCustomResponseHeaders(a.CustomResponseHeaders); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

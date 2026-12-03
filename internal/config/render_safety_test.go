@@ -5,6 +5,7 @@ package config
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -163,5 +164,43 @@ func TestValidateSettingsRenderSafety_realIP(t *testing.T) {
 		if err := ValidateSettingsRenderSafety(&s); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
+	}
+}
+
+func TestValidateCustomResponseHeaders(t *testing.T) {
+	valid := []CustomHeader{
+		{Name: "X-Frame-Options", Value: "SAMEORIGIN"},
+		{Name: "Content-Security-Policy", Value: "default-src 'self'; object-src 'none'"},
+		{Name: "Strict-Transport-Security", Value: "max-age=31536000; includeSubDomains"},
+	}
+	if err := ValidateCustomResponseHeaders(valid); err != nil {
+		t.Fatalf("valid headers rejected: %v", err)
+	}
+
+	cases := map[string][]CustomHeader{
+		"empty name":           {{Name: "", Value: "1"}},
+		"space in name":        {{Name: "X Bad", Value: "1"}},
+		"forbidden hop header": {{Name: "Transfer-Encoding", Value: "chunked"}},
+		"duplicate ci":         {{Name: "X-Test", Value: "a"}, {Name: "x-test", Value: "b"}},
+		"empty value":          {{Name: "X-Test", Value: ""}},
+		"leading space":        {{Name: "X-Test", Value: " nosniff"}},
+		"newline injection":    {{Name: "X-Test", Value: "1\nhttp-request allow"}},
+		"quote breakout":       {{Name: "X-Test", Value: `1" http-request allow`}},
+		"backslash":            {{Name: "X-Test", Value: `a\b`}},
+		"haproxy format token": {{Name: "X-Test", Value: `%[var(txn.secret)]`}},
+		"too long value":       {{Name: "X-Test", Value: strings.Repeat("a", 513)}},
+	}
+	for name, hdrs := range cases {
+		if err := ValidateCustomResponseHeaders(hdrs); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+
+	tooMany := make([]CustomHeader, MaxCustomResponseHeaders+1)
+	for i := range tooMany {
+		tooMany[i] = CustomHeader{Name: "X-Hdr-" + strconv.Itoa(i), Value: "ok"}
+	}
+	if err := ValidateCustomResponseHeaders(tooMany); err == nil {
+		t.Fatal("exceeding MaxCustomResponseHeaders accepted")
 	}
 }

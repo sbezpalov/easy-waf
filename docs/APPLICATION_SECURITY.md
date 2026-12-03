@@ -71,7 +71,9 @@ The application API uses the order of the `policy_rules` array. For example, `{"
 3. **Server timeout override** — `http-request set-timeout server` for the app and for path rules. HAProxy 2.8 cannot set `timeout client` per request; a requested client timeout raises it for the whole frontend and adds `timeout http-request 10s`. See [HA-MCP.md](HA-MCP.md).
 4. Profile **timeouts** and **keep-alive** mode
 5. **WebSocket** tunnel timeout when flagged
-6. **Health check** / **server** line
+6. **Compression** — `compression algo gzip` and compressible MIME types when `compression_enabled` is true
+7. **Custom response headers** — up to 16 `http-response set-header <Name> "<Value>"` rules when `custom_response_headers` is set (hop-by-hop headers, quotes, backslashes, and `%` format tokens are rejected)
+8. **Health check** / **server** line (including `alpn h2,http/1.1` for HTTPS or `proto h2` for HTTP when `backend_h2` is true)
 
 ## Mode presets vs toggles
 

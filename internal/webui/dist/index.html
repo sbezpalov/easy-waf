@@ -941,6 +941,22 @@
             <span class="field-hint" id="app-normalize-uri-hint">Normalize request paths and URL-decode basic WAF rules before evaluating path and query ACLs.</span>
           </div>
         </div>
+        <h4>Edge HTTP options</h4>
+        <div class="publication-fields">
+          <div class="form-field">
+            <label class="form-check" for="app-compression"><input id="app-compression" type="checkbox" aria-describedby="app-compression-hint" /> <span>Enable gzip compression</span></label>
+            <span class="field-hint" id="app-compression-hint">Compress text, CSS, JavaScript, JSON, XML, and SVG responses on this backend.</span>
+          </div>
+          <div class="form-field">
+            <label class="form-check" for="app-backend-h2"><input id="app-backend-h2" type="checkbox" aria-describedby="app-backend-h2-hint" /> <span>Prefer HTTP/2 to backend</span></label>
+            <span class="field-hint" id="app-backend-h2-hint">Negotiate HTTP/2 with ALPN over HTTPS backends or h2c over plain HTTP backends.</span>
+          </div>
+          <div class="form-field">
+            <label for="app-custom-headers">Custom response headers (<code>Name: Value</code> per line)</label>
+            <textarea id="app-custom-headers" class="mono-input" rows="3" placeholder="X-Frame-Options: SAMEORIGIN" autocapitalize="none" spellcheck="false" aria-describedby="app-custom-headers-hint"></textarea>
+            <span class="field-hint" id="app-custom-headers-hint">Up to 16 response headers emitted via HAProxy <code>http-response set-header</code>; quotes, backslashes, <code>%</code>, and hop-by-hop headers are rejected.</span>
+          </div>
+        </div>
         </details>
 
         <section class="publication-step" aria-labelledby="publication-review-title">
@@ -2943,6 +2959,12 @@
     if (monEl) monEl.checked = false;
     const normEl = document.getElementById('app-normalize-uri');
     if (normEl) normEl.checked = false;
+    const compEl = document.getElementById('app-compression');
+    if (compEl) compEl.checked = false;
+    const h2El = document.getElementById('app-backend-h2');
+    if (h2El) h2El.checked = false;
+    const customHdrsEl = document.getElementById('app-custom-headers');
+    if (customHdrsEl) customHdrsEl.value = '';
     fillPathPolicy(null);
     fillPublicationRules([]);
     const nlm = document.getElementById('listen-mode');
@@ -4314,6 +4336,16 @@
     if (monEl) monEl.checked = !!(a.security && a.security.monitor_only);
     const normEl = document.getElementById('app-normalize-uri');
     if (normEl) normEl.checked = !!(a.security && a.security.normalize_uri);
+    const compEl = document.getElementById('app-compression');
+    if (compEl) compEl.checked = !!a.compression_enabled;
+    const h2El = document.getElementById('app-backend-h2');
+    if (h2El) h2El.checked = !!a.backend_h2;
+    const customHdrsEl = document.getElementById('app-custom-headers');
+    if (customHdrsEl) {
+      customHdrsEl.value = (a.custom_response_headers || [])
+        .map((h) => (h.name || '') + ': ' + (h.value || ''))
+        .join('\n');
+    }
     fillPathPolicy(a.path_policy || null);
     fillPublicationRules(a.policy_rules || []);
     clearRestrictedPathRows();
@@ -4322,7 +4354,9 @@
     document.getElementById('app-advanced').open = !!(
       (a.backend_servers || []).length || a.health_path || a.maintenance || a.forward_auth_url ||
       (a.restricted_paths || []).some((rp) => rp.path_prefix || (rp.allowed_cidrs || []).length) ||
-      a.path_policy || (a.security && (a.security.monitor_only || a.security.normalize_uri))
+      a.path_policy || a.compression_enabled || a.backend_h2 ||
+      (a.custom_response_headers || []).length ||
+      (a.security && (a.security.monitor_only || a.security.normalize_uri))
     );
     updatePublicationReview();
     window.location.hash = '#apps';
@@ -4382,6 +4416,10 @@
       const sec = a.security || {};
       const mode = sec.mode || 'balanced';
       const ws = a.websocket ? ' <span class="app-badge">WS</span>' : '';
+      const h2b = a.backend_h2 ? ' <span class="app-badge" title="HTTP/2 backend preferred">H2</span>' : '';
+      const gzipb = a.compression_enabled ? ' <span class="app-badge" title="Gzip response compression enabled">GZIP</span>' : '';
+      const hdrCount = (a.custom_response_headers || []).length;
+      const hdrb = hdrCount ? ' <span class="app-badge" title="Custom response headers">+' + hdrCount + ' hdr</span>' : '';
       const lmb = ' ' + listenModeBadge(a.listen_mode);
       const rpoWarn = mode === 'reverse-proxy-only' ? '<div class="app-card-warn">⚠ DEBUG MODE — no WAF protections</div>' : '';
       const diagnosticsID = appDiagnosticsDOMID(a.id);
@@ -4389,7 +4427,7 @@
   <div class="app-card-head">
     <div>
       <p class="app-card-title">${esc(a.name)}</p>
-      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
+      <p class="app-card-sub">${esc(a.public_host)} → <code>${esc(a.backend_host)}:${a.backend_port}</code>${(a.backend_servers || []).length ? ' <span class="app-badge">+' + a.backend_servers.length + ' server(s)</span>' : ''}${ws}${h2b}${gzipb}${hdrb}${lmb}${a.maintenance ? ' <span class="app-badge app-badge--maintenance">MAINTENANCE</span>' : ''}</p>
     </div>
     <div class="row app-card-actions">
       <button type="button" class="secondary btn-app-diagnostics" data-viewer-action="true" data-id="${esc(a.id)}" aria-expanded="false" aria-controls="${esc(diagnosticsID)}">Diagnose</button>
@@ -7000,6 +7038,24 @@
   document.getElementById('app-cert-domain').addEventListener('input', (event) => { event.currentTarget.dataset.edited = 'true'; });
 
   document.getElementById('save').onclick = async () => {
+    const parseCustomResponseHeaders = (text) => {
+      const out = [];
+      for (const rawLine of String(text || '').split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const sep = line.indexOf(':');
+        if (sep <= 0) {
+          throw new Error('Custom response header "' + line + '" must use "Name: Value" syntax.');
+        }
+        const name = line.slice(0, sep).trim();
+        const value = line.slice(sep + 1).trim();
+        if (!name || !value) {
+          throw new Error('Custom response header "' + line + '" requires both a header name and value.');
+        }
+        out.push({ name, value });
+      }
+      return out;
+    };
     const saveBtn = document.getElementById('save');
     await withBusy(saveBtn, async () => {
       const edit = document.getElementById('app-edit-id');
@@ -7021,6 +7077,14 @@
         showPublicationErrors({}, e.message + ' Nothing has been submitted.');
         return;
       }
+      let customHeaders;
+      try {
+        const hdrsEl = document.getElementById('app-custom-headers');
+        customHeaders = hdrsEl ? parseCustomResponseHeaders(hdrsEl.value) : [];
+      } catch (e) {
+        showPublicationErrors({}, e.message + ' Nothing has been submitted.');
+        return;
+      }
       const body = {
         name: draft.name,
         public_host: draft.public_host,
@@ -7037,6 +7101,11 @@
         certificate_id: draft.certificate_id,
         restricted_paths: collectRestrictedPaths()
       };
+      const compEl = document.getElementById('app-compression');
+      if (compEl) body.compression_enabled = compEl.checked;
+      const h2El = document.getElementById('app-backend-h2');
+      if (h2El) body.backend_h2 = h2El.checked;
+      if (document.getElementById('app-custom-headers')) body.custom_response_headers = customHeaders;
       const healthPath = document.getElementById('app-health-path');
       const checkPath = healthPath.value.trim();
       if (!editId || checkPath !== healthPath.defaultValue.trim()) body.health_path = checkPath;
