@@ -155,6 +155,7 @@ func ValidRollbackTimeout(s string) bool {
 // Keep the old patterns accepted while an older API may share this broker.
 var journalGrep = map[string]struct{}{
 	blocklog.JournalGrepBlocked: {}, blocklog.JournalGrepPolicy: {},
+	blocklog.JournalGrepMonitor: {},
 	"[PL]R--": {}, `\{[^}]*\x7cpolicy-[a-z]+:`: {},
 }
 

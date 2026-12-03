@@ -96,3 +96,4 @@ Two opt-in flags on `Application.security` (`false` by default) help operators t
 - `GET /api/v1/security/modes` — preset catalogue for the UI
 - `GET|PUT|PATCH /api/v1/applications/{id}/security` — read or update the `security` JSON
 - `POST /api/v1/applications/{id}/security/mode` — apply a preset (`{"mode":"…"}`); audited as `app_security_mode_changed` (detail includes `level":"warn"` when switching to `reverse-proxy-only`)
+- `GET /api/v1/security/monitor?period=24h&limit=50` — read monitor-only (`monitor:<rule>`) detections from HAProxy logs with keyset pagination (`before_time`, `before_seq`) and `summary` counters; surfaced in **Events & audit → Monitor-only detections**.

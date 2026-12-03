@@ -118,6 +118,12 @@ func ReadPolicy(ctx context.Context, since time.Time, lines int) (Sample, error)
 	return readHAProxyJournal(ctx, since, lines, PolicyLines, blocklog.JournalGrepPolicy, runner.Privileged)
 }
 
+// ReadMonitor returns HAProxy entries carrying at least one monitor:<rule> capture
+// (when an application runs with app_security.monitor_only enabled).
+func ReadMonitor(ctx context.Context, since time.Time, lines int) (Sample, error) {
+	return readHAProxyJournal(ctx, since, lines, PolicyLines, blocklog.JournalGrepMonitor, runner.Privileged)
+}
+
 func readHAProxyJournal(ctx context.Context, since time.Time, lines, maxLines int, pattern string, run func(context.Context, ...string) ([]byte, error)) (Sample, error) {
 	if lines <= 0 || lines > maxLines {
 		lines = maxLines

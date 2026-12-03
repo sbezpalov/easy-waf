@@ -320,7 +320,7 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-blocked-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -544,6 +544,12 @@
   document.getElementById('btn-blocked-refresh').onclick = () => { loadBlocked(); };
   document.getElementById('btn-blocked-more').onclick = () => { loadBlocked(false); };
   document.getElementById('blocked-period').onchange = () => { loadBlocked(); };
+  const btnMonitorRefresh = document.getElementById('btn-monitor-refresh');
+  if (btnMonitorRefresh) btnMonitorRefresh.onclick = () => { loadMonitor(); };
+  const btnMonitorMore = document.getElementById('btn-monitor-more');
+  if (btnMonitorMore) btnMonitorMore.onclick = () => { loadMonitor(false); };
+  const monitorPeriod = document.getElementById('monitor-period');
+  if (monitorPeriod) monitorPeriod.onchange = () => { loadMonitor(); };
   document.getElementById('policy-matches-filter').onsubmit = (event) => {
     event.preventDefault();
     const host = document.getElementById('policy-matches-host').value.trim();
@@ -557,6 +563,13 @@
     const b = e.target.closest('button[data-block-ip]');
     if (b) blockIPFromLog(b.getAttribute('data-block-ip'), b);
   };
+  const monitorIPs = document.getElementById('monitor-ips');
+  if (monitorIPs) {
+    monitorIPs.onclick = (e) => {
+      const b = e.target.closest('button[data-block-ip]');
+      if (b) blockIPFromLog(b.getAttribute('data-block-ip'), b);
+    };
+  }
   document.getElementById('btn-audit-more').onclick = () => { loadAuditPage(false); };
   document.getElementById('audit-filter-action').onchange = () => { loadAuditPage(true); syncAuditAutoRefresh(); };
   document.getElementById('btn-host-journal-load').onclick = () => { loadHostJournal(); };

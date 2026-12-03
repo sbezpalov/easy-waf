@@ -1840,6 +1840,7 @@
         </div>
         <nav class="section-nav" aria-label="Events and audit sections">
           <button type="button" class="secondary" data-scroll-target="blocked-requests-title" data-viewer-action="true">Blocked requests</button>
+          <button type="button" class="secondary" data-scroll-target="monitor-detections-title" data-viewer-action="true">Monitor detections</button>
           <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
           <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
           <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
@@ -1876,6 +1877,38 @@
             <button type="button" class="secondary" id="btn-blocked-more" data-viewer-action="true" disabled>Load more</button>
           </div>
         </div>
+        <section class="panel panel--wide panel--scroll" aria-labelledby="monitor-detections-title">
+          <h3 id="monitor-detections-title" class="section-scroll-target" tabindex="-1">Monitor-only detections</h3>
+          <p class="dash-note dash-note--flush">Requests matched by heuristic protections while an application is in Monitor-only mode. Traffic was allowed through unless blocked by an explicit access control.</p>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="monitor-period">Period</label>
+              <select id="monitor-period" aria-describedby="monitor-period-hint monitor-err monitor-total">
+                <option value="1h">Last hour</option>
+                <option value="24h" selected>Last 24 hours</option>
+                <option value="7d">Last 7 days</option>
+              </select>
+              <span class="field-hint" id="monitor-period-hint">Time window used for monitor-only totals and events.</span>
+            </div>
+            <div class="form-actions"><button type="button" class="secondary" id="btn-monitor-refresh">Refresh</button></div>
+            <span id="monitor-total" class="msg dash-note" role="status"></span>
+          </div>
+          <p id="monitor-err" class="msg msg--reserved" role="status"></p>
+          <div class="row row--start row--spaced">
+            <div><h4 class="summary-heading">By rule</h4><table><tbody id="monitor-rules"></tbody></table></div>
+            <div><h4 class="summary-heading">Top clients</h4><table><tbody id="monitor-ips"></tbody></table></div>
+            <div><h4 class="summary-heading">Top hosts</h4><table><tbody id="monitor-hosts"></tbody></table></div>
+          </div>
+          <table class="section-gap">
+            <thead>
+              <tr><th>Time</th><th>Client</th><th>Host</th><th>Request</th><th class="numeric-cell">Status</th><th>Rule</th></tr>
+            </thead>
+            <tbody id="monitor-tbody"></tbody>
+          </table>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-monitor-more" data-viewer-action="true" disabled>Load more</button>
+          </div>
+        </section>
         <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
           <h3 id="policy-matches-title" class="section-scroll-target" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">
@@ -3182,7 +3215,7 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-blocked-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -3406,6 +3439,12 @@
   document.getElementById('btn-blocked-refresh').onclick = () => { loadBlocked(); };
   document.getElementById('btn-blocked-more').onclick = () => { loadBlocked(false); };
   document.getElementById('blocked-period').onchange = () => { loadBlocked(); };
+  const btnMonitorRefresh = document.getElementById('btn-monitor-refresh');
+  if (btnMonitorRefresh) btnMonitorRefresh.onclick = () => { loadMonitor(); };
+  const btnMonitorMore = document.getElementById('btn-monitor-more');
+  if (btnMonitorMore) btnMonitorMore.onclick = () => { loadMonitor(false); };
+  const monitorPeriod = document.getElementById('monitor-period');
+  if (monitorPeriod) monitorPeriod.onchange = () => { loadMonitor(); };
   document.getElementById('policy-matches-filter').onsubmit = (event) => {
     event.preventDefault();
     const host = document.getElementById('policy-matches-host').value.trim();
@@ -3419,6 +3458,13 @@
     const b = e.target.closest('button[data-block-ip]');
     if (b) blockIPFromLog(b.getAttribute('data-block-ip'), b);
   };
+  const monitorIPs = document.getElementById('monitor-ips');
+  if (monitorIPs) {
+    monitorIPs.onclick = (e) => {
+      const b = e.target.closest('button[data-block-ip]');
+      if (b) blockIPFromLog(b.getAttribute('data-block-ip'), b);
+    };
+  }
   document.getElementById('btn-audit-more').onclick = () => { loadAuditPage(false); };
   document.getElementById('audit-filter-action').onchange = () => { loadAuditPage(true); syncAuditAutoRefresh(); };
   document.getElementById('btn-host-journal-load').onclick = () => { loadHostJournal(); };
@@ -5222,6 +5268,10 @@
   }
 
   function blockedRuleLabel(r) {
+    if (typeof r === 'string' && r.startsWith('monitor:')) {
+      const base = r.slice('monitor:'.length);
+      return 'Monitor: ' + (BLOCKED_RULES[base] || base);
+    }
     if (r === 'policy_block') return 'Publication rule';
     return BLOCKED_RULES[r] || r;
   }
@@ -5486,12 +5536,119 @@
     return true;
   }
 
+  let monitorGen = 0;
+  let monitorShown = 0;
+  let monitorBeforeTime = '';
+  let monitorBeforeSeq = 0;
+
+  async function loadMonitor(reset = true) {
+    const errEl = document.getElementById('monitor-err');
+    const tbody = document.getElementById('monitor-tbody');
+    const moreBtn = document.getElementById('btn-monitor-more');
+    if (!tbody || !errEl || panelFromHash() !== 'logs') return false;
+    if (!reset && (!moreBtn || moreBtn.disabled || !monitorBeforeTime)) return false;
+    if (reset) monitorGen++;
+    const gen = monitorGen;
+    const total = document.getElementById('monitor-total');
+    const ruleRows = document.getElementById('monitor-rules');
+    const ipRows = document.getElementById('monitor-ips');
+    const hostRows = document.getElementById('monitor-hosts');
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
+    };
+    const fail = (message) => {
+      if (reset) showState('error', message);
+      else if (moreBtn) moreBtn.disabled = !monitorBeforeTime;
+      setStatusMessage(errEl, message, 'error');
+      return false;
+    };
+    setStatusMessage(errEl, '');
+    if (moreBtn) moreBtn.disabled = true;
+    if (reset) {
+      monitorShown = 0;
+      monitorBeforeTime = '';
+      monitorBeforeSeq = 0;
+      if (total) total.textContent = '';
+      if (ruleRows) ruleRows.replaceChildren();
+      if (ipRows) ipRows.replaceChildren();
+      if (hostRows) hostRows.replaceChildren();
+      showState('loading', 'Loading monitor-only detections…');
+    }
+    const periodEl = document.getElementById('monitor-period');
+    const period = periodEl ? periodEl.value : '24h';
+    const params = new URLSearchParams({ period, limit: String(BLOCKED_PAGE) });
+    if (!reset) {
+      params.set('before_time', monitorBeforeTime);
+      params.set('before_seq', String(monitorBeforeSeq));
+    }
+    let r;
+    try {
+      r = await fetch('/api/v1/security/monitor?' + params.toString(), { headers: hdr() });
+    } catch (e) {
+      if (gen !== monitorGen) return false;
+      return fail('Request failed: ' + (e && e.message ? e.message : String(e)));
+    }
+    if (gen !== monitorGen) return false;
+    if (r.status === 401) { setTok(''); refreshSession(); return false; }
+    if (!r.ok) {
+      const message = await apiMessage(r);
+      if (gen !== monitorGen) return false;
+      return fail(message);
+    }
+    const data = await r.json().catch(() => null);
+    if (gen !== monitorGen) return false;
+    const hasMore = data?.has_more === true;
+    if (!data || typeof data !== 'object' || (hasMore &&
+        (typeof data.next_before_time !== 'string' || !data.next_before_time.trim() ||
+        !Number.isInteger(data.next_before_seq) || data.next_before_seq <= 0))) {
+      return fail('Unexpected response from the server');
+    }
+    const sum = data.summary || {};
+    const events = Array.isArray(data.events) ? data.events : [];
+    monitorShown += events.length;
+    if (total) {
+      total.textContent = (sum.total || 0) + ' detected' +
+        (data.truncated ? ' (newest journal entries only)' : '') +
+        '. Showing ' + monitorShown + (hasMore ? ' (more available).' : '.');
+    }
+    const rows = (list, fmt) => (list || []).map(fmt).join('') || '<tr><td class="dash-note">—</td></tr>';
+    if (ruleRows) {
+      ruleRows.innerHTML = rows(sum.by_rule, (c) =>
+        '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td class="numeric-cell">' + esc(String(c.count)) + '</td></tr>');
+    }
+    if (ipRows) {
+      ipRows.innerHTML = rows(sum.top_ips, (c) =>
+        '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td class="numeric-cell">' + esc(String(c.count)) +
+        '</td><td><button type="button" class="secondary" data-block-ip="' + esc(c.key) + '">Blacklist</button></td></tr>');
+    }
+    if (hostRows) {
+      hostRows.innerHTML = rows(sum.top_hosts, (c) =>
+        '<tr><td>' + esc(c.key) + '</td><td class="numeric-cell">' + esc(String(c.count)) + '</td></tr>');
+    }
+    const pageHTML = events.map((ev) =>
+      '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
+      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td class="numeric-cell">' +
+      ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
+    tbody.innerHTML = reset ? pageHTML : tbody.innerHTML + pageHTML;
+    if (reset && !events.length) {
+      const empty = data.truncated ? 'No monitor-only detections in the available journal sample.' : 'No monitor-only detections in this period.';
+      showState('empty', empty);
+    }
+    monitorBeforeTime = hasMore ? data.next_before_time : '';
+    monitorBeforeSeq = hasMore ? data.next_before_seq : 0;
+    if (moreBtn) moreBtn.disabled = !hasMore;
+    return true;
+  }
+
   let eventsPanelGeneration = 0;
   async function loadEventsTab() {
     const generation = ++eventsPanelGeneration;
     const freshness = document.getElementById('events-loaded-at');
     freshness.textContent = 'Loading…';
     const loads = [loadBlocked(), loadPolicyMatches(), loadAuditPage(true)];
+    if (typeof loadMonitor === 'function' && document.getElementById('monitor-tbody')) {
+      loads.push(loadMonitor());
+    }
     const results = await Promise.all(loads.map(load => load.catch(() => false)));
     if (generation !== eventsPanelGeneration) return;
     const loaded = results.filter(result => result === true).length;

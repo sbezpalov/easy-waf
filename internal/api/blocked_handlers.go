@@ -20,6 +20,7 @@ import (
 // readBlockedJournal is replaced in tests.
 var readBlockedJournal = journal.ReadBlocked
 var readPolicyJournal = journal.ReadPolicy
+var readMonitorJournal = journal.ReadMonitor
 
 var blockedPeriods = map[string]time.Duration{
 	"1h":  time.Hour,
@@ -49,6 +50,22 @@ type blockedResponse struct {
 // listBlocked serves GET /security/blocked: requests the edge refused, from the
 // haproxy.service journal.
 func (s *Server) listBlocked(w http.ResponseWriter, r *http.Request) {
+	s.serveEdgeEvents(w, r, journal.BlockedLines, readBlockedJournal, blocklog.ParseJournal)
+}
+
+// listMonitorEvents serves GET /security/monitor: monitor-only detections
+// recorded in the haproxy.service journal without blocking requests.
+func (s *Server) listMonitorEvents(w http.ResponseWriter, r *http.Request) {
+	s.serveEdgeEvents(w, r, journal.PolicyLines, readMonitorJournal, blocklog.ParseMonitorJournal)
+}
+
+func (s *Server) serveEdgeEvents(
+	w http.ResponseWriter,
+	r *http.Request,
+	lines int,
+	reader func(context.Context, time.Time, int) (journal.Sample, error),
+	parser func(string) ([]blocklog.Event, int),
+) {
 	period, limit, since, ok := edgeJournalWindow(w, r)
 	if !ok {
 		return
@@ -57,12 +74,12 @@ func (s *Server) listBlocked(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sample, err := readBlockedJournal(r.Context(), since, journal.BlockedLines)
+	sample, err := reader(r.Context(), since, lines)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "reading the HAProxy journal: " + err.Error()})
 		return
 	}
-	events, _ := blocklog.ParseJournal(sample.JSON)
+	events, _ := parser(sample.JSON)
 	sort.SliceStable(events, func(i, j int) bool { return events[i].Time.After(events[j].Time) })
 	resp := blockedResponse{
 		Period:    period,

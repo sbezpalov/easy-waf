@@ -3,7 +3,11 @@
 
 package hostspec
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/easy-waf/easy-waf/internal/blocklog"
+)
 
 func TestValidToken(t *testing.T) {
 	if !ValidToken("abcdef0123456789") {
@@ -80,8 +84,10 @@ func TestValidIP(t *testing.T) {
 }
 
 func TestValidateJournalArgsGrepAllowlist(t *testing.T) {
-	if err := ValidateJournalArgs([]string{"-u", "haproxy.service", "--grep", "[PL]R--"}); err != nil {
-		t.Fatal(err)
+	for _, pat := range []string{"[PL]R--", blocklog.JournalGrepBlocked, blocklog.JournalGrepPolicy, blocklog.JournalGrepMonitor} {
+		if err := ValidateJournalArgs([]string{"-u", "haproxy.service", "--grep", pat}); err != nil {
+			t.Fatalf("%q rejected: %v", pat, err)
+		}
 	}
 	for _, bad := range [][]string{{"--grep"}, {"--grep", ".*"}, {"--grep", "(?i)pr--"}} {
 		if err := ValidateJournalArgs(bad); err == nil {

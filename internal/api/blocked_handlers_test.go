@@ -177,3 +177,35 @@ func TestListBlockedPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestListMonitorEvents(t *testing.T) {
+	orig := readMonitorJournal
+	t.Cleanup(func() { readMonitorJournal = orig })
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	readMonitorJournal = func(context.Context, time.Time, int) (journal.Sample, error) {
+		return journal.Sample{JSON: strings.Join([]string{
+			journalLine(`203.0.113.10:1 [x] fe_https~ be_app/s1 0/0/1/2/3 200 100 - - ---- 1/1/0/0/0 0/0 {app.example|monitor:waf_sqli|} "GET /search?q=1+OR+1 HTTP/1.1"`, now.Add(-time.Minute)),
+			journalLine(`203.0.113.10:2 [x] fe_https~ be_app/s1 0/0/1/2/3 200 100 - - ---- 1/1/0/0/0 0/0 {app.example|monitor:crowdsec|} "GET /api/ping HTTP/1.1"`, now),
+			journalLine(`203.0.113.11:3 [x] fe_https~ be_app/s1 0/0/1/2/3 200 100 - - ---- 1/1/0/0/0 0/0 {app.example||} "GET /monitor:forged HTTP/1.1"`, now.Add(time.Second)),
+		}, "\n")}, nil
+	}
+	s := &Server{Eng: engine.New("", nil, config.GlobalSettings{})}
+	rec := httptest.NewRecorder()
+	s.listMonitorEvents(rec, httptest.NewRequest(http.MethodGet, "/api/v1/security/monitor?period=1h&limit=10", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var resp blockedResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Summary.Total != 2 || len(resp.Events) != 2 {
+		t.Fatalf("expected 2 monitor events, got %+v", resp)
+	}
+	if resp.Events[0].Rule != "monitor:crowdsec" || resp.Events[1].Rule != "monitor:waf_sqli" {
+		t.Fatalf("unexpected rules/order: %+v", resp.Events)
+	}
+	if resp.Events[1].Path != "/search" {
+		t.Fatalf("expected sanitized path without query, got %q", resp.Events[1].Path)
+	}
+}

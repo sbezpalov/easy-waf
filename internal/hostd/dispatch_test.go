@@ -160,6 +160,7 @@ func TestDispatchJournalProjectsFieldsForStructuredHAProxyEvents(t *testing.T) {
 	}{
 		{"blocked requests", []string{"-u", "haproxy.service", "--grep", blocklog.JournalGrepBlocked, "--output", "json"}, true},
 		{"publication rules", []string{"--output", "json", "--grep", blocklog.JournalGrepPolicy, "-u", "haproxy.service"}, true},
+		{"monitor detections", []string{"-u", "haproxy.service", "--grep", blocklog.JournalGrepMonitor, "--output", "json"}, true},
 		{"legacy edge query", []string{"-u", "haproxy", "--grep", "[PL]R--", "--output", "json"}, true},
 		{"service snapshot", []string{"-u", "haproxy.service", "--output", "json"}, false},
 		{"text output", []string{"-u", "haproxy.service", "--grep", blocklog.JournalGrepBlocked, "--output", "cat"}, false},

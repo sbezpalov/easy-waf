@@ -11,6 +11,7 @@
         </div>
         <nav class="section-nav" aria-label="Events and audit sections">
           <button type="button" class="secondary" data-scroll-target="blocked-requests-title" data-viewer-action="true">Blocked requests</button>
+          <button type="button" class="secondary" data-scroll-target="monitor-detections-title" data-viewer-action="true">Monitor detections</button>
           <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
           <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
           <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
@@ -47,6 +48,38 @@
             <button type="button" class="secondary" id="btn-blocked-more" data-viewer-action="true" disabled>Load more</button>
           </div>
         </div>
+        <section class="panel panel--wide panel--scroll" aria-labelledby="monitor-detections-title">
+          <h3 id="monitor-detections-title" class="section-scroll-target" tabindex="-1">Monitor-only detections</h3>
+          <p class="dash-note dash-note--flush">Requests matched by heuristic protections while an application is in Monitor-only mode. Traffic was allowed through unless blocked by an explicit access control.</p>
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="monitor-period">Period</label>
+              <select id="monitor-period" aria-describedby="monitor-period-hint monitor-err monitor-total">
+                <option value="1h">Last hour</option>
+                <option value="24h" selected>Last 24 hours</option>
+                <option value="7d">Last 7 days</option>
+              </select>
+              <span class="field-hint" id="monitor-period-hint">Time window used for monitor-only totals and events.</span>
+            </div>
+            <div class="form-actions"><button type="button" class="secondary" id="btn-monitor-refresh">Refresh</button></div>
+            <span id="monitor-total" class="msg dash-note" role="status"></span>
+          </div>
+          <p id="monitor-err" class="msg msg--reserved" role="status"></p>
+          <div class="row row--start row--spaced">
+            <div><h4 class="summary-heading">By rule</h4><table><tbody id="monitor-rules"></tbody></table></div>
+            <div><h4 class="summary-heading">Top clients</h4><table><tbody id="monitor-ips"></tbody></table></div>
+            <div><h4 class="summary-heading">Top hosts</h4><table><tbody id="monitor-hosts"></tbody></table></div>
+          </div>
+          <table class="section-gap">
+            <thead>
+              <tr><th>Time</th><th>Client</th><th>Host</th><th>Request</th><th class="numeric-cell">Status</th><th>Rule</th></tr>
+            </thead>
+            <tbody id="monitor-tbody"></tbody>
+          </table>
+          <div class="row section-gap">
+            <button type="button" class="secondary" id="btn-monitor-more" data-viewer-action="true" disabled>Load more</button>
+          </div>
+        </section>
         <section class="panel panel--wide panel--scroll" aria-labelledby="policy-matches-title">
           <h3 id="policy-matches-title" class="section-scroll-target" tabindex="-1">Publication rule matches</h3>
           <form id="policy-matches-filter" class="form-stack">

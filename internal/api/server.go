@@ -136,6 +136,7 @@ func (s *Server) Router() chi.Router {
 				r.Get("/ipbl/sources", s.listIPBLSources)
 				r.Get("/ipwl/local", s.listIPWLLocal)
 				r.Get("/security/blocked", s.listBlocked)
+				r.Get("/security/monitor", s.listMonitorEvents)
 				r.Get("/security/policy-matches", s.listPolicyMatches)
 				r.Get("/security/blocked-ua", s.listBlockedUA)
 				r.Get("/geoip/lookup", s.geoipLookup)

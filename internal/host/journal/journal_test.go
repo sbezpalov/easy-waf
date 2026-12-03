@@ -192,6 +192,21 @@ func TestBuildPolicyJournalArgs(t *testing.T) {
 	}
 }
 
+func TestBuildMonitorJournalArgs(t *testing.T) {
+	const since = "2026-11-11 09:05:00.000000 UTC"
+	if _, err := buildHAProxyJournalArgs(since, PolicyLines, blocklog.JournalGrepMonitor); err != nil {
+		t.Fatal(err)
+	}
+	pattern := regexp.MustCompile(blocklog.JournalGrepMonitor)
+	const prefix = `192.0.2.1:1 [x] fe_http be_app/local 0/0/0/0/0 200 1 - - ---- 1/1/0/0/0 0/0 `
+	if !pattern.MatchString(prefix + `{app.example|monitor:waf_sqli|} "GET / HTTP/1.1"`) {
+		t.Fatal("monitor journal pattern missed valid monitor:<rule> capture")
+	}
+	if pattern.MatchString(prefix + `{app.example||} "GET /monitor:waf_sqli HTTP/1.1"`) {
+		t.Fatal("monitor journal pattern must not match request target")
+	}
+}
+
 func TestBlockedGrepUsesTerminationField(t *testing.T) {
 	pattern := regexp.MustCompile(blocklog.JournalGrepBlocked)
 	const start = `192.0.2.1:1 [x] fe_http fe_http/<NOSRV> 0/-1/-1/-1/0 `

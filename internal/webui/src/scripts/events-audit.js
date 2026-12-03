@@ -164,6 +164,10 @@
   }
 
   function blockedRuleLabel(r) {
+    if (typeof r === 'string' && r.startsWith('monitor:')) {
+      const base = r.slice('monitor:'.length);
+      return 'Monitor: ' + (BLOCKED_RULES[base] || base);
+    }
     if (r === 'policy_block') return 'Publication rule';
     return BLOCKED_RULES[r] || r;
   }
@@ -428,12 +432,119 @@
     return true;
   }
 
+  let monitorGen = 0;
+  let monitorShown = 0;
+  let monitorBeforeTime = '';
+  let monitorBeforeSeq = 0;
+
+  async function loadMonitor(reset = true) {
+    const errEl = document.getElementById('monitor-err');
+    const tbody = document.getElementById('monitor-tbody');
+    const moreBtn = document.getElementById('btn-monitor-more');
+    if (!tbody || !errEl || panelFromHash() !== 'logs') return false;
+    if (!reset && (!moreBtn || moreBtn.disabled || !monitorBeforeTime)) return false;
+    if (reset) monitorGen++;
+    const gen = monitorGen;
+    const total = document.getElementById('monitor-total');
+    const ruleRows = document.getElementById('monitor-rules');
+    const ipRows = document.getElementById('monitor-ips');
+    const hostRows = document.getElementById('monitor-hosts');
+    const showState = (state, message) => {
+      tbody.innerHTML = '<tr><td colspan="6">' + stateView(state, message) + '</td></tr>';
+    };
+    const fail = (message) => {
+      if (reset) showState('error', message);
+      else if (moreBtn) moreBtn.disabled = !monitorBeforeTime;
+      setStatusMessage(errEl, message, 'error');
+      return false;
+    };
+    setStatusMessage(errEl, '');
+    if (moreBtn) moreBtn.disabled = true;
+    if (reset) {
+      monitorShown = 0;
+      monitorBeforeTime = '';
+      monitorBeforeSeq = 0;
+      if (total) total.textContent = '';
+      if (ruleRows) ruleRows.replaceChildren();
+      if (ipRows) ipRows.replaceChildren();
+      if (hostRows) hostRows.replaceChildren();
+      showState('loading', 'Loading monitor-only detections…');
+    }
+    const periodEl = document.getElementById('monitor-period');
+    const period = periodEl ? periodEl.value : '24h';
+    const params = new URLSearchParams({ period, limit: String(BLOCKED_PAGE) });
+    if (!reset) {
+      params.set('before_time', monitorBeforeTime);
+      params.set('before_seq', String(monitorBeforeSeq));
+    }
+    let r;
+    try {
+      r = await fetch('/api/v1/security/monitor?' + params.toString(), { headers: hdr() });
+    } catch (e) {
+      if (gen !== monitorGen) return false;
+      return fail('Request failed: ' + (e && e.message ? e.message : String(e)));
+    }
+    if (gen !== monitorGen) return false;
+    if (r.status === 401) { setTok(''); refreshSession(); return false; }
+    if (!r.ok) {
+      const message = await apiMessage(r);
+      if (gen !== monitorGen) return false;
+      return fail(message);
+    }
+    const data = await r.json().catch(() => null);
+    if (gen !== monitorGen) return false;
+    const hasMore = data?.has_more === true;
+    if (!data || typeof data !== 'object' || (hasMore &&
+        (typeof data.next_before_time !== 'string' || !data.next_before_time.trim() ||
+        !Number.isInteger(data.next_before_seq) || data.next_before_seq <= 0))) {
+      return fail('Unexpected response from the server');
+    }
+    const sum = data.summary || {};
+    const events = Array.isArray(data.events) ? data.events : [];
+    monitorShown += events.length;
+    if (total) {
+      total.textContent = (sum.total || 0) + ' detected' +
+        (data.truncated ? ' (newest journal entries only)' : '') +
+        '. Showing ' + monitorShown + (hasMore ? ' (more available).' : '.');
+    }
+    const rows = (list, fmt) => (list || []).map(fmt).join('') || '<tr><td class="dash-note">—</td></tr>';
+    if (ruleRows) {
+      ruleRows.innerHTML = rows(sum.by_rule, (c) =>
+        '<tr><td>' + esc(blockedRuleLabel(c.key)) + '</td><td class="numeric-cell">' + esc(String(c.count)) + '</td></tr>');
+    }
+    if (ipRows) {
+      ipRows.innerHTML = rows(sum.top_ips, (c) =>
+        '<tr><td><code>' + esc(c.key) + '</code></td><td>' + esc(c.country || '') + '</td><td class="numeric-cell">' + esc(String(c.count)) +
+        '</td><td><button type="button" class="secondary" data-block-ip="' + esc(c.key) + '">Blacklist</button></td></tr>');
+    }
+    if (hostRows) {
+      hostRows.innerHTML = rows(sum.top_hosts, (c) =>
+        '<tr><td>' + esc(c.key) + '</td><td class="numeric-cell">' + esc(String(c.count)) + '</td></tr>');
+    }
+    const pageHTML = events.map((ev) =>
+      '<tr><td>' + esc(formatHostTime(ev.time)) + '</td><td><code>' + esc(ev.client_ip) + '</code></td><td>' +
+      esc(ev.host || '—') + '</td><td><code>' + esc((ev.method || '') + ' ' + (ev.path || '')) + '</code></td><td class="numeric-cell">' +
+      ev.status + '</td><td>' + esc(blockedRuleLabel(ev.rule)) + '</td></tr>').join('');
+    tbody.innerHTML = reset ? pageHTML : tbody.innerHTML + pageHTML;
+    if (reset && !events.length) {
+      const empty = data.truncated ? 'No monitor-only detections in the available journal sample.' : 'No monitor-only detections in this period.';
+      showState('empty', empty);
+    }
+    monitorBeforeTime = hasMore ? data.next_before_time : '';
+    monitorBeforeSeq = hasMore ? data.next_before_seq : 0;
+    if (moreBtn) moreBtn.disabled = !hasMore;
+    return true;
+  }
+
   let eventsPanelGeneration = 0;
   async function loadEventsTab() {
     const generation = ++eventsPanelGeneration;
     const freshness = document.getElementById('events-loaded-at');
     freshness.textContent = 'Loading…';
     const loads = [loadBlocked(), loadPolicyMatches(), loadAuditPage(true)];
+    if (typeof loadMonitor === 'function' && document.getElementById('monitor-tbody')) {
+      loads.push(loadMonitor());
+    }
     const results = await Promise.all(loads.map(load => load.catch(() => false)));
     if (generation !== eventsPanelGeneration) return;
     const loaded = results.filter(result => result === true).length;
