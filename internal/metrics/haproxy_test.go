@@ -171,3 +171,25 @@ func TestParseShowStatCSV_ServerRowsBeforeBackend(t *testing.T) {
 		t.Fatalf("summaries differ:\nlegacy %+v\nnative %+v", ls, ns)
 	}
 }
+
+func TestParseShowStatCSV_BackendTimingAndDenied(t *testing.T) {
+	const csvWithTiming = `# pxname,svname,scur,smax,status,bin,bout,type,rate,hrsp_1xx,hrsp_2xx,hrsp_3xx,hrsp_4xx,hrsp_5xx,hrsp_other,dreq,rtime,ttime
+fe_https,FRONTEND,2,10,OPEN,400,600,0,5,0,90,0,10,0,0,7,0,0
+bk_app,BACKEND,1,3,UP,200,300,1,4,0,85,5,2,1,0,3,18,24
+bk_app,s1,1,2,UP,150,250,2,4,0,85,5,2,1,0,0,18,24
+`
+	rep, err := ParseShowStatCSV([]byte(csvWithTiming))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Frontends) != 1 || rep.Frontends[0].DeniedReq != 7 {
+		t.Fatalf("frontend dreq: %+v", rep.Frontends)
+	}
+	if len(rep.Backends) != 1 {
+		t.Fatalf("backends: %+v", rep.Backends)
+	}
+	be := rep.Backends[0]
+	if be.DeniedReq != 3 || be.ResponseTimeMS != 18 || be.TotalTimeMS != 24 {
+		t.Fatalf("backend timing/denied = %+v", be)
+	}
+}

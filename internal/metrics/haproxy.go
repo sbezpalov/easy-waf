@@ -75,18 +75,21 @@ func (s ServerStat) HealthCheckUnconfirmed() bool {
 
 // BackendStat is one HAProxy backend (aggregate + servers).
 type BackendStat struct {
-	Name        string       `json:"name"`
-	Status      string       `json:"status"`
-	Health      string       `json:"health"` // derived from servers when present
-	SessionsCur int64        `json:"sessions_cur"`
-	SessionsMax int64        `json:"sessions_max"`
-	BytesIn     int64        `json:"bytes_in"`
-	BytesOut    int64        `json:"bytes_out"`
-	ReqRate     int64        `json:"req_rate"`
-	HTTP2xx     int64        `json:"http_2xx"`
-	HTTP4xx     int64        `json:"http_4xx"`
-	HTTP5xx     int64        `json:"http_5xx"`
-	Servers     []ServerStat `json:"servers"`
+	Name           string       `json:"name"`
+	Status         string       `json:"status"`
+	Health         string       `json:"health"` // derived from servers when present
+	SessionsCur    int64        `json:"sessions_cur"`
+	SessionsMax    int64        `json:"sessions_max"`
+	BytesIn        int64        `json:"bytes_in"`
+	BytesOut       int64        `json:"bytes_out"`
+	ReqRate        int64        `json:"req_rate"`
+	HTTP2xx        int64        `json:"http_2xx"`
+	HTTP4xx        int64        `json:"http_4xx"`
+	HTTP5xx        int64        `json:"http_5xx"`
+	DeniedReq      int64        `json:"denied_req"`
+	ResponseTimeMS int64        `json:"response_time_ms"`
+	TotalTimeMS    int64        `json:"total_time_ms"`
+	Servers        []ServerStat `json:"servers"`
 }
 
 // HAProxyReport is the JSON payload for GET /api/v1/stats/haproxy.
@@ -330,17 +333,20 @@ func ParseShowStatCSV(data []byte) (*HAProxyReport, error) {
 
 		if (!hasType && sv == "BACKEND") || (hasType && typ == 1 && sv == "BACKEND") {
 			b := &BackendStat{
-				Name:        px,
-				Status:      field(rec, idx, "status"),
-				SessionsCur: parseInt64(field(rec, idx, "scur")),
-				SessionsMax: parseInt64(field(rec, idx, "smax")),
-				BytesIn:     parseInt64(field(rec, idx, "bin")),
-				BytesOut:    parseInt64(field(rec, idx, "bout")),
-				ReqRate:     parseInt64(field(rec, idx, "rate")),
-				HTTP2xx:     http2xxSum(rec, idx),
-				HTTP4xx:     parseInt64(field(rec, idx, "hrsp_4xx")),
-				HTTP5xx:     parseInt64(field(rec, idx, "hrsp_5xx")),
-				Servers:     nil,
+				Name:           px,
+				Status:         field(rec, idx, "status"),
+				SessionsCur:    parseInt64(field(rec, idx, "scur")),
+				SessionsMax:    parseInt64(field(rec, idx, "smax")),
+				BytesIn:        parseInt64(field(rec, idx, "bin")),
+				BytesOut:       parseInt64(field(rec, idx, "bout")),
+				ReqRate:        parseInt64(field(rec, idx, "rate")),
+				HTTP2xx:        http2xxSum(rec, idx),
+				HTTP4xx:        parseInt64(field(rec, idx, "hrsp_4xx")),
+				HTTP5xx:        parseInt64(field(rec, idx, "hrsp_5xx")),
+				DeniedReq:      parseInt64(field(rec, idx, "dreq")),
+				ResponseTimeMS: parseInt64(field(rec, idx, "rtime")),
+				TotalTimeMS:    parseInt64(field(rec, idx, "ttime")),
+				Servers:        nil,
 			}
 			backMap[px] = b
 			backOrder = append(backOrder, px)

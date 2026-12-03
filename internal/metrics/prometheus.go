@@ -18,34 +18,50 @@ type PrometheusExporter struct {
 	mu  sync.Mutex
 	reg *prometheus.Registry
 
-	haproxyFrontendReqTotal *prometheus.CounterVec
-	haproxyFrontendReqRate  *prometheus.GaugeVec
-	haproxyBackendSessions  *prometheus.GaugeVec
-	haproxyBackendUp        *prometheus.GaugeVec
-	haproxyStatsAvailable   bool
-	certDaysRemaining       *prometheus.GaugeVec
-	crowdSecDecisions       *crowdSecDecisionCollector
-	ipblEntries             *prometheus.GaugeVec
-	appsTotal               *prometheus.GaugeVec
-	applyTotal              prometheus.Counter
-	applyErrors             prometheus.Counter
+	haproxyFrontendReqTotal    *prometheus.CounterVec
+	haproxyFrontendDeniedTotal *prometheus.CounterVec
+	haproxyFrontendReqRate     *prometheus.GaugeVec
+	haproxyBackendSessions     *prometheus.GaugeVec
+	haproxyBackendUp           *prometheus.GaugeVec
+	haproxyBackendRespTotal    *prometheus.CounterVec
+	haproxyBackendRespTimeMS   *prometheus.GaugeVec
+	haproxyStatsAvailable      bool
+	certDaysRemaining          *prometheus.GaugeVec
+	crowdSecDecisions          *crowdSecDecisionCollector
+	ipblEntries                *prometheus.GaugeVec
+	appsTotal                  *prometheus.GaugeVec
+	applyTotal                 prometheus.Counter
+	applyErrors                prometheus.Counter
 
-	feReqSeen map[string]bool
-	feReqPrev map[string]int64
+	feReqSeen    map[string]bool
+	feReqPrev    map[string]int64
+	feDeniedSeen map[string]bool
+	feDeniedPrev map[string]int64
+	beRespSeen   map[string]bool
+	beRespPrev   map[string]int64
 }
 
 // NewPrometheusExporter registers all easy_waf_* series on a fresh registry.
 func NewPrometheusExporter() *PrometheusExporter {
 	reg := prometheus.NewRegistry()
 	e := &PrometheusExporter{
-		reg:       reg,
-		feReqSeen: make(map[string]bool),
-		feReqPrev: make(map[string]int64),
+		reg:          reg,
+		feReqSeen:    make(map[string]bool),
+		feReqPrev:    make(map[string]int64),
+		feDeniedSeen: make(map[string]bool),
+		feDeniedPrev: make(map[string]int64),
+		beRespSeen:   make(map[string]bool),
+		beRespPrev:   make(map[string]int64),
 	}
 	e.haproxyFrontendReqTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: "easy_waf",
 		Name:      "haproxy_frontend_requests_total",
 		Help:      "HAProxy frontend response totals; increases by the delta of TotalReqHint between control-plane refreshes (15s).",
+	}, []string{"frontend"})
+	e.haproxyFrontendDeniedTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "easy_waf",
+		Name:      "haproxy_frontend_denied_requests_total",
+		Help:      "HAProxy frontend denied request totals; increases by the delta of dreq between control-plane refreshes (15s).",
 	}, []string{"frontend"})
 	e.haproxyFrontendReqRate = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: "easy_waf",
@@ -61,6 +77,16 @@ func NewPrometheusExporter() *PrometheusExporter {
 		Namespace: "easy_waf",
 		Name:      "haproxy_backend_up",
 		Help:      "1 for healthy or degraded backends, 0 for unavailable backends. Unknown health is omitted.",
+	}, []string{"backend"})
+	e.haproxyBackendRespTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "easy_waf",
+		Name:      "haproxy_backend_responses_total",
+		Help:      "HAProxy backend response totals grouped by status class (2xx, 4xx, 5xx).",
+	}, []string{"backend", "code"})
+	e.haproxyBackendRespTimeMS = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: "easy_waf",
+		Name:      "haproxy_backend_response_time_ms",
+		Help:      "Average HAProxy backend response time in milliseconds (rtime) over the last 1024 requests.",
 	}, []string{"backend"})
 	e.certDaysRemaining = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: "easy_waf",
@@ -95,11 +121,13 @@ func NewPrometheusExporter() *PrometheusExporter {
 	})
 	reg.MustRegister(
 		e.haproxyFrontendReqTotal,
+		e.haproxyFrontendDeniedTotal,
+		e.haproxyBackendRespTotal,
 		haproxyRuntimeCollector{
 			exporter: e,
 			availability: prometheus.NewDesc("easy_waf_haproxy_stats_available",
 				"1 if the latest HAProxy stats sample succeeded, 0 before the first sample or after a failure.", nil, nil),
-			gauges: []*prometheus.GaugeVec{e.haproxyFrontendReqRate, e.haproxyBackendSessions, e.haproxyBackendUp},
+			gauges: []*prometheus.GaugeVec{e.haproxyFrontendReqRate, e.haproxyBackendSessions, e.haproxyBackendUp, e.haproxyBackendRespTimeMS},
 		},
 		e.certDaysRemaining,
 		e.crowdSecDecisions,
@@ -134,6 +162,7 @@ func (e *PrometheusExporter) UpdateFromHAProxyReport(rep *HAProxyReport) {
 	e.haproxyFrontendReqRate.Reset()
 	e.haproxyBackendSessions.Reset()
 	e.haproxyBackendUp.Reset()
+	e.haproxyBackendRespTimeMS.Reset()
 	e.haproxyStatsAvailable = rep != nil && rep.Error == ""
 	if !e.haproxyStatsAvailable {
 		return
@@ -144,23 +173,8 @@ func (e *PrometheusExporter) UpdateFromHAProxyReport(rep *HAProxyReport) {
 		if name == "" {
 			continue
 		}
-		cur := fe.TotalReqHint
-		if !e.feReqSeen[name] {
-			e.feReqSeen[name] = true
-			e.feReqPrev[name] = cur
-		} else {
-			prev := e.feReqPrev[name]
-			if cur < prev {
-				// HAProxy restart or stats reset — do not emit a negative jump.
-				e.feReqPrev[name] = cur
-			} else {
-				delta := cur - prev
-				e.feReqPrev[name] = cur
-				if delta > 0 {
-					e.haproxyFrontendReqTotal.WithLabelValues(name).Add(float64(delta))
-				}
-			}
-		}
+		addCounterDelta(e.feReqSeen, e.feReqPrev, e.haproxyFrontendReqTotal, name, fe.TotalReqHint, name)
+		addCounterDelta(e.feDeniedSeen, e.feDeniedPrev, e.haproxyFrontendDeniedTotal, name, fe.DeniedReq, name)
 		e.haproxyFrontendReqRate.WithLabelValues(name).Set(float64(fe.ReqRate))
 	}
 
@@ -170,12 +184,40 @@ func (e *PrometheusExporter) UpdateFromHAProxyReport(rep *HAProxyReport) {
 			continue
 		}
 		e.haproxyBackendSessions.WithLabelValues(bn).Set(float64(be.SessionsCur))
+		e.haproxyBackendRespTimeMS.WithLabelValues(bn).Set(float64(be.ResponseTimeMS))
 		switch be.Health {
 		case "healthy", "degraded":
 			e.haproxyBackendUp.WithLabelValues(bn).Set(1)
 		case "down":
 			e.haproxyBackendUp.WithLabelValues(bn).Set(0)
 		}
+		for _, status := range []struct {
+			code string
+			val  int64
+		}{
+			{"2xx", be.HTTP2xx},
+			{"4xx", be.HTTP4xx},
+			{"5xx", be.HTTP5xx},
+		} {
+			addCounterDelta(e.beRespSeen, e.beRespPrev, e.haproxyBackendRespTotal, bn+"\x00"+status.code, status.val, bn, status.code)
+		}
+	}
+}
+
+func addCounterDelta(seen map[string]bool, prevMap map[string]int64, vec *prometheus.CounterVec, key string, cur int64, labels ...string) {
+	if !seen[key] {
+		seen[key] = true
+		prevMap[key] = cur
+		return
+	}
+	prev := prevMap[key]
+	prevMap[key] = cur
+	if cur < prev {
+		// HAProxy restart or stats reset — do not emit a negative jump.
+		return
+	}
+	if delta := cur - prev; delta > 0 {
+		vec.WithLabelValues(labels...).Add(float64(delta))
 	}
 }
 

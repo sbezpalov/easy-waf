@@ -16,18 +16,18 @@ func TestPrometheusMetricsUpdate(t *testing.T) {
 	e := NewPrometheusExporter()
 	rep := &HAProxyReport{
 		Frontends: []FrontendStat{
-			{Name: "fe_https", TotalReqHint: 100, ReqRate: 5},
+			{Name: "fe_https", TotalReqHint: 100, DeniedReq: 10, ReqRate: 5},
 		},
 		Backends: []BackendStat{
-			{Name: "be_app", SessionsCur: 3, Health: "healthy"},
+			{Name: "be_app", SessionsCur: 3, Health: "healthy", HTTP2xx: 50, HTTP4xx: 4, HTTP5xx: 1, ResponseTimeMS: 12},
 			{Name: "be_down", SessionsCur: 0, Health: "down"},
 		},
 	}
 	e.UpdateFromHAProxyReport(rep)
 	e.UpdateFromHAProxyReport(&HAProxyReport{
-		Frontends: []FrontendStat{{Name: "fe_https", TotalReqHint: 127, ReqRate: 2}},
+		Frontends: []FrontendStat{{Name: "fe_https", TotalReqHint: 127, DeniedReq: 14, ReqRate: 2}},
 		Backends: []BackendStat{
-			{Name: "be_app", SessionsCur: 4, Health: "healthy"},
+			{Name: "be_app", SessionsCur: 4, Health: "healthy", HTTP2xx: 65, HTTP4xx: 6, HTTP5xx: 2, ResponseTimeMS: 19},
 		},
 	})
 
@@ -59,9 +59,12 @@ func TestPrometheusMetricsUpdate(t *testing.T) {
 	s := joined.String()
 	for _, name := range []string{
 		"easy_waf_haproxy_frontend_requests_total",
+		"easy_waf_haproxy_frontend_denied_requests_total",
 		"easy_waf_haproxy_frontend_req_rate",
 		"easy_waf_haproxy_backend_sessions_current",
 		"easy_waf_haproxy_backend_up",
+		"easy_waf_haproxy_backend_responses_total",
+		"easy_waf_haproxy_backend_response_time_ms",
 		"easy_waf_certificate_days_remaining",
 		"easy_waf_crowdsec_decisions_total",
 		"easy_waf_ipbl_entries_total",
@@ -114,40 +117,60 @@ func TestHAProxyRuntimeMetricsTrackSampleAvailability(t *testing.T) {
 			}
 		}
 	}
-	runtimeMetrics := []string{"frontend_req_rate{", "backend_sessions_current{", "backend_up{"}
+	runtimeMetrics := []string{"frontend_req_rate{", "backend_sessions_current{", "backend_up{", "backend_response_time_ms{"}
 	report := &HAProxyReport{
-		Frontends: []FrontendStat{{Name: "fe_https", TotalReqHint: 100, ReqRate: 5}, {Name: "fe_removed", ReqRate: 3}},
-		Backends:  []BackendStat{{Name: "be_app", SessionsCur: 2, Health: "healthy"}},
+		Frontends: []FrontendStat{{Name: "fe_https", TotalReqHint: 100, DeniedReq: 5, ReqRate: 5}, {Name: "fe_removed", ReqRate: 3}},
+		Backends:  []BackendStat{{Name: "be_app", SessionsCur: 2, Health: "healthy", HTTP2xx: 10, HTTP4xx: 1, HTTP5xx: 0, ResponseTimeMS: 14}},
 	}
 
 	check([]string{"stats_available 0"}, runtimeMetrics)
 	e.UpdateFromHAProxyReport(report)
 	report.Frontends[0].TotalReqHint = 120
+	report.Frontends[0].DeniedReq = 9
+	report.Backends[0].HTTP2xx = 18
+	report.Backends[0].HTTP4xx = 3
+	report.Backends[0].HTTP5xx = 1
+	report.Backends[0].ResponseTimeMS = 22
 	e.UpdateFromHAProxyReport(report)
 	check([]string{
 		"stats_available 1",
 		`frontend_requests_total{frontend="fe_https"} 20`,
+		`frontend_denied_requests_total{frontend="fe_https"} 4`,
 		`frontend_req_rate{frontend="fe_https"} 5`,
 		`frontend_req_rate{frontend="fe_removed"} 3`,
 		`backend_sessions_current{backend="be_app"} 2`,
 		`backend_up{backend="be_app"} 1`,
+		`backend_response_time_ms{backend="be_app"} 22`,
+		`backend_responses_total{backend="be_app",code="2xx"} 8`,
+		`backend_responses_total{backend="be_app",code="4xx"} 2`,
+		`backend_responses_total{backend="be_app",code="5xx"} 1`,
 	}, nil)
 
 	report.Error = "stats socket unavailable"
 	e.UpdateFromHAProxyReport(report)
-	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 20`}, runtimeMetrics)
+	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 20`, `frontend_denied_requests_total{frontend="fe_https"} 4`}, runtimeMetrics)
 
+	// Simulate HAProxy restart (counters reset lower than previous baseline): deltas must not jump backwards.
 	report.Error = ""
-	report.Frontends[0].TotalReqHint = 130
+	report.Frontends[0].TotalReqHint = 2
+	report.Frontends[0].DeniedReq = 1
 	report.Frontends[0].ReqRate = 0
+	report.Backends[0].HTTP2xx = 2
+	report.Backends[0].HTTP4xx = 0
+	report.Backends[0].HTTP5xx = 0
 	e.UpdateFromHAProxyReport(report)
 	report.Frontends = report.Frontends[:1]
+	report.Frontends[0].TotalReqHint = 12
+	report.Frontends[0].DeniedReq = 3
+	report.Backends[0].HTTP2xx = 7
 	e.UpdateFromHAProxyReport(report)
 	check([]string{
 		"stats_available 1",
 		`frontend_requests_total{frontend="fe_https"} 30`,
+		`frontend_denied_requests_total{frontend="fe_https"} 6`,
 		`frontend_req_rate{frontend="fe_https"} 0`,
 		`backend_up{backend="be_app"} 1`,
+		`backend_responses_total{backend="be_app",code="2xx"} 13`,
 	}, []string{`frontend_req_rate{frontend="fe_removed"}`})
 	e.UpdateFromHAProxyReport(nil)
 	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 30`}, runtimeMetrics)
