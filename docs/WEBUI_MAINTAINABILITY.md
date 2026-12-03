@@ -111,9 +111,14 @@ internal/webui/src/
     publication-form.js
     users.js
     totp.js
+    shell-auth.js
+    application-editor.js
     users-admin.js
     revisions.js
     geoip-settings.js
+    certificates.js
+    events-audit.js
+    dashboard.js
     crowdsec-status.js
     fail2ban.js
     crowdsec-actions.js
@@ -272,9 +277,15 @@ preview and clean), the ndjson log consumption with size limits, the
 reconnect-to-running-upgrade attach, the services table with the
 critical-unit danger confirm, and the reboot/shutdown power controls. The TOTP module owns the self-setup
 handlers (setup, enable, dismiss, disable) together with the shared
-`totpGeneration` state and status helpers.
-Generation still produces exactly one plain inline script; further
-responsibility-owned regions follow in small commits.
+`totpGeneration` state and status helpers (`totp.js`), while shell navigation,
+session/role capabilities, and auth bindings live in `shell-auth.js` and
+publication rules, path policies, profiles, application cards, and diagnostics
+live in `application-editor.js`. Likewise, `geoip-settings.js` owns GeoIP,
+ACME/Zabbix status, shared settings drafts, and edge network settings, while
+`certificates.js`, `events-audit.js`, and `dashboard.js` own certificate
+summaries, events/journal/audit views, and dashboard polling plus notification/ACME
+save handlers.
+Generation still produces exactly one plain inline script.
 
 Concatenate source modules into the existing single script in a fixed order.
 First isolate leaf renderers, then screen loaders, then shared state/API code.
