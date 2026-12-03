@@ -103,6 +103,8 @@
     cachedSettings = null;
     document.getElementById('cs-lapi-key').value = '';
     document.getElementById('notify-telegram-token').value = '';
+    const ntfyTokEl = document.getElementById('notify-ntfy-token');
+    if (ntfyTokEl) ntfyTokEl.value = '';
   }
 
   function syncSettingsDraftSession() {
@@ -190,6 +192,17 @@
         ? '•••• token stored — enter a new one to replace'
         : '123456:ABC... from @BotFather';
     }
+    const ntfyUrlEl = document.getElementById('notify-ntfy-url');
+    if (ntfyUrlEl) ntfyUrlEl.value = cachedSettings.notify_ntfy_url || '';
+    const ntfyTokEl = document.getElementById('notify-ntfy-token');
+    if (ntfyTokEl) {
+      ntfyTokEl.value = '';
+      ntfyTokEl.placeholder = cachedSettings.notify_ntfy_token_set
+        ? '•••• token stored — enter a new one to replace'
+        : 'tk_... (optional Bearer token)';
+    }
+    const discordUrlEl = document.getElementById('notify-discord-url');
+    if (discordUrlEl) discordUrlEl.value = cachedSettings.notify_discord_webhook_url || '';
     const spikeEl = document.getElementById('notify-spike-threshold');
     if (spikeEl) spikeEl.value = String(cachedSettings.notify_blocked_spike_threshold || 0);
     editedSettingsFields.clear();

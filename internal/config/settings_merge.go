@@ -31,6 +31,9 @@ func ApplySettingsJSONPatch(base GlobalSettings, body []byte) (GlobalSettings, e
 	if out.NotifyTelegramChatID == "" {
 		out.NotifyTelegramBotToken = ""
 	}
+	if out.NotifyNtfyURL == "" {
+		out.NotifyNtfyToken = ""
+	}
 	return out, nil
 }
 
@@ -168,6 +171,42 @@ func patchGlobalSettingKey(out *GlobalSettings, k string, raw json.RawMessage) e
 			return err
 		}
 		out.NotifyTelegramBotToken = v
+		return nil
+	case "notify_ntfy_url":
+		var v string
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		v = strings.TrimSpace(v)
+		if err := ValidateNotifyNtfyURL(v); err != nil {
+			return err
+		}
+		out.NotifyNtfyURL = v
+		return nil
+	case "notify_ntfy_token":
+		var v string
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		v = strings.TrimSpace(v)
+		if v == "" { // keep the stored token: the API never returns it
+			return nil
+		}
+		if err := ValidateNotifyNtfyToken(v); err != nil {
+			return err
+		}
+		out.NotifyNtfyToken = v
+		return nil
+	case "notify_discord_webhook_url":
+		var v string
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		v = strings.TrimSpace(v)
+		if err := ValidateNotifyDiscordWebhookURL(v); err != nil {
+			return err
+		}
+		out.NotifyDiscordWebhookURL = v
 		return nil
 	case "tcp_services":
 		var v []TCPService

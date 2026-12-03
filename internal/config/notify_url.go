@@ -36,13 +36,40 @@ func ValidateTelegramChatID(s string) error {
 // ValidateNotifyWebhookURL accepts an empty value (notifications off) or an
 // absolute http(s) URL. The URL is not fetched here.
 func ValidateNotifyWebhookURL(raw string) error {
+	return validateNotifyHTTPURL("notify_webhook_url", raw)
+}
+
+// ValidateNotifyNtfyURL accepts an empty value (ntfy off) or an absolute http(s) topic URL.
+func ValidateNotifyNtfyURL(raw string) error {
+	return validateNotifyHTTPURL("notify_ntfy_url", raw)
+}
+
+// ValidateNotifyDiscordWebhookURL accepts an empty value (Discord off) or an absolute http(s) webhook URL.
+func ValidateNotifyDiscordWebhookURL(raw string) error {
+	return validateNotifyHTTPURL("notify_discord_webhook_url", raw)
+}
+
+// ValidateNotifyNtfyToken rejects control characters and oversized tokens that cannot fit safely in HTTP headers.
+func ValidateNotifyNtfyToken(s string) error {
+	if len(s) > 512 {
+		return errors.New("notify_ntfy_token is too long")
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return errors.New("notify_ntfy_token contains invalid control characters")
+		}
+	}
+	return nil
+}
+
+func validateNotifyHTTPURL(field, raw string) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" {
-		return errors.New("notify_webhook_url must be an http or https URL")
+		return errors.New(field + " must be an http or https URL")
 	}
 	return nil
 }

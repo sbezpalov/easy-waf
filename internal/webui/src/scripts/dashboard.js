@@ -546,18 +546,30 @@
         return;
       }
       const spike = parseInt(document.getElementById('notify-spike-threshold').value || '0', 10);
+      const ntfyUrlEl = document.getElementById('notify-ntfy-url');
+      const ntfyTokEl = document.getElementById('notify-ntfy-token');
+      const discordUrlEl = document.getElementById('notify-discord-url');
       const patch = {
         notify_webhook_url: document.getElementById('notify-webhook-url').value.trim(),
         notify_telegram_chat_id: document.getElementById('notify-telegram-chat').value.trim(),
         notify_telegram_bot_token: document.getElementById('notify-telegram-token').value.trim(),
         notify_blocked_spike_threshold: Number.isFinite(spike) ? spike : 0,
       };
+      if (ntfyUrlEl) patch.notify_ntfy_url = ntfyUrlEl.value.trim();
+      if (ntfyTokEl) patch.notify_ntfy_token = ntfyTokEl.value.trim();
+      if (discordUrlEl) patch.notify_discord_webhook_url = discordUrlEl.value.trim();
       await saveCredentialSettings(btnNotifySave, patch, sm, saved => {
         const tokenField = document.getElementById('notify-telegram-token');
         const hasNewDraft = tokenField.value.trim() !== patch.notify_telegram_bot_token;
         if (!hasNewDraft) tokenField.value = '';
         tokenField.placeholder = saved.notify_telegram_bot_token_set ? '•••• token stored — enter a new one to replace' : '123456:ABC... from @BotFather';
-        setStatusMessage(sm, hasNewDraft ? 'Notifications saved. The token entered during save is still a draft.' : 'Notifications saved.', 'success');
+        let hasNtfyDraft = false;
+        if (ntfyTokEl) {
+          hasNtfyDraft = ntfyTokEl.value.trim() !== (patch.notify_ntfy_token || '');
+          if (!hasNtfyDraft) ntfyTokEl.value = '';
+          ntfyTokEl.placeholder = saved.notify_ntfy_token_set ? '•••• token stored — enter a new one to replace' : 'tk_... (optional Bearer token)';
+        }
+        setStatusMessage(sm, (hasNewDraft || hasNtfyDraft) ? 'Notifications saved. The token entered during save is still a draft.' : 'Notifications saved.', 'success');
       });
     };
   }

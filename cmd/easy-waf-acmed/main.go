@@ -187,8 +187,7 @@ func (w *worker) notifyCertificateAttention(ctx context.Context, certs []config.
 		return
 	}
 	gs := w.eng.Settings()
-	raw := strings.TrimSpace(gs.NotifyWebhookURL)
-	if raw == "" && !notify.TelegramEnabled(gs) {
+	if !notify.Enabled(gs) {
 		return
 	}
 	notices := notify.Notices(certs, now)
@@ -197,13 +196,8 @@ func (w *worker) notifyCertificateAttention(ctx context.Context, certs []config.
 	}
 	nctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	if raw != "" {
-		if err := notify.PostWebhook(nctx, raw, notices); err != nil {
-			log.Printf("acmed: certificate webhook failed: %v", err)
-		}
-	}
-	if err := notify.SendTelegram(nctx, gs, notify.CertificateEvent(notices)); err != nil {
-		log.Printf("acmed: certificate Telegram notification failed: %v", err)
+	if err := notify.SendCertificateAttention(nctx, gs, notices); err != nil {
+		log.Printf("acmed: certificate notification failed: %v", err)
 	}
 }
 

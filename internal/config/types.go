@@ -311,6 +311,12 @@ type GlobalSettings struct {
 	// clears it.
 	NotifyTelegramChatID   string `json:"notify_telegram_chat_id,omitempty"`
 	NotifyTelegramBotToken string `json:"notify_telegram_bot_token,omitempty"`
+	// NotifyNtfyURL and NotifyNtfyToken send notifications to an ntfy topic.
+	// The API never returns the token; clearing the URL clears it.
+	NotifyNtfyURL   string `json:"notify_ntfy_url,omitempty"`
+	NotifyNtfyToken string `json:"notify_ntfy_token,omitempty"`
+	// NotifyDiscordWebhookURL receives Discord embed notifications.
+	NotifyDiscordWebhookURL string `json:"notify_discord_webhook_url,omitempty"`
 	// NotifyBlockedSpikeThreshold alerts when the edge refuses at least this
 	// many requests within 5 minutes. 0 turns the alert off.
 	NotifyBlockedSpikeThreshold int `json:"notify_blocked_spike_threshold"`

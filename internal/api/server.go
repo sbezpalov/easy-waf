@@ -724,6 +724,8 @@ type settingsAPIJSON struct {
 	// Shadows the embedded field so the stored token is never returned.
 	NotifyTelegramBotToken    string `json:"notify_telegram_bot_token,omitempty"`
 	NotifyTelegramBotTokenSet bool   `json:"notify_telegram_bot_token_set"`
+	NotifyNtfyToken           string `json:"notify_ntfy_token,omitempty"`
+	NotifyNtfyTokenSet        bool   `json:"notify_ntfy_token_set"`
 }
 
 func (s *Server) writeSettingsResponse(w http.ResponseWriter, code int, gs config.GlobalSettings) {
@@ -732,6 +734,7 @@ func (s *Server) writeSettingsResponse(w http.ResponseWriter, code int, gs confi
 		CrowdSecLAPIKeySet: strings.TrimSpace(gs.CrowdSecLAPIKey) != "",
 
 		NotifyTelegramBotTokenSet: strings.TrimSpace(gs.NotifyTelegramBotToken) != "",
+		NotifyNtfyTokenSet:        strings.TrimSpace(gs.NotifyNtfyToken) != "",
 	})
 }
 

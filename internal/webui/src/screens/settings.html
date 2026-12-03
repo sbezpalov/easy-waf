@@ -50,11 +50,11 @@
         </div>
         <div class="panel panel--narrow section-gap">
           <h3>Notifications</h3>
-          <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, or both: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave both empty to keep warnings in the journal only. The URL and token are not written to the log; redirects are not followed.</p>
+          <p class="dash-note dash-note--flush">Sent to a webhook (JSON), a Telegram chat, an ntfy topic, or a Discord webhook: a failed HAProxy apply, a backend server going down or coming back, a spike of blocked requests, and once a day certificates that failed to issue or renew or have fewer than 21 days left. Leave channels empty to keep warnings in the journal only. URLs and tokens are not written to the log; redirects are not followed.</p>
           <div class="form-stack">
             <div class="form-field">
               <label for="notify-webhook-url">Webhook URL</label>
-              <input id="notify-webhook-url" type="url" placeholder="https://ntfy.example/easy-waf" autocapitalize="none" spellcheck="false" aria-describedby="notify-webhook-url-hint settings-msg" />
+              <input id="notify-webhook-url" type="url" placeholder="https://alerts.example/easy-waf" autocapitalize="none" spellcheck="false" aria-describedby="notify-webhook-url-hint settings-msg" />
               <span class="field-hint" id="notify-webhook-url-hint">Endpoint that receives JSON notifications.</span>
             </div>
             <div class="form-field">
@@ -66,6 +66,21 @@
               <label for="notify-telegram-token">Telegram bot token</label>
               <input id="notify-telegram-token" type="password" autocomplete="off" placeholder="123456:ABC... from @BotFather" aria-describedby="notify-telegram-token-hint settings-msg" />
               <span class="field-hint" id="notify-telegram-token-hint">Bot token from @BotFather; it is not written to the log.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-ntfy-url">ntfy topic URL</label>
+              <input id="notify-ntfy-url" type="url" placeholder="https://ntfy.example/easy-waf" autocapitalize="none" spellcheck="false" aria-describedby="notify-ntfy-url-hint settings-msg" />
+              <span class="field-hint" id="notify-ntfy-url-hint">ntfy server and topic URL that receives alerts with severity priority and tags.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-ntfy-token">ntfy access token (optional)</label>
+              <input id="notify-ntfy-token" type="password" autocomplete="off" placeholder="tk_... (optional Bearer token)" aria-describedby="notify-ntfy-token-hint settings-msg" />
+              <span class="field-hint" id="notify-ntfy-token-hint">Optional Bearer token for protected ntfy topics; it is not written to the log.</span>
+            </div>
+            <div class="form-field">
+              <label for="notify-discord-url">Discord webhook URL</label>
+              <input id="notify-discord-url" type="url" placeholder="https://discord.com/api/webhooks/..." autocapitalize="none" spellcheck="false" aria-describedby="notify-discord-url-hint settings-msg" />
+              <span class="field-hint" id="notify-discord-url-hint">Discord channel webhook URL for embed notifications.</span>
             </div>
             <div class="form-field">
               <label for="notify-spike-threshold">Blocked-requests spike alert</label>

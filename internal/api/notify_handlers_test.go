@@ -16,17 +16,24 @@ import (
 
 func TestSettingsResponseHidesTelegramToken(t *testing.T) {
 	const token = "123456789:THIS_IS_A_TEST_TOKEN_NOT_A_SECRET_1234"
-	s := &Server{Eng: engine.New("", nil, config.GlobalSettings{NotifyTelegramChatID: "42", NotifyTelegramBotToken: token})}
+	const ntfyToken = "tk_secret_ntfy_token_for_test"
+	s := &Server{Eng: engine.New("", nil, config.GlobalSettings{
+		NotifyTelegramChatID:   "42",
+		NotifyTelegramBotToken: token,
+		NotifyNtfyURL:          "https://ntfy.example/easy-waf",
+		NotifyNtfyToken:        ntfyToken,
+	})}
 	rec := httptest.NewRecorder()
 	s.getSettings(rec, httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil))
-	if strings.Contains(rec.Body.String(), token) {
+	if strings.Contains(rec.Body.String(), token) || strings.Contains(rec.Body.String(), ntfyToken) {
 		t.Fatal("token leaked in GET /settings")
 	}
 	var got map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["notify_telegram_bot_token_set"] != true || got["notify_telegram_chat_id"] != "42" {
+	if got["notify_telegram_bot_token_set"] != true || got["notify_telegram_chat_id"] != "42" ||
+		got["notify_ntfy_token_set"] != true || got["notify_ntfy_url"] != "https://ntfy.example/easy-waf" {
 		t.Fatalf("settings: %v", got)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/easy-waf/easy-waf/internal/config"
+	"github.com/easy-waf/easy-waf/internal/host/hostspec"
 )
 
 // Notice is one certificate an operator should look at. It carries no secret.
@@ -27,9 +28,14 @@ type Notice struct {
 }
 
 type payload struct {
-	Source       string   `json:"source"`
-	Event        string   `json:"event"`
-	Certificates []Notice `json:"certificates"`
+	Source       string    `json:"source"`
+	Host         string    `json:"host,omitempty"`
+	Time         time.Time `json:"time"`
+	Event        string    `json:"event"`
+	Severity     string    `json:"severity"`
+	Title        string    `json:"title"`
+	Text         string    `json:"text"`
+	Certificates []Notice  `json:"certificates"`
 }
 
 // Notices lists certificates that need attention. An empty slice means nothing to send.
@@ -57,15 +63,21 @@ func PostWebhook(ctx context.Context, rawURL string, notices []Notice) error {
 	if len(notices) == 0 {
 		return config.ValidateNotifyWebhookURL(rawURL)
 	}
+	ev := CertificateEvent(notices)
 	body, err := json.Marshal(payload{
 		Source:       "easy-waf",
-		Event:        "certificate_attention",
+		Host:         hostspec.ReportHostname(),
+		Time:         time.Now().UTC(),
+		Event:        ev.Kind,
+		Severity:     ev.Severity,
+		Title:        ev.Title,
+		Text:         ev.Text,
 		Certificates: notices,
 	})
 	if err != nil {
 		return err
 	}
-	return postJSON(ctx, rawURL, body, "easy-waf-acmed")
+	return postJSONWithLabel(ctx, rawURL, body, "easy-waf-acmed", "webhook")
 }
 
 // newClient refuses redirects and link-local destinations (see dialWebhook).
@@ -79,34 +91,38 @@ func newClient() *http.Client {
 	}
 }
 
-func postJSON(ctx context.Context, rawURL string, body []byte, userAgent string) error {
+func postJSONWithLabel(ctx context.Context, rawURL string, body []byte, userAgent, label string) error {
 	if err := config.ValidateNotifyWebhookURL(rawURL); err != nil {
 		return err
 	}
 	if strings.TrimSpace(rawURL) == "" {
-		return errors.New("webhook url is empty")
+		return fmt.Errorf("%s url is empty", label)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSpace(rawURL), bytes.NewReader(body))
 	if err != nil {
-		return errors.New("webhook url is not usable")
+		return fmt.Errorf("%s url is not usable", label)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
+	return doHTTPRequest(req, label)
+}
+
+func doHTTPRequest(req *http.Request, label string) error {
 	resp, err := newClient().Do(req)
 	if err != nil {
 		if errors.Is(err, errWebhookBlocked) {
-			return errWebhookBlocked
+			return fmt.Errorf("%s destination is not allowed", label)
 		}
 		// The client wraps the redirect refusal with the request URL.
 		if strings.Contains(err.Error(), "webhook redirects are not followed") {
-			return errors.New("webhook redirects are not followed")
+			return fmt.Errorf("%s redirects are not followed", label)
 		}
-		return errors.New("webhook request failed")
+		return fmt.Errorf("%s request failed", label)
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
+		return fmt.Errorf("%s returned HTTP %d", label, resp.StatusCode)
 	}
 	return nil
 }

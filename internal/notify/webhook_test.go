@@ -76,6 +76,9 @@ func TestPostWebhookDeliversJSONAndHidesTheURL(t *testing.T) {
 	if got.Event != "certificate_attention" || len(got.Certificates) != 1 || got.Certificates[0].Domain != "ha.example" {
 		t.Fatalf("%#v", got)
 	}
+	if got.Source != "easy-waf" || got.Severity != SeverityWarning || got.Time.IsZero() || !strings.Contains(got.Title, "1 certificate(s)") || !strings.Contains(got.Text, "ha.example: expires in 3 days") {
+		t.Fatalf("unified envelope fields missing: %#v", got)
+	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

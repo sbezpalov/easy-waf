@@ -50,13 +50,23 @@ func TelegramEnabled(gs config.GlobalSettings) bool {
 	return strings.TrimSpace(gs.NotifyTelegramChatID) != "" && strings.TrimSpace(gs.NotifyTelegramBotToken) != ""
 }
 
-// Enabled reports whether any notification channel is configured.
-func Enabled(gs config.GlobalSettings) bool {
-	return strings.TrimSpace(gs.NotifyWebhookURL) != "" || TelegramEnabled(gs)
+// NtfyEnabled reports whether an ntfy topic URL is configured.
+func NtfyEnabled(gs config.GlobalSettings) bool {
+	return strings.TrimSpace(gs.NotifyNtfyURL) != ""
 }
 
-// Send delivers ev to every configured channel: the webhook gets JSON, Telegram
-// a text message. One failing channel does not stop the other.
+// DiscordEnabled reports whether a Discord webhook URL is configured.
+func DiscordEnabled(gs config.GlobalSettings) bool {
+	return strings.TrimSpace(gs.NotifyDiscordWebhookURL) != ""
+}
+
+// Enabled reports whether any notification channel is configured.
+func Enabled(gs config.GlobalSettings) bool {
+	return strings.TrimSpace(gs.NotifyWebhookURL) != "" || TelegramEnabled(gs) || NtfyEnabled(gs) || DiscordEnabled(gs)
+}
+
+// Send delivers ev to every configured channel: the webhook gets JSON, Telegram,
+// ntfy, and Discord get formatted messages. One failing channel does not stop the others.
 func Send(ctx context.Context, gs config.GlobalSettings, ev Event) error {
 	if !Enabled(gs) {
 		return nil
@@ -66,18 +76,53 @@ func Send(ctx context.Context, gs config.GlobalSettings, ev Event) error {
 	if raw := strings.TrimSpace(gs.NotifyWebhookURL); raw != "" {
 		body, err := json.Marshal(eventPayload{Source: "easy-waf", Host: host, Time: time.Now().UTC(), Event: ev})
 		if err == nil {
-			err = postJSON(ctx, raw, body, "easy-waf")
+			err = postJSONWithLabel(ctx, raw, body, "easy-waf", "webhook")
 		}
 		if err != nil {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, sendNonWebhookChannels(ctx, gs, host, ev)...)
+	return errors.Join(errs...)
+}
+
+// SendCertificateAttention delivers daily certificate attention notices to every
+// configured channel, preserving the legacy certificates webhook payload alongside
+// the unified Event fields.
+func SendCertificateAttention(ctx context.Context, gs config.GlobalSettings, notices []Notice) error {
+	if len(notices) == 0 || !Enabled(gs) {
+		return nil
+	}
+	host := hostspec.ReportHostname()
+	ev := CertificateEvent(notices)
+	var errs []error
+	if raw := strings.TrimSpace(gs.NotifyWebhookURL); raw != "" {
+		if err := PostWebhook(ctx, raw, notices); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	errs = append(errs, sendNonWebhookChannels(ctx, gs, host, ev)...)
+	return errors.Join(errs...)
+}
+
+func sendNonWebhookChannels(ctx context.Context, gs config.GlobalSettings, host string, ev Event) []error {
+	var errs []error
 	if TelegramEnabled(gs) {
 		if err := sendTelegram(ctx, gs, telegramText(host, ev)); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+	if NtfyEnabled(gs) {
+		if err := sendNtfy(ctx, gs, host, ev); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if DiscordEnabled(gs) {
+		if err := sendDiscord(ctx, gs, host, ev); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 // SendTelegram delivers ev to Telegram only, when it is configured.
@@ -165,4 +210,124 @@ func CertificateEvent(notices []Notice) Event {
 		Title:    fmt.Sprintf("%d certificate(s) need attention", len(notices)),
 		Text:     strings.Join(lines, "\n"),
 	}
+}
+
+func sendNtfy(ctx context.Context, gs config.GlobalSettings, host string, ev Event) error {
+	rawURL := strings.TrimSpace(gs.NotifyNtfyURL)
+	if err := config.ValidateNotifyNtfyURL(rawURL); err != nil {
+		return err
+	}
+	token := strings.TrimSpace(gs.NotifyNtfyToken)
+	if token != "" {
+		if err := config.ValidateNotifyNtfyToken(token); err != nil {
+			return errors.New("ntfy token is not valid")
+		}
+	}
+	bodyText := strings.TrimSpace(ev.Text)
+	if bodyText == "" {
+		bodyText = strings.TrimSpace(ev.Title)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, strings.NewReader(bodyText))
+	if err != nil {
+		return errors.New("ntfy url is not usable")
+	}
+	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
+	req.Header.Set("User-Agent", "easy-waf")
+	req.Header.Set("Title", sanitizeHeaderValue(ntfyTitle(host, ev)))
+	priority, tags := ntfyMetadata(ev.Severity)
+	req.Header.Set("Priority", priority)
+	req.Header.Set("Tags", tags)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	return doHTTPRequest(req, "ntfy")
+}
+
+func ntfyTitle(host string, ev Event) string {
+	prefix := "Easy Home WAF"
+	if host != "" {
+		prefix += " (" + host + ")"
+	}
+	if strings.TrimSpace(ev.Title) == "" {
+		return prefix
+	}
+	return prefix + ": " + ev.Title
+}
+
+func sanitizeHeaderValue(s string) string {
+	return strings.Join(strings.Fields(strings.NewReplacer("\r", " ", "\n", " ").Replace(s)), " ")
+}
+
+func ntfyMetadata(severity string) (priority, tags string) {
+	switch severity {
+	case SeverityCritical:
+		return "urgent", "rotating_light"
+	case SeverityWarning:
+		return "high", "warning"
+	default:
+		return "default", "information_source"
+	}
+}
+
+type discordEmbedFooter struct {
+	Text string `json:"text"`
+}
+
+type discordEmbed struct {
+	Title       string              `json:"title,omitempty"`
+	Description string              `json:"description,omitempty"`
+	Color       int                 `json:"color"`
+	Timestamp   string              `json:"timestamp"`
+	Footer      *discordEmbedFooter `json:"footer,omitempty"`
+}
+
+type discordPayload struct {
+	Username string         `json:"username"`
+	Embeds   []discordEmbed `json:"embeds"`
+}
+
+func sendDiscord(ctx context.Context, gs config.GlobalSettings, host string, ev Event) error {
+	rawURL := strings.TrimSpace(gs.NotifyDiscordWebhookURL)
+	if err := config.ValidateNotifyDiscordWebhookURL(rawURL); err != nil {
+		return err
+	}
+	embed := discordEmbed{
+		Title:       truncateRunes(ev.Title, 256),
+		Description: truncateRunes(ev.Text, 4096),
+		Color:       discordColor(ev.Severity),
+		Timestamp:   time.Now().UTC().Format(time.RFC3339),
+	}
+	if host != "" {
+		embed.Footer = &discordEmbedFooter{Text: host}
+	}
+	body, err := json.Marshal(discordPayload{
+		Username: "Easy Home WAF",
+		Embeds:   []discordEmbed{embed},
+	})
+	if err != nil {
+		return err
+	}
+	return postJSONWithLabel(ctx, rawURL, body, "easy-waf", "discord")
+}
+
+func discordColor(severity string) int {
+	switch severity {
+	case SeverityCritical:
+		return 0xDC2626
+	case SeverityWarning:
+		return 0xD97706
+	default:
+		return 0x2563EB
+	}
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes])
 }

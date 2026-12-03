@@ -81,3 +81,105 @@ func TestCertificateEvent(t *testing.T) {
 		t.Fatalf("%+v", ev)
 	}
 }
+
+func TestSendNtfyAndDiscordAndRedaction(t *testing.T) {
+	const ntfySecret = "tk_ntfy_secret_value"
+	const discordSecret = "discord-secret-token"
+	var ntfyHeaders http.Header
+	var ntfyBody string
+	var discordBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/ntfy/easy-waf":
+			ntfyHeaders = r.Header.Clone()
+			ntfyBody = string(b)
+			w.WriteHeader(http.StatusOK)
+		case "/discord/hook":
+			_ = json.Unmarshal(b, &discordBody)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	gs := config.GlobalSettings{
+		NotifyNtfyURL:           srv.URL + "/ntfy/easy-waf",
+		NotifyNtfyToken:         ntfySecret,
+		NotifyDiscordWebhookURL: srv.URL + "/discord/hook?token=" + discordSecret,
+	}
+	if !Enabled(gs) || !NtfyEnabled(gs) || !DiscordEnabled(gs) {
+		t.Fatal("ntfy and discord channels should be enabled")
+	}
+
+	ev := Event{Kind: "apply_failed", Severity: SeverityCritical, Title: "Apply failed\ncheck logs", Text: "HAProxy rejected config"}
+	if err := Send(context.Background(), gs, ev); err != nil {
+		t.Fatal(err)
+	}
+	if ntfyHeaders.Get("Authorization") != "Bearer "+ntfySecret {
+		t.Fatalf("missing ntfy bearer header: %v", ntfyHeaders)
+	}
+	if ntfyHeaders.Get("Priority") != "urgent" || ntfyHeaders.Get("Tags") != "rotating_light" {
+		t.Fatalf("unexpected ntfy priority/tags: %v", ntfyHeaders)
+	}
+	if strings.ContainsAny(ntfyHeaders.Get("Title"), "\r\n") || !strings.Contains(ntfyHeaders.Get("Title"), "Apply failed check logs") {
+		t.Fatalf("unexpected ntfy Title header: %q", ntfyHeaders.Get("Title"))
+	}
+	if ntfyBody != ev.Text {
+		t.Fatalf("ntfy body = %q, want %q", ntfyBody, ev.Text)
+	}
+
+	embeds, ok := discordBody["embeds"].([]any)
+	if !ok || len(embeds) != 1 {
+		t.Fatalf("discord embeds: %v", discordBody)
+	}
+	embed := embeds[0].(map[string]any)
+	if embed["title"] != ev.Title || embed["description"] != ev.Text || int(embed["color"].(float64)) != 0xDC2626 {
+		t.Fatalf("unexpected discord embed: %v", embed)
+	}
+
+	// Ensure errors from unreachable channels never expose URL secrets or ntfy tokens.
+	bad := Send(context.Background(), config.GlobalSettings{
+		NotifyNtfyURL:           srv.URL + "/missing?secret=" + ntfySecret,
+		NotifyNtfyToken:         ntfySecret,
+		NotifyDiscordWebhookURL: srv.URL + "/missing?token=" + discordSecret,
+	}, ev)
+	if bad == nil {
+		t.Fatal("expected error for 404 endpoints")
+	}
+	if strings.Contains(bad.Error(), ntfySecret) || strings.Contains(bad.Error(), discordSecret) {
+		t.Fatalf("secret leaked in error: %v", bad)
+	}
+}
+
+func TestSendCertificateAttentionAllChannels(t *testing.T) {
+	var paths []string
+	var webhookPayload map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path == "/webhook" {
+			b, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(b, &webhookPayload)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	gs := config.GlobalSettings{
+		NotifyWebhookURL:        srv.URL + "/webhook",
+		NotifyNtfyURL:           srv.URL + "/ntfy",
+		NotifyDiscordWebhookURL: srv.URL + "/discord",
+	}
+	notices := []Notice{{Domain: "ha.example", Attention: "expires in 4 days"}}
+	if err := SendCertificateAttention(context.Background(), gs, notices); err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 3 {
+		t.Fatalf("expected 3 channel deliveries, got %v", paths)
+	}
+	if webhookPayload["event"] != "certificate_attention" || webhookPayload["certificates"] == nil || webhookPayload["severity"] != SeverityWarning {
+		t.Fatalf("unexpected certificate webhook payload: %v", webhookPayload)
+	}
+}

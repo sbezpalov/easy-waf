@@ -72,7 +72,7 @@ Renewal starts 30 days before expiry and is silent when it fails, so alert on it
 
 ## Notifications
 
-Settings → Notifications (or `PATCH /api/v1/settings`) sends operational events to a webhook (`notify_webhook_url`), a Telegram chat (`notify_telegram_chat_id` + `notify_telegram_bot_token`), or both. **Send test** (`POST /api/v1/notify/test`) checks the channels.
+Settings → Notifications (or `PATCH /api/v1/settings`) sends operational events to a generic JSON webhook (`notify_webhook_url`), a Telegram chat (`notify_telegram_chat_id` + `notify_telegram_bot_token`), an ntfy topic (`notify_ntfy_url` + optional `notify_ntfy_token`), a Discord webhook (`notify_discord_webhook_url`), or any combination of those channels. **Send test** (`POST /api/v1/notify/test`) checks all configured channels.
 
 | Event | Severity | When |
 |-------|----------|------|
@@ -81,7 +81,7 @@ Settings → Notifications (or `PATCH /api/v1/settings`) sends operational event
 | `blocked_spike` | warning | The frontends reached `notify_blocked_spike_threshold` refusals (`dreq`) over a five-minute observation window. The monitor tracks counter increases per frontend and starts a new window after a stats gap longer than five minutes. The alert can fire once per 30 minutes. Set the threshold to `0` to disable it. |
 | `certificate_attention` | warning | Once a day from `easy-waf-acmed` (see [ACME.md](ACME.md)). |
 
-The webhook gets `{"source":"easy-waf","host":...,"time":...,"event":...,"severity":...,"title":...,"text":...}`; `certificate_attention` keeps its older body `{source, event, certificates}`. Telegram gets `title` and `text` as one message. Backend and spike events come from `easy-waf-api` polling the HAProxy stats socket every 30 s, so they stop while the API is down. Neither the URL nor the token is logged.
+The webhook gets `{"source":"easy-waf","host":...,"time":...,"event":...,"severity":...,"title":...,"text":...}`; `certificate_attention` keeps its backward-compatible `certificates` array alongside those unified fields. Telegram gets `title` and `text` as one message, ntfy receives `text` with `Title`/`Priority`/`Tags` headers (plus optional `Authorization: Bearer` token), and Discord receives a severity-colored embed. Backend and spike events come from `easy-waf-api` polling the HAProxy stats socket every 30 s, so they stop while the API is down. URLs and tokens are never logged.
 
 ## Metrics reference
 
