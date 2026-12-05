@@ -52,6 +52,18 @@ func TestOpenAPICoversAllMountedRoutes(t *testing.T) {
 		}
 	}
 
+	specText := string(specBytes)
+	for _, forbidden := range []string{"X-Step-Up-Token", "stepUpHeader"} {
+		if strings.Contains(specText, forbidden) {
+			t.Errorf("docs/openapi.yaml still contains removed %q security scheme", forbidden)
+		}
+	}
+	for _, required := range []string{"X-Requested-With", "SettingsResponse", "notify_webhook_url_set"} {
+		if !strings.Contains(specText, required) {
+			t.Errorf("docs/openapi.yaml missing required %q contract documentation", required)
+		}
+	}
+
 	jwtSecret := []byte("test-openapi-jwt-secret-key-012345")
 	t.Setenv("EASY_WAF_MCP_API_TOKEN", "openapi-contract-test-mcp-token-0123456789abcdef")
 	srv := &Server{

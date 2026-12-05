@@ -4,8 +4,11 @@ info:
   version: 1.6.1
   description: >
     Control-plane REST API, health/metrics endpoints, and MCP OAuth/diagnostics routes
-    exposed on the Easy Home WAF management listener. Generated routes are contract-tested
-    against internal/api/server.go via internal/api/openapi_test.go.
+    exposed on the Easy Home WAF management listener. State-changing /api/v1/ requests
+    require the X-Requested-With: XMLHttpRequest CSRF header unless using explicit non-browser
+    automation exceptions, and privileged operations require a step-up confirmed JWT from
+    POST /api/v1/auth/confirm. Generated routes are contract-tested against
+    internal/api/server.go via internal/api/openapi_test.go.
 servers:
   - url: https://{host}:8443
     description: Management HTTPS listener
@@ -13,17 +16,24 @@ servers:
       host:
         default: 127.0.0.1
 components:
+  parameters:
+    csrfHeader:
+      in: header
+      name: X-Requested-With
+      required: true
+      description: Mandatory CSRF guard header on state-changing /api/v1/ requests (value XMLHttpRequest).
+      schema:
+        type: string
+        const: XMLHttpRequest
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Management session JWT returned by POST /api/v1/auth/login.
-    stepUpHeader:
-      type: apiKey
-      in: header
-      name: X-Step-Up-Token
-      description: Fresh password-confirmation token returned by POST /api/v1/auth/confirm.
+      description: >
+        Management session JWT returned by POST /api/v1/auth/login. Operations that require
+        step-up confirmation verify the confirmed claim inside a replacement JWT issued by
+        POST /api/v1/auth/confirm (never a separate header).
     mcpBearerAuth:
       type: http
       scheme: bearer
@@ -86,6 +96,18 @@ components:
           type: array
           items:
             type: string
+        rate_limit_rps_override:
+          type: integer
+        rate_limit_burst_override:
+          type: integer
+        max_body_bytes_override:
+          type: integer
+        block_multipart_override:
+          type: boolean
+        multipart_allowed_paths:
+          type: array
+          items:
+            type: string
         monitor_only:
           type: boolean
         normalize_uri:
@@ -113,6 +135,13 @@ components:
           type: string
         backend_tls_server_name:
           type: string
+        backend_servers:
+          type: array
+          items:
+            type: object
+        backend_balance:
+          type: string
+          enum: ['', roundrobin, leastconn, source]
         backend_h2:
           type: boolean
         compression_enabled:
@@ -121,10 +150,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomHeader'
+        forward_auth_url:
+          type: string
+        forward_auth_bypass_cidrs:
+          type: array
+          items:
+            type: string
         websocket:
           type: boolean
+        health_path:
+          type: string
+        path_prefix:
+          type: string
+        restricted_paths:
+          type: array
+          items:
+            type: object
+        path_policy:
+          type: object
+        policy_rules:
+          type: array
+          items:
+            type: object
         maintenance:
           type: boolean
+        maintenance_bypass_cidrs:
+          type: array
+          items:
+            type: string
         listen_mode:
           type: string
           enum: [https_only, http_only, http_and_https, redirect_to_https]
@@ -136,6 +189,21 @@ components:
           type: boolean
         security:
           $ref: '#/components/schemas/ApplicationSecurity'
+    SettingsResponse:
+      type: object
+      description: >
+        Global settings with write-only credentials and webhook URLs masked via *_set booleans.
+      properties:
+        crowdsec_lapi_key_set:
+          type: boolean
+        notify_webhook_url_set:
+          type: boolean
+        notify_telegram_bot_token_set:
+          type: boolean
+        notify_ntfy_token_set:
+          type: boolean
+        notify_discord_webhook_url_set:
+          type: boolean
     ConfigBundle:
       type: object
       required: [schema_version, settings, applications]
@@ -244,8 +312,8 @@ paths:
       tags: [MCP OAuth]
       summary: Start OAuth PKCE authorization request
       responses:
-        '200':
-          description: Authorization prompt
+        '303':
+          description: Redirect to panel consent screen
   /oauth/token:
     post:
       tags: [MCP OAuth]
@@ -414,8 +482,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: Logged out
+        '200':
+          description: Session revoked
   /api/v1/auth/change-password:
     post:
       tags: [Auth]
@@ -449,7 +517,6 @@ paths:
       summary: Generate TOTP secret and provisioning URI
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: TOTP setup secret
@@ -459,9 +526,8 @@ paths:
       summary: Disable TOTP MFA
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '200':
+        '204':
           description: TOTP disabled
   /api/v1/status:
     get:
@@ -524,7 +590,6 @@ paths:
       summary: Update MCP OAuth grant lifetime
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Updated
@@ -533,7 +598,6 @@ paths:
       summary: Revoke MCP OAuth grant
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Revoked
@@ -543,7 +607,6 @@ paths:
       summary: Approve pending MCP OAuth authorization request
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Approved
@@ -554,8 +617,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: Denied
+        '200':
+          description: Redirect target with access_denied error
   /api/v1/system/services:
     get:
       tags: [Status]
@@ -597,7 +660,6 @@ paths:
       summary: Create or update a published application and auto-apply HAProxy
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       requestBody:
         required: true
         content:
@@ -627,7 +689,6 @@ paths:
       summary: Delete application and auto-apply HAProxy
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -658,7 +719,6 @@ paths:
       summary: Toggle application 503 maintenance mode
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated application
@@ -682,7 +742,6 @@ paths:
       summary: Replace per-application security configuration
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated application security config
@@ -691,7 +750,6 @@ paths:
       summary: Partially update per-application security configuration
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated application security config
@@ -707,7 +765,6 @@ paths:
       summary: Apply a named security mode preset to an application
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated application security config
@@ -734,7 +791,6 @@ paths:
       summary: Create or update TLS certificate record
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Saved certificate
@@ -750,7 +806,6 @@ paths:
       summary: Delete TLS certificate
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -766,10 +821,9 @@ paths:
       summary: Queue ACME issuance or renewal for a certificate
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '202':
-          description: Queued for ACME worker
+        '200':
+          description: Certificate queued for ACME worker
   /api/v1/revisions:
     get:
       tags: [Revisions]
@@ -791,7 +845,6 @@ paths:
       summary: Roll back HAProxy artifacts to a saved revision
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Rollback applied
@@ -801,7 +854,6 @@ paths:
       summary: Render, validate, promote, and reload HAProxy configuration
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Apply result
@@ -824,7 +876,6 @@ paths:
       summary: Validate (dry-run by default) or apply a declarative config JSON bundle
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       parameters:
         - in: query
           name: dry_run
@@ -867,7 +918,6 @@ paths:
       summary: Add a manual CrowdSec decision
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Decision created
@@ -883,9 +933,8 @@ paths:
       summary: Delete a CrowdSec decision
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '200':
+        '204':
           description: Decision removed
   /api/v1/integrations/fail2ban:
     get:
@@ -917,7 +966,6 @@ paths:
       summary: Unban an IP from a Fail2Ban jail
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: IP unbanned
@@ -930,61 +978,64 @@ paths:
       responses:
         '200':
           description: Global settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
     put:
       tags: [Settings]
       summary: Method disabled (use PATCH /api/v1/settings)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '405':
           description: Method not allowed
     patch:
       tags: [Settings]
-      summary: Merge partial update into global settings
+      summary: Merge partial update into global settings (step-up confirmed JWT required)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated global settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
   /api/v1/settings/management-tls:
     put:
       tags: [Settings]
-      summary: Replace management HTTPS certificate and private key PEM
+      summary: Replace management HTTPS certificate and private key PEM (step-up confirmed JWT required)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: TLS certificate replaced
   /api/v1/settings/management-identity:
     get:
       tags: [Settings]
-      summary: Read OAuth management issuer/domain identity
+      summary: Read HTTPS management TLS certificate DNS identity
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Identity configuration
+          description: Management TLS DNS identity and certificate fingerprint
     put:
       tags: [Settings]
-      summary: Set OAuth management issuer/domain identity
+      summary: Set HTTPS management TLS certificate DNS identity (X-Identity-SHA256 optimistic concurrency)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
-          description: Identity saved
+          description: Management TLS DNS identity saved
     delete:
       tags: [Settings]
-      summary: Clear custom OAuth management identity
+      summary: Remove HTTPS management TLS certificate DNS identity (X-Identity-SHA256 optimistic concurrency)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
-          description: Identity cleared
+          description: Management TLS DNS identity removed
   /api/v1/notify/test:
     post:
       tags: [Settings]
@@ -1008,7 +1059,6 @@ paths:
       summary: Create or update local IP blacklist entry
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Saved IPBL entry
@@ -1024,7 +1074,6 @@ paths:
       summary: Delete local IP blacklist entry
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -1042,7 +1091,6 @@ paths:
       summary: Create or update external IPBL feed source
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Saved IPBL source
@@ -1058,7 +1106,6 @@ paths:
       summary: Delete external IPBL feed source
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -1068,7 +1115,6 @@ paths:
       summary: Fetch external IPBL feeds and update HAProxy maps
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Sync result
@@ -1086,7 +1132,6 @@ paths:
       summary: Create or update local IP allowlist entry
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Saved IPWL entry
@@ -1102,7 +1147,6 @@ paths:
       summary: Delete local IP allowlist entry
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -1147,7 +1191,6 @@ paths:
       summary: Add blocked User-Agent substring pattern
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Created User-Agent rule
@@ -1163,7 +1206,6 @@ paths:
       summary: Delete blocked User-Agent rule
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -1200,7 +1242,6 @@ paths:
       summary: Reload GeoIP database or clear lookup cache
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Reloaded
@@ -1210,7 +1251,6 @@ paths:
       summary: Upload a MaxMind Country MMDB database
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: MMDB installed
@@ -1255,9 +1295,8 @@ paths:
       summary: Create panel account
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '200':
+        '201':
           description: Created panel user
   /api/v1/panel-users/{username}:
     parameters:
@@ -1271,7 +1310,6 @@ paths:
       summary: Update panel user role or active state
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated panel user
@@ -1280,7 +1318,6 @@ paths:
       summary: Delete panel user
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: Deleted
@@ -1296,7 +1333,6 @@ paths:
       summary: Reset password for a panel user
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Temporary password issued
@@ -1312,7 +1348,6 @@ paths:
       summary: Clear TOTP factor for a panel user
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '204':
           description: TOTP reset
@@ -1322,7 +1357,6 @@ paths:
       summary: Generate redacted diagnostic support archive
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Tarball stream
@@ -1341,7 +1375,6 @@ paths:
       summary: Deprecated direct netplan write (returns 410 Gone)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '410':
           description: Use apply and commit
@@ -1351,7 +1384,6 @@ paths:
       summary: Apply netplan config with timed rollback
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Pending confirmation token
@@ -1361,7 +1393,6 @@ paths:
       summary: Confirm pending netplan apply
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Committed
@@ -1379,7 +1410,6 @@ paths:
       summary: Set appliance hostname
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated hostname
@@ -1397,7 +1427,6 @@ paths:
       summary: Set appliance timezone
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated timezone
@@ -1416,7 +1445,6 @@ paths:
       summary: Deprecated direct firewall write (returns 410 Gone)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '410':
           description: Use apply-rollback and commit
@@ -1426,7 +1454,6 @@ paths:
       summary: Deprecated direct firewall apply (returns 410 Gone)
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '410':
           description: Use apply-rollback and commit
@@ -1436,7 +1463,6 @@ paths:
       summary: Apply nftables ruleset with automatic rollback
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Pending confirmation token
@@ -1446,7 +1472,6 @@ paths:
       summary: Confirm pending nftables apply
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Committed
@@ -1456,7 +1481,6 @@ paths:
       summary: Toggle RFC1918 TCP 10050 Zabbix agent firewall rule
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated preference and firewall token
@@ -1495,7 +1519,6 @@ paths:
       summary: Execute allowlisted lifecycle action on a systemd unit
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Service action completed
@@ -1532,7 +1555,6 @@ paths:
       summary: Run apt update
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Updated package index
@@ -1542,7 +1564,6 @@ paths:
       summary: Stream apt update progress as NDJSON
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: NDJSON stream
@@ -1552,7 +1573,6 @@ paths:
       summary: Run apt upgrade
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Upgrade result
@@ -1562,7 +1582,6 @@ paths:
       summary: Stream apt upgrade progress as NDJSON
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: NDJSON stream
@@ -1608,7 +1627,6 @@ paths:
       summary: Stream apt autoremove progress as NDJSON
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: NDJSON stream
@@ -1618,7 +1636,6 @@ paths:
       summary: Run apt clean
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: Cache cleaned
@@ -1637,9 +1654,8 @@ paths:
       summary: Reboot appliance host
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '202':
+        '200':
           description: Reboot scheduled
   /api/v1/host/power/shutdown:
     post:
@@ -1647,9 +1663,8 @@ paths:
       summary: Power off appliance host
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '202':
+        '200':
           description: Shutdown scheduled
   /api/v1/host/users:
     get:
@@ -1665,9 +1680,8 @@ paths:
       summary: Create local OS account
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '200':
+        '201':
           description: Created user
   /api/v1/host/users/{name}:
     parameters:
@@ -1681,9 +1695,8 @@ paths:
       summary: Delete local OS account
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
-        '204':
+        '200':
           description: Deleted
   /api/v1/host/users/{name}/ssh-keys:
     parameters:
@@ -1697,7 +1710,6 @@ paths:
       summary: Replace authorized SSH keys for local OS account
       security:
         - bearerAuth: []
-        - stepUpHeader: []
       responses:
         '200':
           description: SSH keys updated
