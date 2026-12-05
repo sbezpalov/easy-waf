@@ -80,7 +80,7 @@ func (c *Client) Ping(ctx context.Context) Status {
 		return Status{Reachable: false, LastMessage: err.Error()}
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		return Status{Reachable: false, LastMessage: "lapi redirect refused"}
 	}

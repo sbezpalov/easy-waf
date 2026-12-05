@@ -105,12 +105,24 @@ func validateCertificateDNS(stateDir string, c config.Certificate) error {
 	if err := config.ValidateAbsoluteConfigFilePath("dns_credentials_env_file", p, false); err != nil {
 		return err
 	}
+	if isForbiddenDNSEnvPath(p) {
+		return fmt.Errorf("dns_credentials_env_file must not reference appliance secret files")
+	}
 	for _, dir := range []string{"/etc/easy-waf", pathpkg.Join(stateDir, "secrets")} {
 		if config.TargetPathWithin(p, dir) {
 			return nil
 		}
 	}
 	return fmt.Errorf("dns_credentials_env_file must be under /etc/easy-waf/ or %s/", pathpkg.Join(stateDir, "secrets"))
+}
+
+func isForbiddenDNSEnvPath(p string) bool {
+	cleaned := pathpkg.Clean(strings.ReplaceAll(p, "\\", "/"))
+	if cleaned == "/etc/easy-waf/easy-waf.env" {
+		return true
+	}
+	base := strings.ToLower(pathpkg.Base(cleaned))
+	return strings.HasSuffix(base, ".secret")
 }
 
 // normalizeDNSProvider stores the provider name the way acmed matches it.

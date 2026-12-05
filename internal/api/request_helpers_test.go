@@ -35,6 +35,9 @@ func TestValidateCertificateDNS(t *testing.T) {
 		{"outside", "", "/etc/shadow", false},
 		{"prefix lookalike", "", "/etc/easy-waf-other/x.env", false},
 		{"state dir outside secrets", "", "/var/lib/easy-waf/haproxy/haproxy.cfg", false},
+		{"appliance main env", "", "/etc/easy-waf/easy-waf.env", false},
+		{"jwt secret file", "", "/var/lib/easy-waf/secrets/jwt.secret", false},
+		{"enrollment secret file", "", "/var/lib/easy-waf/secrets/enrollment.secret", false},
 		{"control char", "", "/etc/easy-waf/a\nb.env", false},
 	}
 	for _, tc := range cases {

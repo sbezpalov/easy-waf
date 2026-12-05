@@ -43,16 +43,46 @@ func TestValidateWebhookURL(t *testing.T) {
 	}
 }
 
+func allowTestLoopback(t *testing.T) {
+	t.Helper()
+	orig := allowLoopbackForTest
+	allowLoopbackForTest = true
+	t.Cleanup(func() { allowLoopbackForTest = orig })
+}
+
 func TestWebhookIPBlocked(t *testing.T) {
-	if !webhookIPBlocked(netip.MustParseAddr("169.254.169.254")) {
-		t.Fatal("metadata address allowed")
+	for _, blocked := range []string{
+		"169.254.169.254",
+		"127.0.0.1",
+		"::1",
+		"::ffff:127.0.0.1",
+		"fe80::1",
+		"fd00:ec2::254",
+	} {
+		if !webhookIPBlocked(netip.MustParseAddr(blocked)) {
+			t.Fatalf("expected %s to be blocked", blocked)
+		}
 	}
-	if webhookIPBlocked(netip.MustParseAddr("127.0.0.1")) || webhookIPBlocked(netip.MustParseAddr("192.168.1.10")) {
-		t.Fatal("loopback or LAN address blocked")
+	if webhookIPBlocked(netip.MustParseAddr("192.168.1.10")) {
+		t.Fatal("LAN address blocked")
+	}
+
+	tr, ok := newClient().Transport.(*http.Transport)
+	if !ok || !tr.DisableKeepAlives {
+		t.Fatal("expected DisableKeepAlives=true on webhook transport")
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if err := PostWebhook(context.Background(), srv.URL, []Notice{{Domain: "ha.example", Attention: "expired"}}); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("expected loopback webhook to be refused by default, got %v", err)
 	}
 }
 
 func TestPostWebhookDeliversJSONAndHidesTheURL(t *testing.T) {
+	allowTestLoopback(t)
 	const secret = "super-secret-marker"
 	var got payload
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +126,7 @@ func TestPostWebhookDeliversJSONAndHidesTheURL(t *testing.T) {
 }
 
 func TestPostWebhookDoesNotFollowRedirects(t *testing.T) {
+	allowTestLoopback(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://169.254.169.254/latest", http.StatusFound)
 	}))

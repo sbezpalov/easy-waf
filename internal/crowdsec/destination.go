@@ -251,7 +251,10 @@ func (c *Client) httpClient() *http.Client {
 	origin, err := c.resolvedOrigin()
 	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
-		Proxy: nil,
+		Proxy:                 nil,
+		DisableKeepAlives:     true,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ResponseHeaderTimeout: 8 * time.Second,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			if err != nil {
 				return nil, redactErr(err)

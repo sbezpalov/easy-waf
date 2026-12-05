@@ -38,9 +38,24 @@ func TestNotifyNtfyAndDiscordSettingsPatch(t *testing.T) {
 		`{"notify_discord_webhook_url":"ftp://discord.com/hook"}`,
 		`{"notify_ntfy_token":"bad\ntoken"}`,
 		`{"notify_ntfy_token":"` + strings.Repeat("x", 513) + `"}`,
+		`{"notify_discord_webhook_url":"http://discord.com/api/webhooks/123/abc"}`,
+		`{"notify_discord_webhook_url":"https://evil.example/api/webhooks/123/abc"}`,
+		`{"notify_discord_webhook_url":"https://discord.com/not-webhooks/123/abc"}`,
+		`{"notify_discord_webhook_url":"https://user:pass@discord.com/api/webhooks/123/abc"}`,
+		`{"notify_discord_webhook_url":"https://discord.com/api/webhooks/123"}`,
 	} {
 		if _, err := ApplySettingsJSONPatch(gs, []byte(bad)); err == nil {
 			t.Errorf("accepted invalid patch: %s", bad)
+		}
+	}
+
+	for _, good := range []string{
+		"https://discord.com/api/webhooks/123/abc",
+		"https://discordapp.com/api/webhooks/123/abc",
+		"https://canary.discord.com/api/webhooks/123/abc",
+	} {
+		if err := ValidateNotifyDiscordWebhookURL(good); err != nil {
+			t.Errorf("rejected valid Discord webhook %q: %v", good, err)
 		}
 	}
 }

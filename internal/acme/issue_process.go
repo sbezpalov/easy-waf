@@ -141,17 +141,71 @@ func IssueInProcess(ctx context.Context, executable string, request IssueRequest
 		PrivateKey: r.PrivateKey, Certificate: r.Certificate, IssuerCertificate: r.IssuerCertificate, CSR: r.CSR}, nil
 }
 
+var childAllowedEnvKeys = map[string]struct{}{
+	"PATH":          {},
+	"HOME":          {},
+	"USER":          {},
+	"LOGNAME":       {},
+	"TMPDIR":        {},
+	"TEMP":          {},
+	"TMP":           {},
+	"TZ":            {},
+	"LANG":          {},
+	"SSL_CERT_FILE": {},
+	"SSL_CERT_DIR":  {},
+	"HTTP_PROXY":    {},
+	"HTTPS_PROXY":   {},
+	"NO_PROXY":      {},
+	"ALL_PROXY":     {},
+	"SYSTEMROOT":    {},
+	"WINDIR":        {},
+	"COMSPEC":       {},
+	"USERPROFILE":   {},
+	"LOCALAPPDATA":  {},
+	"APPDATA":       {},
+	"PROGRAMDATA":   {},
+}
+
+var childAllowedEnvPrefixes = []string{
+	"LC_",
+	"LEGO_",
+	"AWS_",
+	"CLOUDFLARE_",
+	"CF_",
+	"CLOUDNS_",
+	"WEBHOOK_",
+	"HTTPRES_",
+	"EASY_WAF_ACME_PROCESS_TEST",
+	"EASY_WAF_ACME_TEST_",
+}
+
+func isAllowedChildEnvKey(key string) bool {
+	upper := strings.ToUpper(strings.TrimSpace(key))
+	if upper == "" {
+		return false
+	}
+	if _, ok := childAllowedEnvKeys[upper]; ok {
+		return true
+	}
+	for _, prefix := range childAllowedEnvPrefixes {
+		if strings.HasPrefix(upper, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func issueChildEnvironment(parent []string) []string {
 	env := make([]string, 0, len(parent))
 	for _, entry := range parent {
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.EqualFold(key, "DATABASE_URL") || strings.EqualFold(key, "EASY_WAF_JWT_SECRET") || strings.EqualFold(key, "EASY_WAF_ADMIN_TOKEN") {
+		if !isAllowedChildEnvKey(key) {
 			continue
 		}
 		env = append(env, entry)
 	}
-	// In particular, an older acmed binary that ignores the private argument
-	// must fail its required-DSN check, not start another database worker.
+	// Using a strict allowlist strips DATABASE_URL, JWT/admin/MCP/metrics tokens,
+	// and other control-plane credentials even as new secrets are added.
 	return env
 }
 

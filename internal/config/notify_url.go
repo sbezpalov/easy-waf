@@ -44,9 +44,32 @@ func ValidateNotifyNtfyURL(raw string) error {
 	return validateNotifyHTTPURL("notify_ntfy_url", raw)
 }
 
-// ValidateNotifyDiscordWebhookURL accepts an empty value (Discord off) or an absolute http(s) webhook URL.
+// ValidateNotifyDiscordWebhookURL accepts an empty value (Discord off) or an
+// https Discord webhook URL (https://<sub.>discord.com/api/webhooks/<id>/<token>).
 func ValidateNotifyDiscordWebhookURL(raw string) error {
-	return validateNotifyHTTPURL("notify_discord_webhook_url", raw)
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Host == "" {
+		return errors.New("notify_discord_webhook_url must be an https Discord webhook URL")
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "discord.com" && host != "discordapp.com" &&
+		!strings.HasSuffix(host, ".discord.com") && !strings.HasSuffix(host, ".discordapp.com") {
+		return errors.New("notify_discord_webhook_url must target discord.com or discordapp.com")
+	}
+	const prefix = "/api/webhooks/"
+	if !strings.HasPrefix(u.Path, prefix) {
+		return errors.New("notify_discord_webhook_url path must start with /api/webhooks/")
+	}
+	rest := strings.TrimPrefix(u.Path, prefix)
+	parts := strings.Split(rest, "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return errors.New("notify_discord_webhook_url must include webhook id and token in /api/webhooks/<id>/<token>")
+	}
+	return nil
 }
 
 // ValidateNotifyNtfyToken rejects control characters and oversized tokens that cannot fit safely in HTTP headers.

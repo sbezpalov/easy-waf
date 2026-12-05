@@ -56,9 +56,9 @@ func Notices(certs []config.Certificate, now time.Time) []Notice {
 }
 
 // PostWebhook delivers certificate notices. Errors never include the URL: it
-// may carry a token. Redirects are not followed. Link-local addresses,
-// including cloud metadata, are refused. Loopback and private addresses are
-// allowed so a webhook on the appliance or the LAN works.
+// may carry a token. Redirects are not followed. Loopback and link-local
+// addresses (including IPv4 and IPv6 cloud metadata) are refused, while private
+// LAN addresses are allowed so a webhook on the LAN works.
 func PostWebhook(ctx context.Context, rawURL string, notices []Notice) error {
 	if len(notices) == 0 {
 		return config.ValidateNotifyWebhookURL(rawURL)
@@ -80,14 +80,19 @@ func PostWebhook(ctx context.Context, rawURL string, notices []Notice) error {
 	return postJSONWithLabel(ctx, rawURL, body, "easy-waf-acmed", "webhook")
 }
 
-// newClient refuses redirects and link-local destinations (see dialWebhook).
+// newClient refuses redirects, loopback, and cloud metadata destinations (see dialWebhook).
 func newClient() *http.Client {
 	return &http.Client{
 		Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return errors.New("webhook redirects are not followed")
 		},
-		Transport: &http.Transport{DialContext: dialWebhook},
+		Transport: &http.Transport{
+			DialContext:           dialWebhook,
+			DisableKeepAlives:     true,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ResponseHeaderTimeout: 10 * time.Second,
+		},
 	}
 }
 
@@ -129,6 +134,11 @@ func doHTTPRequest(req *http.Request, label string) error {
 
 var errWebhookBlocked = errors.New("webhook destination is not allowed")
 
+var (
+	awsIPv6IMDS          = netip.MustParseAddr("fd00:ec2::254")
+	allowLoopbackForTest bool
+)
+
 func dialWebhook(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -143,8 +153,21 @@ func dialWebhook(ctx context.Context, network, addr string) (net.Conn, error) {
 			return nil, errWebhookBlocked
 		}
 	}
-	var d net.Dialer
-	return d.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
+	var (
+		d       net.Dialer
+		lastErr error
+	)
+	for _, ip := range ips {
+		conn, dialErr := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if dialErr == nil {
+			return conn, nil
+		}
+		lastErr = dialErr
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, errWebhookBlocked
 }
 
 func webhookIPBlocked(ip netip.Addr) bool {
@@ -154,5 +177,14 @@ func webhookIPBlocked(ip netip.Addr) bool {
 	if ip.Is4In6() {
 		ip = ip.Unmap()
 	}
-	return ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast()
+	if ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return true
+	}
+	if ip == awsIPv6IMDS {
+		return true
+	}
+	if !allowLoopbackForTest && ip.IsLoopback() {
+		return true
+	}
+	return false
 }

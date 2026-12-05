@@ -277,3 +277,21 @@ func TestAddDecision_InvalidIP(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestClientTransportDisablesKeepAlivesAndPingBoundsBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, strings.Repeat("x", 128<<10))
+	}))
+	defer srv.Close()
+
+	c := testClient(t, srv, "fixture-key")
+	tr, ok := c.httpClient().Transport.(*http.Transport)
+	if !ok || !tr.DisableKeepAlives {
+		t.Fatal("expected DisableKeepAlives=true on LAPI transport")
+	}
+	st := c.Ping(t.Context())
+	if !st.Reachable || st.LastMessage != "http 401" {
+		t.Fatalf("unexpected Ping status: %+v", st)
+	}
+}

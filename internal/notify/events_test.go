@@ -10,25 +10,40 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/easy-waf/easy-waf/internal/config"
 )
 
+func allowTestDiscordURL(t *testing.T) {
+	t.Helper()
+	orig := validateDiscordWebhookURL
+	validateDiscordWebhookURL = config.ValidateNotifyWebhookURL
+	t.Cleanup(func() { validateDiscordWebhookURL = orig })
+}
+
 const testToken = "123456789:THIS_IS_A_TEST_TOKEN_NOT_A_SECRET_1234"
 
 func TestSendWebhookAndTelegram(t *testing.T) {
+	allowTestLoopback(t)
+	var mu sync.Mutex
 	var hook map[string]any
 	var tgPath string
 	var tg map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		if r.URL.Path == "/hook" {
+			mu.Lock()
 			_ = json.Unmarshal(b, &hook)
+			mu.Unlock()
 			return
 		}
+		mu.Lock()
 		tgPath = r.URL.Path
 		_ = json.Unmarshal(b, &tg)
+		mu.Unlock()
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	defer srv.Close()
@@ -56,6 +71,7 @@ func TestSendWebhookAndTelegram(t *testing.T) {
 }
 
 func TestTelegramErrorHidesToken(t *testing.T) {
+	allowTestLoopback(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"ok":false,"description":"Bad Request: chat not found for ` + testToken + `"}`))
@@ -83,8 +99,11 @@ func TestCertificateEvent(t *testing.T) {
 }
 
 func TestSendNtfyAndDiscordAndRedaction(t *testing.T) {
+	allowTestLoopback(t)
+	allowTestDiscordURL(t)
 	const ntfySecret = "tk_ntfy_secret_value"
 	const discordSecret = "discord-secret-token"
+	var mu sync.Mutex
 	var ntfyHeaders http.Header
 	var ntfyBody string
 	var discordBody map[string]any
@@ -93,11 +112,15 @@ func TestSendNtfyAndDiscordAndRedaction(t *testing.T) {
 		b, _ := io.ReadAll(r.Body)
 		switch r.URL.Path {
 		case "/ntfy/easy-waf":
+			mu.Lock()
 			ntfyHeaders = r.Header.Clone()
 			ntfyBody = string(b)
+			mu.Unlock()
 			w.WriteHeader(http.StatusOK)
 		case "/discord/hook":
+			mu.Lock()
 			_ = json.Unmarshal(b, &discordBody)
+			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -155,14 +178,22 @@ func TestSendNtfyAndDiscordAndRedaction(t *testing.T) {
 }
 
 func TestSendCertificateAttentionAllChannels(t *testing.T) {
+	allowTestLoopback(t)
+	allowTestDiscordURL(t)
+	var mu sync.Mutex
 	var paths []string
 	var webhookPayload map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []byte
+		if r.URL.Path == "/webhook" {
+			body, _ = io.ReadAll(r.Body)
+		}
+		mu.Lock()
 		paths = append(paths, r.URL.Path)
 		if r.URL.Path == "/webhook" {
-			b, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(b, &webhookPayload)
+			_ = json.Unmarshal(body, &webhookPayload)
 		}
+		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -181,5 +212,42 @@ func TestSendCertificateAttentionAllChannels(t *testing.T) {
 	}
 	if webhookPayload["event"] != "certificate_attention" || webhookPayload["certificates"] == nil || webhookPayload["severity"] != SeverityWarning {
 		t.Fatalf("unexpected certificate webhook payload: %v", webhookPayload)
+	}
+}
+
+func TestSendConcurrentDoesNotBlockFastChannel(t *testing.T) {
+	allowTestLoopback(t)
+	ntfyDone := make(chan struct{})
+	releaseSlow := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/slow":
+			select {
+			case <-r.Context().Done():
+			case <-releaseSlow:
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/fast":
+			close(ntfyDone)
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer srv.Close()
+	defer close(releaseSlow)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	gs := config.GlobalSettings{
+		NotifyWebhookURL: srv.URL + "/slow",
+		NotifyNtfyURL:    srv.URL + "/fast",
+	}
+	err := Send(ctx, gs, Event{Kind: "apply_failed", Severity: SeverityWarning, Title: "test"})
+	if err == nil {
+		t.Fatal("expected error from canceled slow webhook")
+	}
+	select {
+	case <-ntfyDone:
+	default:
+		t.Fatal("fast ntfy channel was starved by slow webhook")
 	}
 }

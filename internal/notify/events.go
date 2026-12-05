@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/easy-waf/easy-waf/internal/config"
@@ -40,8 +41,13 @@ type eventPayload struct {
 	Event
 }
 
-// telegramAPI is replaced in tests.
-var telegramAPI = "https://api.telegram.org"
+// telegramAPI and validateDiscordWebhookURL are overridden in tests.
+var (
+	telegramAPI               = "https://api.telegram.org"
+	validateDiscordWebhookURL = config.ValidateNotifyDiscordWebhookURL
+)
+
+const perChannelNotifyTimeout = 10 * time.Second
 
 const telegramMaxText = 4000
 
@@ -66,24 +72,25 @@ func Enabled(gs config.GlobalSettings) bool {
 }
 
 // Send delivers ev to every configured channel: the webhook gets JSON, Telegram,
-// ntfy, and Discord get formatted messages. One failing channel does not stop the others.
+// ntfy, and Discord get formatted messages. Channels run concurrently with bounded
+// per-channel timeouts so one hanging destination cannot starve others.
 func Send(ctx context.Context, gs config.GlobalSettings, ev Event) error {
 	if !Enabled(gs) {
 		return nil
 	}
 	host := hostspec.ReportHostname()
-	var errs []error
+	var tasks []func(context.Context) error
 	if raw := strings.TrimSpace(gs.NotifyWebhookURL); raw != "" {
-		body, err := json.Marshal(eventPayload{Source: "easy-waf", Host: host, Time: time.Now().UTC(), Event: ev})
-		if err == nil {
-			err = postJSONWithLabel(ctx, raw, body, "easy-waf", "webhook")
-		}
-		if err != nil {
-			errs = append(errs, err)
-		}
+		tasks = append(tasks, func(cctx context.Context) error {
+			body, err := json.Marshal(eventPayload{Source: "easy-waf", Host: host, Time: time.Now().UTC(), Event: ev})
+			if err != nil {
+				return err
+			}
+			return postJSONWithLabel(cctx, raw, body, "easy-waf", "webhook")
+		})
 	}
-	errs = append(errs, sendNonWebhookChannels(ctx, gs, host, ev)...)
-	return errors.Join(errs...)
+	tasks = appendNonWebhookTasks(tasks, gs, host, ev)
+	return runChannelDeliveries(ctx, tasks)
 }
 
 // SendCertificateAttention delivers daily certificate attention notices to every
@@ -95,34 +102,52 @@ func SendCertificateAttention(ctx context.Context, gs config.GlobalSettings, not
 	}
 	host := hostspec.ReportHostname()
 	ev := CertificateEvent(notices)
-	var errs []error
+	var tasks []func(context.Context) error
 	if raw := strings.TrimSpace(gs.NotifyWebhookURL); raw != "" {
-		if err := PostWebhook(ctx, raw, notices); err != nil {
-			errs = append(errs, err)
-		}
+		tasks = append(tasks, func(cctx context.Context) error {
+			return PostWebhook(cctx, raw, notices)
+		})
 	}
-	errs = append(errs, sendNonWebhookChannels(ctx, gs, host, ev)...)
-	return errors.Join(errs...)
+	tasks = appendNonWebhookTasks(tasks, gs, host, ev)
+	return runChannelDeliveries(ctx, tasks)
 }
 
-func sendNonWebhookChannels(ctx context.Context, gs config.GlobalSettings, host string, ev Event) []error {
-	var errs []error
+func appendNonWebhookTasks(tasks []func(context.Context) error, gs config.GlobalSettings, host string, ev Event) []func(context.Context) error {
 	if TelegramEnabled(gs) {
-		if err := sendTelegram(ctx, gs, telegramText(host, ev)); err != nil {
-			errs = append(errs, err)
-		}
+		tasks = append(tasks, func(cctx context.Context) error {
+			return sendTelegram(cctx, gs, telegramText(host, ev))
+		})
 	}
 	if NtfyEnabled(gs) {
-		if err := sendNtfy(ctx, gs, host, ev); err != nil {
-			errs = append(errs, err)
-		}
+		tasks = append(tasks, func(cctx context.Context) error {
+			return sendNtfy(cctx, gs, host, ev)
+		})
 	}
 	if DiscordEnabled(gs) {
-		if err := sendDiscord(ctx, gs, host, ev); err != nil {
-			errs = append(errs, err)
-		}
+		tasks = append(tasks, func(cctx context.Context) error {
+			return sendDiscord(cctx, gs, host, ev)
+		})
 	}
-	return errs
+	return tasks
+}
+
+func runChannelDeliveries(ctx context.Context, tasks []func(context.Context) error) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	errs := make([]error, len(tasks))
+	var wg sync.WaitGroup
+	for i, fn := range tasks {
+		wg.Add(1)
+		go func(idx int, delivery func(context.Context) error) {
+			defer wg.Done()
+			cctx, cancel := context.WithTimeout(ctx, perChannelNotifyTimeout)
+			defer cancel()
+			errs[idx] = delivery(cctx)
+		}(i, fn)
+	}
+	wg.Wait()
+	return errors.Join(errs...)
 }
 
 // SendTelegram delivers ev to Telegram only, when it is configured.
@@ -288,7 +313,7 @@ type discordPayload struct {
 
 func sendDiscord(ctx context.Context, gs config.GlobalSettings, host string, ev Event) error {
 	rawURL := strings.TrimSpace(gs.NotifyDiscordWebhookURL)
-	if err := config.ValidateNotifyDiscordWebhookURL(rawURL); err != nil {
+	if err := validateDiscordWebhookURL(rawURL); err != nil {
 		return err
 	}
 	embed := discordEmbed{
