@@ -38,11 +38,18 @@ if id easy-waf &>/dev/null && id haproxy &>/dev/null && ! id -nG easy-waf | grep
   log "Added easy-waf to group haproxy (stats socket)"
 fi
 
-if [[ ! -s "$CFG" ]]; then
+if [[ -L "$CFG" ]]; then
+  log "ERROR: ${CFG} is a symlink — refusing to overwrite" >&2
+  exit 1
+elif [[ ! -s "$CFG" ]]; then
   if [[ -f "$BOOT_SRC" ]]; then
-    sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$BOOT_SRC" >"${CFG}.tmp"
-    install -m 0640 -o easy-waf -g easy-waf "${CFG}.tmp" "$CFG"
-    rm -f "${CFG}.tmp"
+    boot_tmp="$(mktemp)"
+    if ! sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$BOOT_SRC" >"$boot_tmp" ||
+      ! install -m 0640 -o easy-waf -g easy-waf "$boot_tmp" "$CFG"; then
+      rm -f "$boot_tmp"
+      exit 1
+    fi
+    rm -f "$boot_tmp"
     log "installed bootstrap $CFG"
   else
     log "WARNING: $CFG missing or empty and no bootstrap at $BOOT_SRC — run Apply from UI first"

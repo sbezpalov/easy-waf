@@ -117,7 +117,11 @@ main() {
   fi
 
   if grep -qE '^EASY_WAF_LISTEN=' "$ENV_FILE" 2>/dev/null; then
-    grep -vE '^EASY_WAF_LISTEN=' "$ENV_FILE" >"${ENV_FILE}.tmp" && mv "${ENV_FILE}.tmp" "$ENV_FILE"
+    local tmp
+    tmp="$(mktemp)"
+    grep -vE '^EASY_WAF_LISTEN=' "$ENV_FILE" >"$tmp" || true
+    install -m 0600 "$tmp" "$ENV_FILE"
+    rm -f "$tmp"
     easy_waf_secure_env_file "$ENV_FILE"
   fi
 

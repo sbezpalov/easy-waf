@@ -36,15 +36,13 @@ crowdsec_add_packagecloud_repo() {
     echo "[easy-waf] CrowdSec: install curl first" >&2
     return 1
   }
-  if command -v dnf &>/dev/null; then
-    curl -sSf "https://packagecloud.io/install/repositories/crowdsec/crowdsec/script.rpm.sh" | bash
-  elif command -v apt-get &>/dev/null; then
+  if command -v apt-get &>/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get -o Dpkg::Options::=--force-confold install -y --no-install-recommends gnupg ca-certificates curl
     crowdsec_add_apt_repo
   else
-    echo "[easy-waf] CrowdSec: need dnf or apt-get" >&2
+    echo "[easy-waf] CrowdSec: apt-get is required (Ubuntu/Debian)" >&2
     return 1
   fi
 }

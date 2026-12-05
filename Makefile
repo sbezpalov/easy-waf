@@ -1,4 +1,4 @@
-.PHONY: build deb offline-bundle test test-integration lint check-linux check-version-docs verify verify. shellcheck-sh shellcheck-deb test-env-file test-smoke-env test-diagnostics-env test-root-env test-management-listen test-package-restart test-package-restart-e2e test-release-verify test-release-unpack test-offline-bundle test-backup-rotate test-backup-restore-workflow test-backup-restore-e2e test-body-policy-e2e vuln ci install-help dev-up clean clean-artifacts golden-update
+.PHONY: build deb offline-bundle test test-integration lint check-linux check-version-docs verify verify. shellcheck-sh shellcheck-deb test-env-file test-smoke-env test-diagnostics-env test-root-env test-management-listen test-package-restart test-package-restart-e2e test-release-arch test-release-verify test-release-unpack test-offline-bundle test-backup-rotate test-backup-restore-workflow test-backup-restore-e2e test-body-policy-e2e vuln ci install-help dev-up clean clean-artifacts golden-update
 
 DIST=dist
 # Keep in sync with .github/workflows/ci.yml. Release tarball: .github/workflows/release.yml.
@@ -129,6 +129,9 @@ test-publish-release:
 test-release-package:
 	bash scripts/test-release-package.sh
 
+test-release-arch:
+	bash scripts/test-release-arch.sh
+
 test-release-verify:
 	bash scripts/test-release-verify.sh
 
@@ -181,7 +184,7 @@ test-installer-crowdsec-keys:
 test-installer-units:
 	bash scripts/test-installer-units.sh
 
-verify: check-linux check-version-docs shellcheck-sh shellcheck-deb test-env-file test-smoke-env test-diagnostics-env test-root-env test-management-listen test-package-restart test-release-verify test-release-notes test-publish-release test-release-package test-release-unpack test-offline-bundle test-backup-rotate test-backup-restore-workflow test-body-policy-e2e-output test-crowdsec-e2e-cleanup test-installer-crowdsec-keys test-installer-units
+verify: check-linux check-version-docs shellcheck-sh shellcheck-deb test-env-file test-smoke-env test-diagnostics-env test-root-env test-management-listen test-package-restart test-release-arch test-release-verify test-release-notes test-publish-release test-release-package test-release-unpack test-offline-bundle test-backup-rotate test-backup-restore-workflow test-body-policy-e2e-output test-crowdsec-e2e-cleanup test-installer-crowdsec-keys test-installer-units
 
 # Punctuation after "verify" in docs/shell often becomes `make verify.` — forward to verify.
 verify.:
