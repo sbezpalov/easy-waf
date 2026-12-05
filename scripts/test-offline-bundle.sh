@@ -607,8 +607,10 @@ fi
 [[ ! -e "$TEMP_DIR/failed" ]]
 [[ -z "$(find "$TEMP_DIR" -maxdepth 1 -name '.crowdsec-snapshot.*' -print -quit)" ]]
 
-if command -v python3 >/dev/null; then
+if command -v python3 >/dev/null && python3 -c '' >/dev/null 2>&1; then
   python3 -B -I "$SCRIPT_DIR/test-offline-crowdsec-snapshot.py"
   python3 -B -I "$SCRIPT_DIR/test-install-offline-crowdsec.py"
+else
+  echo 'SKIP: python3 unavailable for snapshot unit tests'
 fi
 echo "test-offline-bundle: PASS"
