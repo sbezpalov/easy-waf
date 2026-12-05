@@ -29,6 +29,7 @@ var goldenScenarioNames = []string{
 	"app-trusted-lan",
 	"app-reverse-proxy-only",
 	"app-custom-partial",
+	"app-monitor-only",
 	"mixed-apps",
 	"http-only-app",
 	"mixed-listen-modes",
@@ -416,6 +417,40 @@ func goldenFixture(name string) RenderInput {
 			},
 			Certificates: map[string]config.Certificate{"c1": {ID: "c1", BundlePath: certA}},
 			CRTListPath:  "testdata/golden/app-custom-partial.crt-list.txt",
+		}
+	case "app-monitor-only":
+		sec := config.DefaultApplicationSecurity()
+		sec.MonitorOnly = true
+		sec.NormalizeURI = true
+		sec.GeoIPEnabled = false
+		return RenderInput{
+			Settings:       goldenGlobalSettings(spoeMin, "crowdsec"),
+			UseIPBlacklist: true,
+			UseIPAllowlist: true,
+			Applications: []config.Application{
+				{
+					ID:            "mon1",
+					Name:          "Monitored",
+					PublicHost:    "mon.example.com",
+					BackendHost:   "10.0.0.7",
+					BackendPort:   8080,
+					Profile:       "balanced",
+					CertificateID: "c1",
+					Enabled:       true,
+					Security:      sec,
+					RestrictedPaths: []config.RestrictedPath{
+						{PathPrefix: "/admin", AllowedCIDRs: []string{"192.168.1.0/24"}},
+					},
+					PathPolicy: &config.PathPolicy{
+						Mode:  config.PathModeAllowlist,
+						Allow: []string{"/api"},
+					},
+				},
+			},
+			Certificates:       map[string]config.Certificate{"c1": {ID: "c1", BundlePath: certA}},
+			IPBlacklistMapPath: ipbl,
+			IPAllowlistMapPath: ipbl,
+			CRTListPath:        "testdata/golden/app-monitor-only.crt-list.txt",
 		}
 	case "mixed-apps":
 		secFull := config.DefaultApplicationSecurity()
