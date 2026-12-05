@@ -111,6 +111,7 @@ func TestRenderMonitorOnlyAndNormalizeURI(t *testing.T) {
 		"http-request capture str(monitor:blocked_path) id 1",
 		"http-request capture str(monitor:restricted_path) id 1",
 		"http-request capture str(monitor:crowdsec) id 1",
+		"http-request capture str(monitor:rate_limit) id 1 if rl_abuse_0 !be_ipwl_white_0",
 		"# monitor_only: rate limit tracked in stick-table without denying",
 	} {
 		if !strings.Contains(cfg, monCap) {

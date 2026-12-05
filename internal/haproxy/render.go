@@ -807,6 +807,12 @@ backend {{backendName $a.Application.PublicHost}}
 	acl rl_abuse_{{$i}} sc0_http_req_rate gt {{$a.RateLimitBurst}}
 {{- if $a.Application.Security.MonitorOnly}}
 	# monitor_only: rate limit tracked in stick-table without denying
+{{- if and $.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}}
+	acl be_ipwl_white_{{$i}} src -f {{$.IPAllowlistMapPath}}
+	http-request capture str(monitor:rate_limit) id 1 if rl_abuse_{{$i}} !be_ipwl_white_{{$i}}
+{{- else}}
+	http-request capture str(monitor:rate_limit) id 1 if rl_abuse_{{$i}}
+{{- end}}
 {{- else if and $.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}}
 	acl be_ipwl_white_{{$i}} src -f {{$.IPAllowlistMapPath}}
 	http-request deny deny_status 429 if rl_abuse_{{$i}} !be_ipwl_white_{{$i}}

@@ -69,7 +69,9 @@ func TestRepoPolicyLFLineEndings(t *testing.T) {
 		{
 			dir:       "scripts",
 			recursive: true,
-			match:     func(rel string) bool { return strings.HasSuffix(rel, ".sh") },
+			match: func(rel string) bool {
+				return strings.HasSuffix(rel, ".sh") || strings.HasSuffix(rel, ".py")
+			},
 		},
 		{
 			dir:       filepath.Join("packaging", "deb"),
