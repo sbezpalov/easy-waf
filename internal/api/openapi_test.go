@@ -21,9 +21,9 @@ import (
 )
 
 type openAPIDoc struct {
-	OpenAPI string                       `yaml:"openapi"`
-	Info    map[string]any               `yaml:"info"`
-	Paths   map[string]map[string]any    `yaml:"paths"`
+	OpenAPI string                    `yaml:"openapi"`
+	Info    map[string]any            `yaml:"info"`
+	Paths   map[string]map[string]any `yaml:"paths"`
 }
 
 func TestOpenAPICoversAllMountedRoutes(t *testing.T) {

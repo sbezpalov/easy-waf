@@ -156,7 +156,7 @@ func ValidRollbackTimeout(s string) bool {
 var journalGrep = map[string]struct{}{
 	blocklog.JournalGrepBlocked: {}, blocklog.JournalGrepPolicy: {},
 	blocklog.JournalGrepMonitor: {},
-	"[PL]R--": {}, `\{[^}]*\x7cpolicy-[a-z]+:`: {},
+	"[PL]R--":                   {}, `\{[^}]*\x7cpolicy-[a-z]+:`: {},
 }
 
 // ValidateJournalArgs validates journalctl arguments (not including the "journal" opcode).
