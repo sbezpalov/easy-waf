@@ -45,8 +45,7 @@ func testMCPRateLimiter(maxInWindow int) *LoginRateLimiter {
 	}
 }
 
-func TestMCPOAuthRateLimitUsesTokenBucket(t *testing.T) {
-	token := newSecret()
+func TestMCPOAuthRateLimitCannotBeBypassedByBearerSpray(t *testing.T) {
 	s := &Server{MCPRateLimiter: testMCPRateLimiter(3)}
 	nextCalls := 0
 	handler := s.rateLimitMCPOAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -54,10 +53,10 @@ func TestMCPOAuthRateLimitUsesTokenBucket(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	call := func(authorization string) *httptest.ResponseRecorder {
+	call := func(remoteAddr, authorization string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, "https://waf.home.arpa/mcp", nil)
-		r.RemoteAddr = "127.0.0.1:31000"
+		r.RemoteAddr = remoteAddr
 		if authorization != "" {
 			r.Header.Set("Authorization", authorization)
 		}
@@ -66,23 +65,23 @@ func TestMCPOAuthRateLimitUsesTokenBucket(t *testing.T) {
 		return w
 	}
 
-	// RFC 6750 permits any Bearer scheme case. These calls share one bucket.
-	for _, authorization := range []string{"bearer " + token, "BeArEr " + token, "BEARER " + token} {
-		if w := call(authorization); w.Code != http.StatusNoContent {
-			t.Fatalf("allowed call returned %d: %s", w.Code, w.Body)
+	// Distinct arbitrary Bearer tokens from the same IP share the IP bucket.
+	for i := 0; i < 3; i++ {
+		if w := call("127.0.0.1:31000", "Bearer "+newSecret()); w.Code != http.StatusNoContent {
+			t.Fatalf("allowed call %d returned %d: %s", i+1, w.Code, w.Body)
 		}
 	}
-	w := call("bearer " + token)
+	w := call("127.0.0.1:31001", "bearer "+newSecret())
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
-		t.Fatalf("limited call returned %d, Retry-After=%q", w.Code, w.Header().Get("Retry-After"))
+		t.Fatalf("4th call with fresh Bearer token returned %d, Retry-After=%q", w.Code, w.Header().Get("Retry-After"))
 	}
 	if nextCalls != 3 {
 		t.Fatalf("limited request reached next handler: nextCalls=%d", nextCalls)
 	}
 
-	// A different token from the same client address has its own bucket.
-	if w := call("Bearer " + newSecret()); w.Code != http.StatusNoContent {
-		t.Fatalf("different token shared the limited bucket: %d", w.Code)
+	// A different client IP keeps its own bucket.
+	if w := call("192.0.2.50:31000", "Bearer "+newSecret()); w.Code != http.StatusNoContent {
+		t.Fatalf("distinct client IP shared the limited bucket: %d", w.Code)
 	}
 }
 

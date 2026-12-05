@@ -200,6 +200,10 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func accountRateKey(username string) string {
+	return "acct:" + strings.ToLower(strings.TrimSpace(username))
+}
+
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxLoginRequestBodyBytes)
 	ip, ipOK := clientIP(r)
@@ -233,6 +237,18 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if len(user) > 128 || len(body.Password) > 256 || len(body.TOTPCode) > 64 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "credentials are too long"})
 		return
+	}
+	if s.LoginRL != nil {
+		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(user)); !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			_ = s.Eng.Store.AppendAudit(r.Context(), "login_rate_limited", map[string]any{
+				"source_ip":   ipStr,
+				"username":    user,
+				"retry_after": retryAfter,
+			})
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many login attempts, try again later"})
+			return
+		}
 	}
 	u, err := s.Eng.Store.GetUserByUsername(r.Context(), user)
 	if err != nil || u == nil {
@@ -284,6 +300,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
+		s.LoginRL.RecordSuccess(accountRateKey(u.Username))
 		s.LoginRL.RecordSuccess(clientRateKey(r))
 	}
 	writeJSON(w, http.StatusOK, loginResponse{
@@ -356,6 +373,11 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
 			return
 		}
+		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(p.Username)); !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
+			return
+		}
 	}
 	var body changePasswordRequest
 	if err := decodeJSONRequest(r, &body); err != nil {
@@ -394,6 +416,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
+		s.LoginRL.RecordSuccess(accountRateKey(u2.Username))
 		s.LoginRL.RecordSuccess(clientRateKey(r))
 	}
 	tok, err := auth.SignJWT(s.JWTSecret, u2.Username, u2.SessionVersion, sessionTTL)

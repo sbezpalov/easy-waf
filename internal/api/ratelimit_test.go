@@ -166,3 +166,36 @@ func TestLoginRateLimiter_SuccessResetsCounterOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginRateLimiter_AccountBucketSurvivesOtherUserIPReset(t *testing.T) {
+	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	rl := newTestLimiter(clk)
+	const ip = "203.0.113.13"
+	for i := 0; i < 10; i++ {
+		if ok, _ := rl.Allow(ip); !ok {
+			t.Fatalf("ip attempt %d denied before limit", i+1)
+		}
+		if ok, _ := rl.Allow(accountRateKey("admin")); !ok {
+			t.Fatalf("account attempt %d denied before limit", i+1)
+		}
+		// Another user logs in from the same IP and clears the IP bucket.
+		rl.RecordSuccess(accountRateKey("viewer"))
+		rl.RecordSuccess(ip)
+	}
+	if ok, _ := rl.Allow(accountRateKey("admin")); ok {
+		t.Fatal("other user success reset admin account lockout")
+	}
+}
+
+func TestLoginRateLimiter_CloseIsIdempotent(t *testing.T) {
+	rl := NewLoginRateLimiter(time.Minute, 5, time.Minute)
+	rl.Close()
+	rl.Close()
+	select {
+	case <-rl.stop:
+	default:
+		t.Fatal("expected Close to close stop channel")
+	}
+	// Zero-value / struct-literal limiters used in tests must also tolerate Close().
+	(&LoginRateLimiter{}).Close()
+}

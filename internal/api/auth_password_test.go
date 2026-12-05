@@ -76,3 +76,39 @@ func TestChangePasswordSuccessResetsLimiter(t *testing.T) {
 		t.Fatal("a successful password change left its attempts counted")
 	}
 }
+
+func TestLoginRateLimitCannotBeResetByAnotherAccount(t *testing.T) {
+	s, viewer := changePasswordServer(t)
+	s.LoginRL.maxInWin = 3
+	adminUser := fmt.Sprintf("admtest%d", time.Now().UnixNano())
+	hash, err := bcrypt.GenerateFromPassword([]byte("admin-secret-pw"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Eng.Store.CreateUser(context.Background(), &config.AdminUser{Username: adminUser, PasswordHash: string(hash), Role: config.RoleAdmin}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Eng.Store.DeleteUserByUsername(context.Background(), adminUser) })
+
+	doLogin := func(username, password string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(fmt.Sprintf(`{"username":%q,"password":%q}`, username, password)))
+		req.RemoteAddr = "192.0.2.77:4000"
+		rec := httptest.NewRecorder()
+		s.handleLogin(rec, req)
+		return rec
+	}
+
+	// Alternate wrong guesses against admin with valid viewer logins from the same IP.
+	for i := 0; i < 3; i++ {
+		if rec := doLogin(adminUser, "wrong-password"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d on admin: got %d, want 401: %s", i+1, rec.Code, rec.Body.String())
+		}
+		if rec := doLogin(viewer, "old-password"); rec.Code != http.StatusOK {
+			t.Fatalf("viewer login %d failed: %d: %s", i+1, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := doLogin(adminUser, "wrong-password"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 on admin after 3 failed attempts despite viewer logins, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

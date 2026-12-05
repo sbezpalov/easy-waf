@@ -44,6 +44,11 @@ func (s *Server) handleConfirmPassword(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
 			return
 		}
+		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(p.Username)); !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
+			return
+		}
 	}
 	var body confirmRequest
 	if err := decodeJSONRequest(r, &body); err != nil {
@@ -67,6 +72,7 @@ func (s *Server) handleConfirmPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if limited {
+		s.LoginRL.RecordSuccess(accountRateKey(u.Username))
 		s.LoginRL.RecordSuccess(clientRateKey(r))
 	}
 	_ = s.Eng.Store.AppendAudit(r.Context(), "step_up_granted", map[string]any{"username": u.Username})

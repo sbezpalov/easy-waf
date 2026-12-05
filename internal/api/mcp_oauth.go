@@ -146,29 +146,22 @@ func (s *Server) mountOAuth(r chi.Router) {
 }
 
 // rateLimitMCPOAuth caps diagnostics amplification before OAuth or MCP handlers
-// touch PostgreSQL. Authenticated tool calls are bucketed by access-token
-// digest; discovery, authorization and unauthenticated calls fall back to the
-// client IP, so a spray of arbitrary bearer values cannot bypass the limit.
+// touch PostgreSQL. Every request is bucketed by client IP first so a spray of
+// arbitrary Bearer values cannot bypass the limit or inflate the rate-limiter
+// map; authenticated /mcp calls also enforce a per-grant bucket after UseMCP.
 func (s *Server) rateLimitMCPOAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.MCPRateLimiter == nil {
 			next.ServeHTTP(w, r)
 			return
 		}
-		allowed, retryAfter := s.MCPRateLimiter.Allow(mcpOAuthRateKey(r))
+		allowed, retryAfter := s.MCPRateLimiter.Allow("ip:" + clientRateKey(r))
 		if !allowed {
 			writeMCPRateLimited(w, retryAfter)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func mcpOAuthRateKey(r *http.Request) string {
-	if token, ok := oauthBearerToken(r.Header.Get("Authorization")); ok {
-		return "token:" + digest(token)
-	}
-	return "ip:" + clientRateKey(r)
 }
 
 func writeMCPRateLimited(w http.ResponseWriter, retryAfter int) {
@@ -325,6 +318,12 @@ func (s *Server) oauthResource(w http.ResponseWriter, r *http.Request) {
 	if ok && len(token) == 43 {
 		grantID, err := s.Eng.Store.UseMCP(r.Context(), issuer(r), digest(token))
 		if err == nil {
+			if s.MCPRateLimiter != nil {
+				if allowed, retryAfter := s.MCPRateLimiter.Allow("grant:" + grantID); !allowed {
+					writeMCPRateLimited(w, retryAfter)
+					return
+				}
+			}
 			ctx := context.WithValue(r.Context(), mcpGrantIDKey{}, grantID)
 			s.mcpTransport.ServeHTTP(w, r.WithContext(ctx))
 			return

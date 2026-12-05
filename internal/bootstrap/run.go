@@ -191,17 +191,21 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	}
 
 	prom := metrics.NewPrometheusExporter()
+	loginRL := api.NewLoginRateLimiter(5*time.Minute, 10, 15*time.Minute)
+	defer loginRL.Close()
+	// MCP diagnostics remain read-only, but every admitted call updates grant
+	// state and appends an audit record. Cap that amplification per access
+	// token and per local diagnostics source before the database is touched.
+	mcpRL := api.NewLoginRateLimiter(time.Minute, 120, 5*time.Minute)
+	defer mcpRL.Close()
 	srv := &api.Server{
 		Eng:            eng,
 		JWTSecret:      jwtSecret,
 		MCPAPIToken:    auth.LoadMCPAPIToken(jwtSecret),
 		HAProxyMetrics: metrics.NewHAProxyCollector(),
 		Prom:           prom,
-		LoginRL:        api.NewLoginRateLimiter(5*time.Minute, 10, 15*time.Minute),
-		// MCP diagnostics remain read-only, but every admitted call updates grant
-		// state and appends an audit record. Cap that amplification per access
-		// token and per local diagnostics source before the database is touched.
-		MCPRateLimiter: api.NewLoginRateLimiter(time.Minute, 120, 5*time.Minute),
+		LoginRL:        loginRL,
+		MCPRateLimiter: mcpRL,
 	}
 	ctxRefresh, stopPromRefresh := context.WithCancel(context.Background())
 	defer stopPromRefresh()

@@ -41,20 +41,23 @@ func TrustedProxyCIDRs() []string {
 	return out
 }
 
-// clientIPFromForwardingHeaders trusts only X-Forwarded-For and takes its
-// rightmost value. The trusted reverse proxy must overwrite this header with
-// the direct client IP rather than append to a client-supplied chain.
+// clientIPFromForwardingHeaders trusts only X-Forwarded-For and takes the
+// rightmost valid IP from the last header line added by the trusted reverse proxy.
 func clientIPFromForwardingHeaders(r *http.Request) string {
-	xff := strings.TrimSpace(r.Header.Get(xForwardedForHdr))
-	if xff == "" {
-		return ""
+	vals := r.Header.Values(xForwardedForHdr)
+	for i := len(vals) - 1; i >= 0; i-- {
+		xff := strings.TrimSpace(vals[i])
+		if xff == "" {
+			continue
+		}
+		parts := strings.Split(xff, ",")
+		ip := strings.TrimSpace(parts[len(parts)-1])
+		if ip == "" || net.ParseIP(ip) == nil {
+			return ""
+		}
+		return ip
 	}
-	parts := strings.Split(xff, ",")
-	ip := strings.TrimSpace(parts[len(parts)-1])
-	if ip == "" || net.ParseIP(ip) == nil {
-		return ""
-	}
-	return ip
+	return ""
 }
 
 // TrustedRealIP rewrites Request.RemoteAddr from forwarding headers only when the TCP peer

@@ -55,14 +55,19 @@ func clientIP(r *http.Request) (netip.Addr, bool) {
 	return ip, true
 }
 
-// clientRateKey is the login-limiter bucket. A RemoteAddr that does not parse
-// still shares one bucket, so a missing or garbage address is not a bypass.
+// clientRateKey is the login-limiter bucket. IPv6 clients are bucketed by /64
+// prefix so rotating interface identifiers cannot bypass throttling, while an
+// unparseable RemoteAddr shares one bucket.
 func clientRateKey(r *http.Request) string {
 	ip, ok := clientIP(r)
-	if ok && ip.IsValid() {
-		return ip.String()
+	if !ok || !ip.IsValid() {
+		return "unparsed"
 	}
-	return "unparsed"
+	ip = ip.Unmap()
+	if ip.Is6() {
+		return netip.PrefixFrom(ip, 64).Masked().String()
+	}
+	return ip.String()
 }
 
 func ipAllowed(ip netip.Addr, cidrs []string) bool {

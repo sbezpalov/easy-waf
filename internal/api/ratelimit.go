@@ -44,6 +44,8 @@ type LoginRateLimiter struct {
 	maxInWin int              // max attempts within window
 	lockout  time.Duration    // lockout after exceeding limit
 	now      func() time.Time // nil = time.Now; injectable for tests
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 func (rl *LoginRateLimiter) clock() time.Time {
@@ -63,14 +65,33 @@ func NewLoginRateLimiter(window time.Duration, maxAttempts int, lockout time.Dur
 		window:   window,
 		maxInWin: maxAttempts,
 		lockout:  lockout,
+		stop:     make(chan struct{}),
 	}
 	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
 		for {
-			time.Sleep(1 * time.Minute)
-			rl.cleanup()
+			select {
+			case <-ticker.C:
+				rl.cleanup()
+			case <-rl.stop:
+				return
+			}
 		}
 	}()
 	return rl
+}
+
+// Close stops the background cleanup goroutine started by NewLoginRateLimiter.
+func (rl *LoginRateLimiter) Close() {
+	if rl == nil {
+		return
+	}
+	rl.stopOnce.Do(func() {
+		if rl.stop != nil {
+			close(rl.stop)
+		}
+	})
 }
 
 // Allow checks if the IP is allowed to attempt login. Returns (allowed, retryAfterSeconds).
