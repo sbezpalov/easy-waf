@@ -26,10 +26,10 @@ type PrometheusExporter struct {
 	haproxyBackendRespTotal    *prometheus.CounterVec
 	haproxyBackendRespTimeMS   *prometheus.GaugeVec
 	haproxyStatsAvailable      bool
-	certDaysRemaining          *prometheus.GaugeVec
+	certDaysRemaining          *certDaysCollector
 	crowdSecDecisions          *crowdSecDecisionCollector
 	ipblEntries                *prometheus.GaugeVec
-	appsTotal                  *prometheus.GaugeVec
+	appsTotal                  *appsTotalCollector
 	applyTotal                 prometheus.Counter
 	applyErrors                prometheus.Counter
 
@@ -88,11 +88,14 @@ func NewPrometheusExporter() *PrometheusExporter {
 		Name:      "haproxy_backend_response_time_ms",
 		Help:      "Average HAProxy backend response time in milliseconds (rtime) over the last 1024 requests.",
 	}, []string{"backend"})
-	e.certDaysRemaining = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-		Namespace: "easy_waf",
-		Name:      "certificate_days_remaining",
-		Help:      "Days until certificate NotAfter (UTC), when known.",
-	}, []string{"domain", "mode"})
+	e.certDaysRemaining = &certDaysCollector{
+		desc: prometheus.NewDesc(
+			"easy_waf_certificate_days_remaining",
+			"Days until certificate NotAfter (UTC), when known.",
+			[]string{"domain", "mode"},
+			nil,
+		),
+	}
 	e.crowdSecDecisions = &crowdSecDecisionCollector{
 		countDesc: prometheus.NewDesc("easy_waf_crowdsec_decisions_total",
 			"Number of decisions returned by the last successful LAPI sample (requested limit 100).", nil, nil),
@@ -104,11 +107,14 @@ func NewPrometheusExporter() *PrometheusExporter {
 		Name:      "ipbl_entries_total",
 		Help:      "IP blacklist row counts: local = enabled DB CIDR rows; external = enabled external feed URLs configured.",
 	}, []string{"type"})
-	e.appsTotal = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-		Namespace: "easy_waf",
-		Name:      "applications_total",
-		Help:      "Applications in the store grouped by security.mode.",
-	}, []string{"mode"})
+	e.appsTotal = &appsTotalCollector{
+		desc: prometheus.NewDesc(
+			"easy_waf_applications_total",
+			"Applications in the store grouped by security.mode.",
+			[]string{"mode"},
+			nil,
+		),
+	}
 	e.applyTotal = prometheus.NewCounter(prometheus.CounterOpts{
 		Namespace: "easy_waf",
 		Name:      "apply_total",
@@ -145,10 +151,20 @@ func (e *PrometheusExporter) Handler() http.Handler {
 }
 
 // IncApply records one successful apply.
-func (e *PrometheusExporter) IncApply() { e.applyTotal.Inc() }
+func (e *PrometheusExporter) IncApply() {
+	if e == nil {
+		return
+	}
+	e.applyTotal.Inc()
+}
 
 // IncApplyError records one failed apply attempt.
-func (e *PrometheusExporter) IncApplyError() { e.applyErrors.Inc() }
+func (e *PrometheusExporter) IncApplyError() {
+	if e == nil {
+		return
+	}
+	e.applyErrors.Inc()
+}
 
 // UpdateFromHAProxyReport refreshes HAProxy metrics. An unavailable sample
 // clears current gauges while retaining cumulative counters and their baselines.
@@ -208,12 +224,17 @@ func addCounterDelta(seen map[string]bool, prevMap map[string]int64, vec *promet
 	if !seen[key] {
 		seen[key] = true
 		prevMap[key] = cur
+		vec.WithLabelValues(labels...).Add(0)
 		return
 	}
 	prev := prevMap[key]
 	prevMap[key] = cur
 	if cur < prev {
-		// HAProxy restart or stats reset — do not emit a negative jump.
+		// HAProxy restarted or reset its stats table; preserve traffic already
+		// observed in the fresh counter instead of emitting a negative jump.
+		if cur > 0 {
+			vec.WithLabelValues(labels...).Add(float64(cur))
+		}
 		return
 	}
 	if delta := cur - prev; delta > 0 {
@@ -249,14 +270,13 @@ func (c haproxyRuntimeCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
-// UpdateFromCertSummary sets per-certificate days remaining (resets stale label pairs each refresh).
+// UpdateFromCertSummary atomically updates per-certificate days remaining,
+// retaining the earliest expiry when multiple certificates share (domain, mode).
 func (e *PrometheusExporter) UpdateFromCertSummary(summary config.CertificateSummaryResponse) {
 	if e == nil {
 		return
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.certDaysRemaining.Reset()
+	next := make(map[certMetricKey]float64, len(summary.Certificates))
 	for i := range summary.Certificates {
 		c := summary.Certificates[i]
 		dom := strings.TrimSpace(c.PrimaryDomain)
@@ -270,19 +290,21 @@ func (e *PrometheusExporter) UpdateFromCertSummary(summary config.CertificateSum
 		if c.DaysRemaining == nil {
 			continue
 		}
-		e.certDaysRemaining.WithLabelValues(dom, mode).Set(float64(*c.DaysRemaining))
+		key := certMetricKey{domain: dom, mode: mode}
+		days := float64(*c.DaysRemaining)
+		if cur, ok := next[key]; !ok || days < cur {
+			next[key] = days
+		}
 	}
+	e.certDaysRemaining.set(next)
 }
 
-// UpdateFromAppStats sets applications_total by security mode.
+// UpdateFromAppStats atomically updates applications_total by security mode.
 func (e *PrometheusExporter) UpdateFromAppStats(apps []config.Application) {
 	if e == nil {
 		return
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.appsTotal.Reset()
-	counts := map[string]int{}
+	counts := make(map[string]int)
 	for i := range apps {
 		m := strings.TrimSpace(apps[i].Security.Mode)
 		if m == "" {
@@ -290,8 +312,61 @@ func (e *PrometheusExporter) UpdateFromAppStats(apps []config.Application) {
 		}
 		counts[m]++
 	}
+	e.appsTotal.set(counts)
+}
+
+type certMetricKey struct {
+	domain string
+	mode   string
+}
+
+type certDaysCollector struct {
+	mu   sync.Mutex
+	desc *prometheus.Desc
+	days map[certMetricKey]float64
+}
+
+func (c *certDaysCollector) set(next map[certMetricKey]float64) {
+	c.mu.Lock()
+	c.days = next
+	c.mu.Unlock()
+}
+
+func (c *certDaysCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- c.desc
+}
+
+func (c *certDaysCollector) Collect(ch chan<- prometheus.Metric) {
+	c.mu.Lock()
+	days := c.days
+	c.mu.Unlock()
+	for k, v := range days {
+		ch <- prometheus.MustNewConstMetric(c.desc, prometheus.GaugeValue, v, k.domain, k.mode)
+	}
+}
+
+type appsTotalCollector struct {
+	mu     sync.Mutex
+	desc   *prometheus.Desc
+	counts map[string]int
+}
+
+func (c *appsTotalCollector) set(next map[string]int) {
+	c.mu.Lock()
+	c.counts = next
+	c.mu.Unlock()
+}
+
+func (c *appsTotalCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- c.desc
+}
+
+func (c *appsTotalCollector) Collect(ch chan<- prometheus.Metric) {
+	c.mu.Lock()
+	counts := c.counts
+	c.mu.Unlock()
 	for mode, n := range counts {
-		e.appsTotal.WithLabelValues(mode).Set(float64(n))
+		ch <- prometheus.MustNewConstMetric(c.desc, prometheus.GaugeValue, float64(n), mode)
 	}
 }
 

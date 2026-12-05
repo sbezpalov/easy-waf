@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/easy-waf/easy-waf/internal/config"
@@ -125,6 +126,14 @@ func TestHAProxyRuntimeMetricsTrackSampleAvailability(t *testing.T) {
 
 	check([]string{"stats_available 0"}, runtimeMetrics)
 	e.UpdateFromHAProxyReport(report)
+	check([]string{
+		"stats_available 1",
+		`frontend_requests_total{frontend="fe_https"} 0`,
+		`frontend_denied_requests_total{frontend="fe_https"} 0`,
+		`backend_responses_total{backend="be_app",code="2xx"} 0`,
+		`backend_responses_total{backend="be_app",code="4xx"} 0`,
+		`backend_responses_total{backend="be_app",code="5xx"} 0`,
+	}, nil)
 	report.Frontends[0].TotalReqHint = 120
 	report.Frontends[0].DeniedReq = 9
 	report.Backends[0].HTTP2xx = 18
@@ -150,7 +159,7 @@ func TestHAProxyRuntimeMetricsTrackSampleAvailability(t *testing.T) {
 	e.UpdateFromHAProxyReport(report)
 	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 20`, `frontend_denied_requests_total{frontend="fe_https"} 4`}, runtimeMetrics)
 
-	// Simulate HAProxy restart (counters reset lower than previous baseline): deltas must not jump backwards.
+	// Simulate HAProxy restart (counters reset lower than previous baseline): post-restart cur is preserved and deltas do not jump backwards.
 	report.Error = ""
 	report.Frontends[0].TotalReqHint = 2
 	report.Frontends[0].DeniedReq = 1
@@ -166,14 +175,14 @@ func TestHAProxyRuntimeMetricsTrackSampleAvailability(t *testing.T) {
 	e.UpdateFromHAProxyReport(report)
 	check([]string{
 		"stats_available 1",
-		`frontend_requests_total{frontend="fe_https"} 30`,
-		`frontend_denied_requests_total{frontend="fe_https"} 6`,
+		`frontend_requests_total{frontend="fe_https"} 32`,
+		`frontend_denied_requests_total{frontend="fe_https"} 7`,
 		`frontend_req_rate{frontend="fe_https"} 0`,
 		`backend_up{backend="be_app"} 1`,
-		`backend_responses_total{backend="be_app",code="2xx"} 13`,
+		`backend_responses_total{backend="be_app",code="2xx"} 15`,
 	}, []string{`frontend_req_rate{frontend="fe_removed"}`})
 	e.UpdateFromHAProxyReport(nil)
-	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 30`}, runtimeMetrics)
+	check([]string{"stats_available 0", `frontend_requests_total{frontend="fe_https"} 32`}, runtimeMetrics)
 }
 
 func TestCrowdSecDecisionSampleMetrics(t *testing.T) {
@@ -206,4 +215,91 @@ func TestCrowdSecDecisionSampleMetrics(t *testing.T) {
 	check(0, 0)
 	e.SetCrowdSecDecisionSampleSize(0)
 	check(1, 0)
+}
+
+func TestNilExporterApplyGuardsAndDuplicateCertMinimum(t *testing.T) {
+	var nilExp *PrometheusExporter
+	nilExp.IncApply()
+	nilExp.IncApplyError()
+
+	e := NewPrometheusExporter()
+	days80, days5 := 80, 5
+	e.UpdateFromCertSummary(config.CertificateSummaryResponse{
+		Certificates: []config.CertificateSummaryEntry{
+			{ID: "c1", PrimaryDomain: "dup.example", Mode: "http-01", DaysRemaining: &days80},
+			{ID: "c2", PrimaryDomain: "dup.example", Mode: "http-01", DaysRemaining: &days5},
+		},
+	})
+	mfs, err := e.reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotDays *float64
+	for _, mf := range mfs {
+		if mf.GetName() != "easy_waf_certificate_days_remaining" {
+			continue
+		}
+		if len(mf.GetMetric()) != 1 {
+			t.Fatalf("expected 1 deduplicated cert metric, got %d", len(mf.GetMetric()))
+		}
+		v := mf.GetMetric()[0].GetGauge().GetValue()
+		gotDays = &v
+	}
+	if gotDays == nil || *gotDays != 5 {
+		t.Fatalf("expected minimum days_remaining 5, got %v", gotDays)
+	}
+}
+
+func TestCertAndAppSnapshotUpdatesAreAtomicUnderConcurrentGather(t *testing.T) {
+	e := NewPrometheusExporter()
+	days := 14
+	summary := config.CertificateSummaryResponse{
+		Certificates: []config.CertificateSummaryEntry{
+			{ID: "c1", PrimaryDomain: "a.example", Mode: "http-01", DaysRemaining: &days},
+		},
+	}
+	apps := []config.Application{{Security: config.ApplicationSecurity{Mode: "balanced"}}}
+	e.UpdateFromCertSummary(summary)
+	e.UpdateFromAppStats(apps)
+
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				e.UpdateFromCertSummary(summary)
+				e.UpdateFromAppStats(apps)
+			}
+		}
+	}()
+
+	for i := 0; i < 100; i++ {
+		mfs, err := e.reg.Gather()
+		if err != nil {
+			close(stop)
+			wg.Wait()
+			t.Fatal(err)
+		}
+		seenCert, seenApp := false, false
+		for _, mf := range mfs {
+			if mf.GetName() == "easy_waf_certificate_days_remaining" && len(mf.GetMetric()) == 1 {
+				seenCert = true
+			}
+			if mf.GetName() == "easy_waf_applications_total" && len(mf.GetMetric()) == 1 {
+				seenApp = true
+			}
+		}
+		if !seenCert || !seenApp {
+			close(stop)
+			wg.Wait()
+			t.Fatalf("observed torn snapshot (cert=%t, app=%t)", seenCert, seenApp)
+		}
+	}
+	close(stop)
+	wg.Wait()
 }
