@@ -172,6 +172,7 @@ func TestValidateCustomResponseHeaders(t *testing.T) {
 		{Name: "X-Frame-Options", Value: "SAMEORIGIN"},
 		{Name: "Content-Security-Policy", Value: "default-src 'self'; object-src 'none'"},
 		{Name: "Strict-Transport-Security", Value: "max-age=31536000; includeSubDomains"},
+		{Name: "Permissions-Policy", Value: "camera=(), geolocation=()"},
 	}
 	if err := ValidateCustomResponseHeaders(valid); err != nil {
 		t.Fatalf("valid headers rejected: %v", err)
@@ -180,14 +181,25 @@ func TestValidateCustomResponseHeaders(t *testing.T) {
 	cases := map[string][]CustomHeader{
 		"empty name":           {{Name: "", Value: "1"}},
 		"space in name":        {{Name: "X Bad", Value: "1"}},
+		"comment in name":      {{Name: "#X-Test", Value: "1"}},
+		"quote in name":        {{Name: "X-A'B", Value: "1"}},
+		"percent in name":      {{Name: "X-%Test", Value: "1"}},
+		"dollar in name":       {{Name: "X-$Test", Value: "1"}},
+		"backtick in name":     {{Name: "X-`Test", Value: "1"}},
 		"forbidden hop header": {{Name: "Transfer-Encoding", Value: "chunked"}},
+		"forbidden host":       {{Name: "Host", Value: "evil.example"}},
+		"forbidden length":     {{Name: "Content-Length", Value: "0"}},
 		"duplicate ci":         {{Name: "X-Test", Value: "a"}, {Name: "x-test", Value: "b"}},
 		"empty value":          {{Name: "X-Test", Value: ""}},
 		"leading space":        {{Name: "X-Test", Value: " nosniff"}},
+		"cr injection":         {{Name: "X-Test", Value: "1\rX-Evil: 2"}},
 		"newline injection":    {{Name: "X-Test", Value: "1\nhttp-request allow"}},
 		"quote breakout":       {{Name: "X-Test", Value: `1" http-request allow`}},
 		"backslash":            {{Name: "X-Test", Value: `a\b`}},
 		"haproxy format token": {{Name: "X-Test", Value: `%[var(txn.secret)]`}},
+		"haproxy env var":      {{Name: "X-Test", Value: "$DATABASE_URL"}},
+		"haproxy env braces":   {{Name: "X-Test", Value: "${EASY_WAF_JWT_SECRET}"}},
+		"backtick in value":    {{Name: "X-Test", Value: "`id`"}},
 		"too long value":       {{Name: "X-Test", Value: strings.Repeat("a", 513)}},
 	}
 	for name, hdrs := range cases {

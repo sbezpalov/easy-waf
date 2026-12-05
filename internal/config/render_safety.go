@@ -44,8 +44,8 @@ var (
 	validConfigFilePathRe = regexp.MustCompile(`^[A-Za-z0-9._~+@:/-]+$`)
 	// Proxy, engine and ACL identifiers.
 	validHAProxyIdentRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
-	// RFC 7230 field-name token (capped at 64 bytes).
-	validCustomHeaderNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]{1,64}$`)
+	// Conservative HTTP header-name token safe as an unquoted HAProxy argument (no #, ', %, $, `).
+	validCustomHeaderNameRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 )
 
 var forbiddenResponseHeaders = map[string]struct{}{
@@ -87,7 +87,7 @@ func ValidateCustomResponseHeaders(headers []CustomHeader) error {
 		}
 		for j := 0; j < len(val); j++ {
 			b := val[j]
-			if b < 0x20 || b >= 0x7f || b == '"' || b == '\\' || b == '%' {
+			if b < 0x20 || b >= 0x7f || b == '"' || b == '\\' || b == '%' || b == '$' || b == '`' {
 				return fmt.Errorf("custom_response_headers[%d].value contains disallowed characters", i)
 			}
 		}
