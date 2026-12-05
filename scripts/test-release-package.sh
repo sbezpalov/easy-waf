@@ -44,6 +44,10 @@ for unit in easy-waf-hostd.service easy-waf-api.service easy-waf-acmed.service e
   install -m 0644 "$script_dir/../packaging/systemd/$unit" "$work/input/packaging/systemd/"
   install -m 0644 "$work/input/packaging/systemd/$unit" "$FIXTURE_DEB_TREE/lib/systemd/system/"
 done
+if [[ "$(stat -c %a "$work/input/dist/easy-waf-hostd")" != 755 ]]; then
+  echo 'SKIP: filesystem does not preserve executable modes'
+  exit 0
+fi
 pack_fixture() { tar -czf "$work/fixture.tar.gz" -C "$work/input" .; }
 pack_fixture
 guide="$FIXTURE_DEB_TREE/usr/share/doc/easy-waf/BACKUP_RESTORE.md"
