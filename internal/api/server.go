@@ -940,25 +940,105 @@ func (s *Server) deleteIPBLLocal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ipblSourceRequest is the write contract for an external feed source.
+// AuthToken distinguishes absent (keep the stored token) from empty (clear
+// it); the stored token is never readable back.
+type ipblSourceRequest struct {
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	URL            string  `json:"url"`
+	Enabled        *bool   `json:"enabled"`
+	RefreshSeconds int     `json:"refresh_seconds"`
+	DropPrivate    bool    `json:"drop_private"`
+	AuthToken      *string `json:"auth_token"`
+}
+
+// ipblSourceResponse is the read contract: auth_token_set reports whether a
+// token is stored; the token itself never leaves the server.
+type ipblSourceResponse struct {
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	URL            string     `json:"url"`
+	Enabled        bool       `json:"enabled"`
+	RefreshSeconds int        `json:"refresh_seconds"`
+	DropPrivate    bool       `json:"drop_private"`
+	AuthTokenSet   bool       `json:"auth_token_set"`
+	LastFetchAt    *time.Time `json:"last_fetch_at,omitempty"`
+	LastError      string     `json:"last_error,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+func ipblSourceView(e config.IPBLExternalSource) ipblSourceResponse {
+	return ipblSourceResponse{
+		ID:             e.ID,
+		Name:           e.Name,
+		URL:            e.URL,
+		Enabled:        e.Enabled,
+		RefreshSeconds: e.RefreshSeconds,
+		DropPrivate:    e.DropPrivate,
+		AuthTokenSet:   e.AuthToken != "",
+		LastFetchAt:    e.LastFetchAt,
+		LastError:      e.LastError,
+		CreatedAt:      e.CreatedAt,
+		UpdatedAt:      e.UpdatedAt,
+	}
+}
+
 func (s *Server) listIPBLSources(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Eng.Store.ListIPBLExternalSources(r.Context())
 	if err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, nonNil(list))
+	out := make([]ipblSourceResponse, 0, len(list))
+	for _, e := range list {
+		out = append(out, ipblSourceView(e))
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) upsertIPBLSource(w http.ResponseWriter, r *http.Request) {
-	e := config.IPBLExternalSource{Enabled: true} // an omitted "enabled" means on
-	if err := decodeJSONRequest(r, &e); err != nil {
+	var req ipblSourceRequest
+	if err := decodeJSONRequest(r, &req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+	e := config.IPBLExternalSource{ // an omitted "enabled" means on
+		ID:             strings.TrimSpace(req.ID),
+		Name:           req.Name,
+		URL:            req.URL,
+		Enabled:        req.Enabled == nil || *req.Enabled,
+		RefreshSeconds: req.RefreshSeconds,
+		DropPrivate:    req.DropPrivate,
 	}
 	allowed := ipbl.ParseFeedAllowedPrefixes(s.Eng.Settings())
 	if _, err := ipbl.ValidateFeedURLContext(r.Context(), e.URL, allowed); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
+	}
+	if req.AuthToken != nil {
+		token := strings.TrimSpace(*req.AuthToken)
+		if err := config.ValidateIPBLFeedToken(token); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		e.AuthToken = token
+	} else if e.ID != "" {
+		// The field was omitted: keep the stored token. The lookup also
+		// guards the upsert from silently re-enabling a token the operator
+		// meant to replace blindly.
+		existing, err := s.Eng.Store.ListIPBLExternalSources(r.Context())
+		if err != nil {
+			writeInternalError(w, err)
+			return
+		}
+		for _, cur := range existing {
+			if cur.ID == e.ID {
+				e.AuthToken = cur.AuthToken
+				break
+			}
+		}
 	}
 	if err := s.Eng.Store.UpsertIPBLExternalSource(r.Context(), &e); err != nil {
 		writeInternalError(w, err)
@@ -973,11 +1053,11 @@ func (s *Server) upsertIPBLSource(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, src := range srcs {
 		if src.ID == e.ID {
-			writeJSON(w, http.StatusOK, src)
+			writeJSON(w, http.StatusOK, ipblSourceView(src))
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, e)
+	writeJSON(w, http.StatusOK, ipblSourceView(e))
 }
 
 func (s *Server) deleteIPBLSource(w http.ResponseWriter, r *http.Request) {

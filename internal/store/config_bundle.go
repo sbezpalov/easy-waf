@@ -331,15 +331,17 @@ func upsertIPBLExternalSourceExec(ctx context.Context, ex sqlExecer, e *config.I
 	// can neither forge nor clear a source's fetch status.
 	_, err := ex.ExecContext(ctx, `
 		INSERT INTO ipbl_external_sources (
-			id, name, url, enabled, refresh_seconds, last_fetch_at, last_error, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,NULL,NULL,$6,$7)
+			id, name, url, enabled, refresh_seconds, auth_token, drop_private, last_fetch_at, last_error, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			url = EXCLUDED.url,
 			enabled = EXCLUDED.enabled,
 			refresh_seconds = EXCLUDED.refresh_seconds,
+			auth_token = EXCLUDED.auth_token,
+			drop_private = EXCLUDED.drop_private,
 			updated_at = EXCLUDED.updated_at
-	`, e.ID, e.Name, e.URL, e.Enabled, e.RefreshSeconds, e.CreatedAt, e.UpdatedAt)
+	`, e.ID, e.Name, e.URL, e.Enabled, e.RefreshSeconds, e.AuthToken, e.DropPrivate, e.CreatedAt, e.UpdatedAt)
 	return err
 }
 

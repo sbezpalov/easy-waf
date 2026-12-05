@@ -113,7 +113,7 @@ func SyncAndWriteOpts(ctx context.Context, st *store.Store, g config.GlobalSetti
 		}
 		cacheDir := FeedCacheDir(stateDir)
 		pruneFeedCache(cacheDir, srcs)
-		var fetch func(context.Context, string) ([]string, error)
+		var fetch func(context.Context, config.IPBLExternalSource) ([]string, error)
 		if !opts.SkipFetch {
 			fetch = guardedFetch(ParseFeedAllowedPrefixes(g))
 		}
@@ -165,14 +165,16 @@ func SyncAndWriteOpts(ctx context.Context, st *store.Store, g config.GlobalSetti
 
 // guardedFetch downloads a feed through the SSRF guard: destination checked
 // before the request, at dial time and on every redirect. Policy refusals
-// match ErrFeedRejected; DNS, network and HTTP failures do not.
-func guardedFetch(allowed []netip.Prefix) func(context.Context, string) ([]string, error) {
+// match ErrFeedRejected; DNS, network and HTTP failures do not. The source's
+// auth token travels only in the Authorization header, never in the URL, so
+// it cannot leak through error messages that quote the URL.
+func guardedFetch(allowed []netip.Prefix) func(context.Context, config.IPBLExternalSource) ([]string, error) {
 	client := newFeedClient(allowed)
-	return func(ctx context.Context, u string) ([]string, error) {
-		if _, err := validateFeedURLContext(ctx, u, allowed); err != nil {
+	return func(ctx context.Context, src config.IPBLExternalSource) ([]string, error) {
+		if _, err := validateFeedURLContext(ctx, src.URL, allowed); err != nil {
 			return nil, err
 		}
-		return fetchPlainList(ctx, client, u)
+		return fetchPlainList(ctx, client, src)
 	}
 }
 
@@ -192,10 +194,13 @@ func validateCIDRLine(s string) error {
 	return nil
 }
 
-func fetchPlainList(ctx context.Context, client *http.Client, u string) ([]string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func fetchPlainList(ctx context.Context, client *http.Client, src config.IPBLExternalSource) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.URL, nil)
 	if err != nil {
 		return nil, err
+	}
+	if src.AuthToken != "" {
+		req.Header.Set("Authorization", "Bearer "+src.AuthToken)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

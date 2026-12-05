@@ -73,14 +73,14 @@ func feedFromCacheOnly(src config.IPBLExternalSource, cacheDir string, now time.
 	}
 }
 
-// refreshFeed downloads src with fetch. On success the valid entries are
+// refreshFeed downloads src with fetch. On success the normalized entries are
 // stored as the source's last-known-good copy. On failure the last-known-good
 // copy is used when it was downloaded from the same URL less than FeedMaxStale
 // ago. cacheDir == "" disables the fallback.
-func refreshFeed(ctx context.Context, src config.IPBLExternalSource, fetch func(context.Context, string) ([]string, error), cacheDir string, now time.Time) feedOutcome {
-	raw, err := fetch(ctx, src.URL)
+func refreshFeed(ctx context.Context, src config.IPBLExternalSource, fetch func(context.Context, config.IPBLExternalSource) ([]string, error), cacheDir string, now time.Time) feedOutcome {
+	raw, err := fetch(ctx, src)
 	if err == nil {
-		lines := validFeedLines(raw)
+		lines := NormalizeFeedLines(raw, src.DropPrivate)
 		if cacheDir != "" {
 			if werr := writeFeedCache(cacheDir, src, lines, now); werr != nil {
 				// The fresh list is still used; only the fallback is degraded.
@@ -108,21 +108,6 @@ func refreshFeed(ctx context.Context, src config.IPBLExternalSource, fetch func(
 		return feedOutcome{lines: lines, lastError: fmt.Sprintf("%v; using last-good copy from %s",
 			err, fetched.UTC().Format(time.RFC3339))}
 	}
-}
-
-func validFeedLines(raw []string) []string {
-	out := make([]string, 0, len(raw))
-	for _, line := range raw {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if validateCIDRLine(line) != nil {
-			continue
-		}
-		out = append(out, line)
-	}
-	return out
 }
 
 func feedCachePath(cacheDir string, src config.IPBLExternalSource) (string, error) {
@@ -193,7 +178,9 @@ func readFeedCache(cacheDir string, src config.IPBLExternalSource) ([]string, ti
 	if url != src.URL {
 		return nil, time.Time{}, errFeedCacheOtherURL
 	}
-	return validFeedLines(lines), fetched, nil
+	// Cached lines are already normalized; re-running is idempotent and
+	// applies the source's current drop_private setting to older copies.
+	return NormalizeFeedLines(lines, src.DropPrivate), fetched, nil
 }
 
 // pruneFeedCache removes cached copies of sources that are deleted or

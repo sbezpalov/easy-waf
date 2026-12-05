@@ -21,11 +21,11 @@ import (
 	"github.com/easy-waf/easy-waf/internal/config"
 )
 
-func okFeed(lines ...string) func(context.Context, string) ([]string, error) {
-	return func(context.Context, string) ([]string, error) { return lines, nil }
+func okFeed(lines ...string) func(context.Context, config.IPBLExternalSource) ([]string, error) {
+	return func(context.Context, config.IPBLExternalSource) ([]string, error) { return lines, nil }
 }
 
-func failingFeed(context.Context, string) ([]string, error) {
+func failingFeed(context.Context, config.IPBLExternalSource) ([]string, error) {
 	return nil, errors.New("http 503")
 }
 
@@ -137,7 +137,7 @@ func TestRefreshFeed_PolicyRejectionSkipsLastGood(t *testing.T) {
 	dir := t.TempDir()
 	t0 := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	refreshFeed(context.Background(), testSrc, okFeed("192.0.2.1"), dir, t0)
-	rejected := func(context.Context, string) ([]string, error) {
+	rejected := func(context.Context, config.IPBLExternalSource) ([]string, error) {
 		return nil, fmt.Errorf("%w: %w", ErrFeedRejected, errors.New("destination 10.0.0.5 not allowed"))
 	}
 	out := refreshFeed(context.Background(), testSrc, rejected, dir, t0.Add(time.Minute))
@@ -159,12 +159,12 @@ func TestPolicyRefusalsMatchErrFeedRejected(t *testing.T) {
 	ctx := context.Background()
 
 	// Pre-check: loopback literal is hard-blocked.
-	_, err := guardedFetch(nil)(ctx, srv.URL)
+	_, err := guardedFetch(nil)(ctx, config.IPBLExternalSource{URL: srv.URL})
 	if !errors.Is(err, ErrFeedRejected) || !strings.Contains(err.Error(), "blocked") {
 		t.Fatalf("pre-check: %v", err)
 	}
 	// Dial time: skip the pre-check, as when DNS changes between check and dial.
-	_, err = fetchPlainList(ctx, newFeedClient(nil), srv.URL)
+	_, err = fetchPlainList(ctx, newFeedClient(nil), config.IPBLExternalSource{URL: srv.URL})
 	if !errors.Is(err, ErrFeedRejected) || !strings.Contains(err.Error(), "dial blocked") {
 		t.Fatalf("dial: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestDNSFailureKeepsLastGood(t *testing.T) {
 	}
 	t.Cleanup(func() { lookupNetIP = orig })
 	src := config.IPBLExternalSource{ID: "src-dns", URL: "https://feed.example/list", Enabled: true}
-	_, err := guardedFetch(nil)(ctx, src.URL)
+	_, err := guardedFetch(nil)(ctx, src)
 	if err == nil || !strings.Contains(err.Error(), "dns lookup failed") {
 		t.Fatalf("expected a DNS failure, got %v", err)
 	}

@@ -27,6 +27,52 @@ func TestSyncResultJSONOmitsMergedList(t *testing.T) {
 	}
 }
 
+// The feed token is a write-only credential: neither the source view nor the
+// config struct may serialize it.
+func TestIPBLSourceTokenNeverSerialized(t *testing.T) {
+	src := config.IPBLExternalSource{ID: "s1", Name: "hub", URL: "https://hub.example/feeds/ip", AuthToken: "secret-token", DropPrivate: true}
+	for name, v := range map[string]any{"view": ipblSourceView(src), "config": src} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "secret-token") || strings.Contains(string(b), `"auth_token"`) {
+			t.Fatalf("%s serialized the token: %s", name, b)
+		}
+	}
+	b, err := json.Marshal(ipblSourceView(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"auth_token_set":true`) || !strings.Contains(string(b), `"drop_private":true`) {
+		t.Fatalf("view misses token/flag state: %s", b)
+	}
+	// A bundle import cannot smuggle a token in either.
+	var decoded config.IPBLExternalSource
+	if err := json.Unmarshal([]byte(`{"id":"s1","name":"x","url":"https://e.example/l","auth_token":"evil"}`), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.AuthToken != "" {
+		t.Fatal("auth_token accepted through the shared config struct")
+	}
+}
+
+func TestIPBLSourceRequestTokenTriState(t *testing.T) {
+	var req ipblSourceRequest
+	if err := json.Unmarshal([]byte(`{"name":"x","url":"https://e.example/l"}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.AuthToken != nil || req.Enabled != nil {
+		t.Fatalf("omitted fields must stay nil: %+v", req)
+	}
+	if err := json.Unmarshal([]byte(`{"name":"x","url":"https://e.example/l","auth_token":""}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.AuthToken == nil || *req.AuthToken != "" {
+		t.Fatalf("explicit empty token must clear, got %+v", req.AuthToken)
+	}
+}
+
 func TestBlockedUARejectsControlCharacters(t *testing.T) {
 	s := &Server{}
 	rec := httptest.NewRecorder()
@@ -87,6 +133,78 @@ func TestIPBLSourceFetchStatusIsServerOwned(t *testing.T) {
 		if got.LastError != "HTTP 503" || got.LastFetchAt == nil || !got.LastFetchAt.Equal(fetched) {
 			t.Fatalf("body %s: fetch status became %q %v", body, got.LastError, got.LastFetchAt)
 		}
+	}
+}
+
+// Token lifecycle through the real handlers: set on create, kept when the
+// field is omitted, replaced when sent, cleared by an explicit empty string;
+// no response ever carries the token itself.
+func TestIPBLSourceTokenLifecycle(t *testing.T) {
+	s := applyFailingServer(t)
+	post := func(body string) (int, string) {
+		rec := httptest.NewRecorder()
+		s.upsertIPBLSource(rec, httptest.NewRequest(http.MethodPost, "/api/v1/ipbl/sources", strings.NewReader(body)))
+		return rec.Code, rec.Body.String()
+	}
+	name := fmt.Sprintf("tok%d", time.Now().UnixNano())
+
+	code, resp := post(fmt.Sprintf(`{"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"first-token","drop_private":true}`, name))
+	if code != http.StatusOK {
+		t.Fatalf("create: %d %s", code, resp)
+	}
+	if strings.Contains(resp, "first-token") || !strings.Contains(resp, `"auth_token_set":true`) || !strings.Contains(resp, `"drop_private":true`) {
+		t.Fatalf("create response: %s", resp)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(resp), &created); err != nil || created.ID == "" {
+		t.Fatalf("create response has no id: %s", resp)
+	}
+	t.Cleanup(func() { _ = s.Eng.Store.DeleteIPBLExternalSource(context.Background(), created.ID) })
+	stored := func() config.IPBLExternalSource {
+		return findSource(t, s, created.ID)
+	}
+	if stored().AuthToken != "first-token" {
+		t.Fatal("token not stored")
+	}
+
+	// Omitted field keeps the stored token; drop_private edits apply.
+	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","drop_private":false}`, created.ID, name))
+	if code != http.StatusOK || strings.Contains(resp, `"auth_token_set":false`) || strings.Contains(resp, `"drop_private":true`) {
+		t.Fatalf("keep: %d %s", code, resp)
+	}
+	if stored().AuthToken != "first-token" || stored().DropPrivate {
+		t.Fatal("omitted token was not kept or flag not updated")
+	}
+
+	// A new value replaces it.
+	if code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"second-token"}`, created.ID, name)); code != http.StatusOK {
+		t.Fatalf("replace: %d %s", code, resp)
+	}
+	if stored().AuthToken != "second-token" {
+		t.Fatal("token not replaced")
+	}
+
+	// Explicit empty clears it.
+	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","auth_token":""}`, created.ID, name))
+	if code != http.StatusOK || !strings.Contains(resp, `"auth_token_set":false`) {
+		t.Fatalf("clear: %d %s", code, resp)
+	}
+	if stored().AuthToken != "" {
+		t.Fatal("token not cleared")
+	}
+
+	// A token that cannot travel in a header is rejected.
+	if code, _ = post(fmt.Sprintf(`{"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"bad token"}`, name)); code != http.StatusBadRequest {
+		t.Fatalf("invalid token accepted: %d", code)
+	}
+
+	// The list endpoint reports state without the secret.
+	rec := httptest.NewRecorder()
+	s.listIPBLSources(rec, httptest.NewRequest(http.MethodGet, "/api/v1/ipbl/sources", nil))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "-token") {
+		t.Fatalf("list leaked a token: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

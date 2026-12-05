@@ -554,7 +554,10 @@ func validateIPBLSourcesBundle(
 			seenIDs[e.ID] = struct{}{}
 		}
 		if cur, ok := byID[e.ID]; ok {
-			if cur.Name == e.Name && cur.URL == e.URL && cur.Enabled == e.Enabled && cur.RefreshSeconds == e.RefreshSeconds {
+			// Bundles never carry feed tokens: an import keeps the stored one.
+			e.AuthToken = cur.AuthToken
+			if cur.Name == e.Name && cur.URL == e.URL && cur.Enabled == e.Enabled &&
+				cur.RefreshSeconds == e.RefreshSeconds && cur.DropPrivate == e.DropPrivate {
 				diff.Unchanged++
 			} else {
 				diff.Update++

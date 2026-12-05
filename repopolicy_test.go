@@ -95,6 +95,16 @@ func TestRepoPolicyLFLineEndings(t *testing.T) {
 			recursive: true,
 			match:     func(string) bool { return true },
 		},
+		{
+			dir:       filepath.Join("internal", "store", "migrations"),
+			recursive: false,
+			match:     func(rel string) bool { return strings.HasSuffix(rel, ".sql") },
+		},
+		{
+			dir:       filepath.Join("internal", "ipbl"),
+			recursive: false,
+			match:     func(rel string) bool { return strings.HasSuffix(rel, ".pem") },
+		},
 	}
 
 	for _, r := range roots {

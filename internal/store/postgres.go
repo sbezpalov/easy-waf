@@ -741,7 +741,7 @@ func (s *Store) DeleteIPBLLocal(ctx context.Context, id string) error {
 // ListIPBLExternalSources returns configured download sources.
 func (s *Store) ListIPBLExternalSources(ctx context.Context) ([]config.IPBLExternalSource, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, url, enabled, refresh_seconds, last_fetch_at, last_error, created_at, updated_at
+		SELECT id, name, url, enabled, refresh_seconds, auth_token, drop_private, last_fetch_at, last_error, created_at, updated_at
 		FROM ipbl_external_sources ORDER BY name`)
 	if err != nil {
 		return nil, err
@@ -752,7 +752,7 @@ func (s *Store) ListIPBLExternalSources(ctx context.Context) ([]config.IPBLExter
 		var e config.IPBLExternalSource
 		var lf sql.NullTime
 		var le sql.NullString
-		if err := rows.Scan(&e.ID, &e.Name, &e.URL, &e.Enabled, &e.RefreshSeconds, &lf, &le, &e.CreatedAt, &e.UpdatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Name, &e.URL, &e.Enabled, &e.RefreshSeconds, &e.AuthToken, &e.DropPrivate, &lf, &le, &e.CreatedAt, &e.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if lf.Valid {

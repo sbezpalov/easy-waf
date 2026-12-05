@@ -23,5 +23,11 @@ internal/webui/src/** text eol=lf whitespace=-blank-at-eof
 # HAProxy golden fixtures + SPOE/IPBL snippets — LF only (Windows checkout + haproxy -c on Linux).
 internal/haproxy/testdata/golden/** text eol=lf
 
+# SQL migrations are embedded and applied verbatim — keep LF on every OS.
+internal/store/migrations/*.sql text eol=lf
+
+# Embedded PEM trust anchors are byte-pinned by SHA-256 fingerprint.
+internal/ipbl/*.pem text eol=lf
+
 # Physical LF carries continuation semantics in diagnostic env masking fixtures.
 internal/diagnostics/testdata/environment-multiline*.example text eol=lf

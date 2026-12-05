@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/easy-waf/easy-waf/internal/config"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -26,7 +28,7 @@ func feedClient(body string) *http.Client {
 }
 
 func TestFetchPlainList(t *testing.T) {
-	lines, err := fetchPlainList(context.Background(), feedClient("# comment\n192.0.2.1\n\n2001:db8::/32\n"), "https://feed.example/list")
+	lines, err := fetchPlainList(context.Background(), feedClient("# comment\n192.0.2.1\n\n2001:db8::/32\n"), config.IPBLExternalSource{URL: "https://feed.example/list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +37,36 @@ func TestFetchPlainList(t *testing.T) {
 	}
 }
 
+// The source token travels as a Bearer header; nothing is added without one.
+func TestFetchPlainListSendsBearerToken(t *testing.T) {
+	var gotAuth string
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		gotAuth = r.Header.Get("Authorization")
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader("192.0.2.1\n")),
+			Header:     make(http.Header),
+		}, nil
+	})}
+	src := config.IPBLExternalSource{URL: "https://feed.example/list", AuthToken: "feed-token-1"}
+	if _, err := fetchPlainList(context.Background(), client, src); err != nil {
+		t.Fatal(err)
+	}
+	if gotAuth != "Bearer feed-token-1" {
+		t.Fatalf("Authorization = %q", gotAuth)
+	}
+	gotAuth = "sentinel"
+	src.AuthToken = ""
+	if _, err := fetchPlainList(context.Background(), client, src); err != nil {
+		t.Fatal(err)
+	}
+	if gotAuth != "" {
+		t.Fatalf("Authorization sent without a token: %q", gotAuth)
+	}
+}
+
 func TestFetchPlainListRejectsOversizedLine(t *testing.T) {
-	_, err := fetchPlainList(context.Background(), feedClient(strings.Repeat("1", (64<<10)+1)), "https://feed.example/list")
+	_, err := fetchPlainList(context.Background(), feedClient(strings.Repeat("1", (64<<10)+1)), config.IPBLExternalSource{URL: "https://feed.example/list"})
 	if err == nil {
 		t.Fatal("expected oversized line to fail")
 	}
