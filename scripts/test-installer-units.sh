@@ -143,6 +143,10 @@ echo 'OK: installer checks local-only input before provisioning and acquires bin
   # shellcheck disable=SC2329 # Called by easy_waf_nft_apply instead of the host's nft.
   nft() { :; }
   umask 077
+  install -d -m 0755 "$ROOT/probe"
+  if [[ "$(find "$ROOT/probe" -prune -perm 0755 -print)" != "$ROOT/probe" ]]; then
+    echo 'SKIP: filesystem does not preserve directory modes'
+  else
   for scenario in fresh existing; do
     rules_dir="$ROOT/$scenario"
     expected_mode=0755
@@ -160,5 +164,7 @@ echo 'OK: installer checks local-only input before provisioning and acquires bin
     }
     [[ "$(find "$EASY_WAF_NFT_RULES" -perm 0644 -print)" == "$EASY_WAF_NFT_RULES" ]]
   done
+  echo 'OK: installer creates a readable managed firewall path under a restrictive umask and preserves existing directory permissions'
+  fi
 )
-echo 'OK: installer creates a readable managed firewall path under a restrictive umask and preserves existing directory permissions'
+
