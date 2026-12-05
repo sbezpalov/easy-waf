@@ -676,14 +676,18 @@
     const msg = document.getElementById('edge-network-msg');
     setStatusMessage(msg, '');
     if (!cachedSettings) { setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning'); return; }
-    const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(edgeNetworkPatch()) });
-    if (r.ok) {
-      cachedSettings = await r.json();
-      loadEdgeNetworkFromSettings();
-      setStatusMessage(msg, 'Edge network saved. Apply HAProxy to use it.', 'success');
-      markPendingApply(true);
-    } else {
-      setStatusMessage(msg, await r.text(), 'error');
+    try {
+      const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(edgeNetworkPatch()) });
+      if (r.ok) {
+        cachedSettings = await r.json();
+        loadEdgeNetworkFromSettings();
+        setStatusMessage(msg, 'Edge network saved. Apply HAProxy to use it.', 'success');
+        markPendingApply(true);
+      } else {
+        setStatusMessage(msg, await r.text(), 'error');
+      }
+    } catch (err) {
+      setStatusMessage(msg, err && err.message ? err.message : String(err), 'error');
     }
   };
 

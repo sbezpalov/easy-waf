@@ -90,6 +90,12 @@ async function run() {
   assert.equal(el('edge-network-msg').textContent, 'Edge network saved. Apply HAProxy to use it.');
   assert.equal(el('edge-network-msg')['data-state'], 'success');
 
+  context.edgeNetworkPatch = () => { throw new Error('Invalid trusted proxy CIDR'); };
+  await edge.onclick();
+  assert.equal(el('edge-network-msg').textContent, 'Invalid trusted proxy CIDR');
+  assert.equal(el('edge-network-msg')['data-state'], 'error');
+  context.edgeNetworkPatch = () => ({listen_ipv6: true});
+
   requests.length = 0;
   context.cachedSettings = null;
   await save.onclick();

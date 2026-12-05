@@ -467,6 +467,15 @@ async function run() {
   responder = async () => {throw Error('network unavailable')};
   await context.loadEventsTab();
   assert.equal(elements['events-loaded-at'].textContent, 'Not loaded');
+
+  context.currentRole = 'viewer';
+  blockedResult = matchesResult = true;
+  blockedLoads = matchLoads = 0;
+  let auditFetchedForViewer = false;
+  responder = async () => { auditFetchedForViewer = true; return {ok: false, status: 403}; };
+  await context.loadEventsTab();
+  assert.equal(auditFetchedForViewer, false, 'viewer must not fetch /api/v1/audit');
+  assert.match(elements['events-loaded-at'].textContent, /^Loaded at T\(/);
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

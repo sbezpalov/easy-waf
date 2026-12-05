@@ -193,6 +193,7 @@
         setStatusMessage(msg, 'Configuration bundle imported and applied.', 'success');
         toast('Configuration imported', 'ok');
         void refreshEdgeStatus();
+        if (typeof loadRevisions === 'function') void loadRevisions();
       }
     });
   }

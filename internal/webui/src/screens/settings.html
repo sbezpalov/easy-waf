@@ -34,7 +34,7 @@
           <div class="form-stack">
             <div class="form-field">
               <label class="form-check" for="prometheus-enabled"><input type="checkbox" id="prometheus-enabled" aria-describedby="prometheus-enabled-hint" /> <span>Enable Prometheus <code>/metrics</code></span></label>
-              <span class="field-hint" id="prometheus-enabled-hint">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</span>
+              <span class="field-hint" id="prometheus-enabled-hint">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access requires <strong>management_allowed_cidrs</strong> and <code>Authorization: Bearer &lt;EASY_WAF_METRICS_TOKEN&gt;</code> (not a panel user JWT). See <code>docs/MONITORING.md</code>.</span>
             </div>
             <div class="form-field">
               <label class="form-check" for="firewall-zabbix-agent"><input type="checkbox" id="firewall-zabbix-agent" aria-describedby="firewall-zabbix-agent-hint zabbix-firewall-status" /> <span>Allow Zabbix agent port <code>TCP 10050</code> (saved preference)</span></label>

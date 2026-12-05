@@ -317,7 +317,12 @@
     const generation = sessionGeneration;
     const sessionChanged = () => confirmationFailure(409, 'Session changed. Review the operation before trying again.');
     const readMethod = meta.method === 'GET' || meta.method === 'HEAD' || meta.method === 'OPTIONS';
-    const viewerSelfService = meta.path === '/api/v1/auth/logout' || meta.path === '/api/v1/auth/change-password';
+    const viewerSelfService = meta.path === '/api/v1/auth/logout' ||
+      meta.path === '/api/v1/auth/change-password' ||
+      meta.path === '/api/v1/auth/confirm' ||
+      meta.path === '/api/v1/auth/totp/setup' ||
+      meta.path === '/api/v1/auth/totp/enable' ||
+      meta.path === '/api/v1/auth/totp/disable';
     if (currentRole === 'viewer' && !readMethod && !viewerSelfService) {
       return new Response(JSON.stringify({ error: 'read_only' }), {
         status: 403,

@@ -103,6 +103,7 @@ const hash='#mcp?state=fixture';
 const location={hash};
 let response, calls=0;
 const ctx=vm.createContext({document:{getElementById:el},location,
+  apiMessage:async r=>(await r.json().catch(()=>({}))).error||'error',
   withBusy:async (button,fn)=>{button.disabled=true;try{await fn();}finally{button.disabled=false;}},
   fetch:async()=>{calls++;return response;},hdr:()=>({}),show(){},setTok(){},refreshSession:async()=>{}});
 const start=page.indexOf('  function bindAuthForm(');
@@ -191,5 +192,58 @@ async function run() {
   }
 }
 run().catch(err=>{console.error(err);process.exitCode=1;});
+`)
+}
+
+func TestViewerSelfServiceTOTPAndErrorBody(t *testing.T) {
+	runVersionUI(t, `
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const page = require('node:fs').readFileSync(0, 'utf8');
+
+const totpEnd = page.indexOf('  function applyRoleCapabilities(');
+const totpStart = page.indexOf('  const VIEWER_SAFE_ACTIONS', 0);
+assert.ok(totpStart >= 0 && totpEnd > totpStart);
+const ctxActions = vm.createContext({});
+vm.runInContext(page.slice(totpStart, totpEnd) + '; globalThis.VIEWER_SAFE_ACTIONS = VIEWER_SAFE_ACTIONS;', ctxActions);
+for (const id of ['btn-totp-setup', 'btn-totp-enable', 'btn-totp-disable', 'btn-totp-dismiss']) {
+  assert.ok(ctxActions.VIEWER_SAFE_ACTIONS.has(id), 'missing viewer TOTP button: ' + id);
+}
+for (const id of ['btn-audit-refresh', 'btn-audit-more']) {
+  assert.ok(!ctxActions.VIEWER_SAFE_ACTIONS.has(id), 'audit action must be admin-only: ' + id);
+}
+
+const fetched = [];
+const window = {
+  location: {origin: 'https://panel.example'},
+  fetch: async (path) => {
+    fetched.push(path);
+    return Response.json({ok: true});
+  },
+};
+const ctx = vm.createContext({
+  window, URL, Request, Response, Headers, AbortController,
+  sessionStorage: {getItem: () => 'tok', setItem() {}, removeItem() {}},
+  clearNetworkEditors() {}, clearSettingsDrafts() {}, clearTOTPSecrets() {}, clearManagementTLSForm() {}, mcpConnectionsGeneration: 0,
+  passwordDialog: async () => null,
+});
+function include(start, end) {
+  const a = page.indexOf(start), b = page.indexOf(end, a);
+  assert.ok(a >= 0 && b > a);
+  vm.runInContext(page.slice(a, b), ctx);
+}
+include('  const TOK =', '  let modalSequence');
+include('  const nativeFetch', '  const HASH_TO_PANEL');
+vm.runInContext("currentRole = 'viewer'", ctx);
+
+async function run() {
+  for (const path of ['/api/v1/auth/confirm', '/api/v1/auth/totp/setup', '/api/v1/auth/totp/enable', '/api/v1/auth/totp/disable']) {
+    const r = await window.fetch(path, {method: 'POST'});
+    assert.equal(r.status, 200, path + ' should be allowed for viewer');
+  }
+  const blocked = await window.fetch('/api/v1/applications', {method: 'POST'});
+  assert.equal(blocked.status, 403, 'viewer POST /applications must still be blocked');
+  assert.equal(fetched.length, 4);
+}
+run().catch(err => {console.error(err); process.exitCode = 1;});
 `)
 }

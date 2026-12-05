@@ -326,7 +326,8 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-policy-matches-refresh', 'btn-events-refresh',
+    'btn-totp-setup', 'btn-totp-enable', 'btn-totp-disable', 'btn-totp-dismiss'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -518,8 +519,8 @@
     }
     const body = { current_password: cur, new_password: nw };
     const r = await fetch('/api/v1/auth/change-password', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+    if (!r.ok) { document.getElementById('pass-err').textContent = await apiMessage(r); return; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { document.getElementById('pass-err').textContent = j.error || await r.text(); return; }
     setTok(j.token);
     document.getElementById('old-pass').value = '';
     document.getElementById('new-pass').value = '';

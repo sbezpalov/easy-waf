@@ -14,7 +14,7 @@
           <button type="button" class="secondary" data-scroll-target="monitor-detections-title" data-viewer-action="true">Monitor detections</button>
           <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
           <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
-          <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
+          <button type="button" class="secondary admin-only" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
         </nav>
         <div class="panel panel--wide panel--scroll">
           <h3 id="blocked-requests-title" class="section-scroll-target" tabindex="-1">Blocked requests</h3>
@@ -168,6 +168,7 @@
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
+        <section class="admin-only" id="audit-log-section" aria-labelledby="audit-log-title">
         <h3 id="audit-log-title" class="section-scroll-target" tabindex="-1">Administrative audit</h3>
         <p class="dash-note dash-note--flush">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
         <div class="form-stack">
@@ -211,5 +212,6 @@
             <span id="audit-shown" class="dash-note"></span>
           </div>
         </div>
+        </section>
       </div>
 

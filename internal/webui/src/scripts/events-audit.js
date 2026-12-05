@@ -331,6 +331,7 @@
     const moreBtn = document.getElementById('btn-audit-more');
     const shownEl = document.getElementById('audit-shown');
     if (!tbody || !errEl) return false;
+    if (typeof currentRole !== 'undefined' && currentRole === 'viewer') return false;
     if (document.getElementById('view-app').classList.contains('hidden')) return false;
     if (panelFromHash() !== 'logs') return false;
     const showState = (state, message) => {
@@ -541,7 +542,10 @@
     const generation = ++eventsPanelGeneration;
     const freshness = document.getElementById('events-loaded-at');
     freshness.textContent = 'Loading…';
-    const loads = [loadBlocked(), loadPolicyMatches(), loadAuditPage(true)];
+    const loads = [loadBlocked(), loadPolicyMatches()];
+    if (typeof currentRole === 'undefined' || currentRole !== 'viewer') {
+      loads.push(loadAuditPage(true));
+    }
     if (typeof loadMonitor === 'function' && document.getElementById('monitor-tbody')) {
       loads.push(loadMonitor());
     }

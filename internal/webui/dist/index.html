@@ -1799,7 +1799,7 @@
           <div class="form-stack">
             <div class="form-field">
               <label class="form-check" for="prometheus-enabled"><input type="checkbox" id="prometheus-enabled" aria-describedby="prometheus-enabled-hint" /> <span>Enable Prometheus <code>/metrics</code></span></label>
-              <span class="field-hint" id="prometheus-enabled-hint">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access is restricted by <strong>management_allowed_cidrs</strong> only (no JWT). See <code>docs/MONITORING.md</code>.</span>
+              <span class="field-hint" id="prometheus-enabled-hint">When enabled, Prometheus can scrape <code>GET /metrics</code> on this management service. Access requires <strong>management_allowed_cidrs</strong> and <code>Authorization: Bearer &lt;EASY_WAF_METRICS_TOKEN&gt;</code> (not a panel user JWT). See <code>docs/MONITORING.md</code>.</span>
             </div>
             <div class="form-field">
               <label class="form-check" for="firewall-zabbix-agent"><input type="checkbox" id="firewall-zabbix-agent" aria-describedby="firewall-zabbix-agent-hint zabbix-firewall-status" /> <span>Allow Zabbix agent port <code>TCP 10050</code> (saved preference)</span></label>
@@ -1877,7 +1877,7 @@
           <button type="button" class="secondary" data-scroll-target="monitor-detections-title" data-viewer-action="true">Monitor detections</button>
           <button type="button" class="secondary" data-scroll-target="policy-matches-title" data-viewer-action="true">Publication matches</button>
           <button type="button" class="secondary admin-only" data-scroll-target="host-journal-title" data-viewer-action="true">Service journal</button>
-          <button type="button" class="secondary" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
+          <button type="button" class="secondary admin-only" data-scroll-target="audit-log-title" data-viewer-action="true">Administrative audit</button>
         </nav>
         <div class="panel panel--wide panel--scroll">
           <h3 id="blocked-requests-title" class="section-scroll-target" tabindex="-1">Blocked requests</h3>
@@ -2031,6 +2031,7 @@
           <p id="host-journal-status" class="msg dash-note" role="status" aria-live="polite">Choose filters and load a journal snapshot.</p>
           <pre id="host-journal-output" class="journal-output" tabindex="0" aria-label="Service journal output" aria-describedby="host-journal-help host-journal-status">Not loaded.</pre>
         </section>
+        <section class="admin-only" id="audit-log-section" aria-labelledby="audit-log-title">
         <h3 id="audit-log-title" class="section-scroll-target" tabindex="-1">Administrative audit</h3>
         <p class="dash-note dash-note--flush">Append-only administrative audit (mutating HTTP requests and engine events). Request bodies are not stored.</p>
         <div class="form-stack">
@@ -2074,6 +2075,7 @@
             <span id="audit-shown" class="dash-note"></span>
           </div>
         </div>
+        </section>
       </div>
 
       <section id="tab-about" class="tab-panel" aria-labelledby="about-title">
@@ -2448,7 +2450,12 @@
     const generation = sessionGeneration;
     const sessionChanged = () => confirmationFailure(409, 'Session changed. Review the operation before trying again.');
     const readMethod = meta.method === 'GET' || meta.method === 'HEAD' || meta.method === 'OPTIONS';
-    const viewerSelfService = meta.path === '/api/v1/auth/logout' || meta.path === '/api/v1/auth/change-password';
+    const viewerSelfService = meta.path === '/api/v1/auth/logout' ||
+      meta.path === '/api/v1/auth/change-password' ||
+      meta.path === '/api/v1/auth/confirm' ||
+      meta.path === '/api/v1/auth/totp/setup' ||
+      meta.path === '/api/v1/auth/totp/enable' ||
+      meta.path === '/api/v1/auth/totp/disable';
     if (currentRole === 'viewer' && !readMethod && !viewerSelfService) {
       return new Response(JSON.stringify({ error: 'read_only' }), {
         status: 403,
@@ -3255,7 +3262,8 @@
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
     'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
-    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-audit-refresh', 'btn-audit-more', 'btn-policy-matches-refresh', 'btn-events-refresh'
+    'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-policy-matches-refresh', 'btn-events-refresh',
+    'btn-totp-setup', 'btn-totp-enable', 'btn-totp-disable', 'btn-totp-dismiss'
   ]);
 
   function applyRoleCapabilities(role) {
@@ -3447,8 +3455,8 @@
     }
     const body = { current_password: cur, new_password: nw };
     const r = await fetch('/api/v1/auth/change-password', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+    if (!r.ok) { document.getElementById('pass-err').textContent = await apiMessage(r); return; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { document.getElementById('pass-err').textContent = j.error || await r.text(); return; }
     setTok(j.token);
     document.getElementById('old-pass').value = '';
     document.getElementById('new-pass').value = '';
@@ -4815,6 +4823,7 @@
         setStatusMessage(msg, 'Configuration bundle imported and applied.', 'success');
         toast('Configuration imported', 'ok');
         void refreshEdgeStatus();
+        if (typeof loadRevisions === 'function') void loadRevisions();
       }
     });
   }
@@ -5615,6 +5624,7 @@
     const moreBtn = document.getElementById('btn-audit-more');
     const shownEl = document.getElementById('audit-shown');
     if (!tbody || !errEl) return false;
+    if (typeof currentRole !== 'undefined' && currentRole === 'viewer') return false;
     if (document.getElementById('view-app').classList.contains('hidden')) return false;
     if (panelFromHash() !== 'logs') return false;
     const showState = (state, message) => {
@@ -5825,7 +5835,10 @@
     const generation = ++eventsPanelGeneration;
     const freshness = document.getElementById('events-loaded-at');
     freshness.textContent = 'Loading…';
-    const loads = [loadBlocked(), loadPolicyMatches(), loadAuditPage(true)];
+    const loads = [loadBlocked(), loadPolicyMatches()];
+    if (typeof currentRole === 'undefined' || currentRole !== 'viewer') {
+      loads.push(loadAuditPage(true));
+    }
     if (typeof loadMonitor === 'function' && document.getElementById('monitor-tbody')) {
       loads.push(loadMonitor());
     }
@@ -6515,14 +6528,18 @@
     const msg = document.getElementById('edge-network-msg');
     setStatusMessage(msg, '');
     if (!cachedSettings) { setStatusMessage(msg, 'Load saved settings on this page before saving.', 'warning'); return; }
-    const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(edgeNetworkPatch()) });
-    if (r.ok) {
-      cachedSettings = await r.json();
-      loadEdgeNetworkFromSettings();
-      setStatusMessage(msg, 'Edge network saved. Apply HAProxy to use it.', 'success');
-      markPendingApply(true);
-    } else {
-      setStatusMessage(msg, await r.text(), 'error');
+    try {
+      const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(edgeNetworkPatch()) });
+      if (r.ok) {
+        cachedSettings = await r.json();
+        loadEdgeNetworkFromSettings();
+        setStatusMessage(msg, 'Edge network saved. Apply HAProxy to use it.', 'success');
+        markPendingApply(true);
+      } else {
+        setStatusMessage(msg, await r.text(), 'error');
+      }
+    } catch (err) {
+      setStatusMessage(msg, err && err.message ? err.message : String(err), 'error');
     }
   };
 

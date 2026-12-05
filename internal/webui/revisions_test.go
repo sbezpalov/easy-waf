@@ -45,6 +45,11 @@ const rows = [
 const groups = {'.btn-rollback': []};
 const msg = {textContent: '', className: '',
   setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
+const bundleMsg = {textContent: '', className: '',
+  setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];}};
+const bundleDiff = {textContent: '', classList: {add(){}, remove(){}}};
+const importInput = {value: '{"schema_version":1}'};
+const importBtn = {};
 const box = {innerHTML: '', querySelectorAll: s => groups[s] || []};
 const refreshBtn = {}, edgeRefreshBtn = {}, freshness = {textContent: ''};
 const states = [], notices = [], requests = [], refreshed = [];
@@ -52,6 +57,7 @@ let confirmResult = true;
 let edgeStatusResult = {};
 let responder = async () => ({ok: true, status: 200, json: async () => rows});
 const context = {
+  withBusy: async (_b, fn) => fn(),
   tableState: (b, state, opts) => states.push([state, opts && opts.message]),
   refreshSession: () => refreshed.push('session'),
   apiMessage: async r => 'api-error-' + r.status,
@@ -72,6 +78,10 @@ const context = {
     if (id === 'btn-revisions-refresh') return refreshBtn;
     if (id === 'btn-edge-refresh') return edgeRefreshBtn;
     if (id === 'edge-loaded-at') return freshness;
+    if (id === 'config-import-json') return importInput;
+    if (id === 'config-bundle-msg') return bundleMsg;
+    if (id === 'config-bundle-diff') return bundleDiff;
+    if (id === 'btn-config-import') return importBtn;
     return null;
   }},
 };
@@ -172,6 +182,26 @@ async function run() {
   responder = async () => ({ok: true, status: 200, json: async () => ({invalid: true})});
   assert.equal(await context.loadRevisions(), false);
   assert.deepEqual(states.at(-1), ['error', 'The revisions API returned an invalid response.']);
+
+  confirmResult = true;
+  requests.length = 0;
+  refreshed.length = 0;
+  responder = async (url) => url.startsWith('/api/v1/config/import')
+    ? {ok: true, status: 200, json: async () => ({
+        diff: {
+          settings_changed: true,
+          applications: {create: 0, update: 1, unchanged: 0},
+          ipbl_local: {create: 0, update: 0, unchanged: 0},
+          ipbl_sources: {create: 0, update: 0, unchanged: 0},
+          ipwl_local: {create: 0, update: 0, unchanged: 0},
+          blocked_user_agents: {create: 0, update: 0, unchanged: 0},
+        },
+      })}
+    : {ok: true, status: 200, json: async () => rows};
+  await context.runConfigImport(false);
+  await new Promise(r => setImmediate(r));
+  assert.ok(refreshed.includes('edge'), 'live import refreshes edge status');
+  assert.ok(requests.some(r => r.url === '/api/v1/revisions?limit=50'), 'live import reloads revisions');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `
