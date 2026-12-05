@@ -12,6 +12,8 @@ import (
 	"os/user"
 	"strconv"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // The service account is a Linux appliance identity. Failure to resolve it
@@ -33,15 +35,22 @@ func allowPeer(conn *net.UnixConn) error {
 	if peerCheckBypassed() {
 		return nil
 	}
-	raw, err := conn.File()
+	raw, err := conn.SyscallConn()
 	if err != nil {
 		return err
 	}
-	defer raw.Close()
-	fd := int(raw.Fd())
-	ucred, err := syscall.GetsockoptUcred(fd, syscall.SOL_SOCKET, syscall.SO_PEERCRED)
-	if err != nil {
+	var ucred *unix.Ucred
+	var credErr error
+	if err := raw.Control(func(fd uintptr) {
+		ucred, credErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+	}); err != nil {
 		return err
+	}
+	if credErr != nil {
+		return credErr
+	}
+	if ucred == nil {
+		return fmt.Errorf("missing peer credentials")
 	}
 	uid := int(ucred.Uid)
 	// Root may call the broker (emergency tooling). Non-root peers must be the

@@ -6,13 +6,21 @@
 package hostd
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 
 	"golang.org/x/sys/unix"
 )
 
-const authorizedKeysTmpName = ".authorized_keys.easy-waf"
+func randomAuthorizedKeysTmpName() (string, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return "", err
+	}
+	return ".authorized_keys.easy-waf." + hex.EncodeToString(buf[:]), nil
+}
 
 // writeAuthorizedKeys installs authorized_keys for a managed account without ever
 // following a symlink.
@@ -57,18 +65,33 @@ func writeAuthorizedKeys(home string, uid, gid int, content []byte) error {
 		return fmt.Errorf("chmod .ssh: %w", err)
 	}
 
-	// Write to a temporary file inside .ssh and rename over authorized_keys, so a
-	// failed write can never leave a truncated key file (which would lock the
-	// account's operator out on the next login).
-	tmpFD, err := openatBeneath(sshFD, authorizedKeysTmpName,
-		unix.O_WRONLY|unix.O_CREAT|unix.O_TRUNC|unix.O_CLOEXEC, 0o600)
+	// Write to an exclusive randomized temporary file inside .ssh and rename
+	// over authorized_keys, so a failed write can never leave a truncated key
+	// file and a pre-created FIFO or hardlink cannot block or redirect root.
+	tmpName, err := randomAuthorizedKeysTmpName()
+	if err != nil {
+		return fmt.Errorf("generate authorized_keys temp name: %w", err)
+	}
+	tmpFD, err := openatBeneath(sshFD, tmpName,
+		unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC, 0o600)
 	if err != nil {
 		return fmt.Errorf("create authorized_keys: %w", err)
 	}
-	tmp := os.NewFile(uintptr(tmpFD), authorizedKeysTmpName)
+	var tmpStat unix.Stat_t
+	if err := unix.Fstat(tmpFD, &tmpStat); err != nil {
+		_ = unix.Close(tmpFD)
+		_ = unix.Unlinkat(sshFD, tmpName, 0)
+		return fmt.Errorf("stat authorized_keys: %w", err)
+	}
+	if tmpStat.Mode&unix.S_IFMT != unix.S_IFREG || tmpStat.Nlink != 1 {
+		_ = unix.Close(tmpFD)
+		_ = unix.Unlinkat(sshFD, tmpName, 0)
+		return fmt.Errorf("unexpected authorized_keys temp file type")
+	}
+	tmp := os.NewFile(uintptr(tmpFD), tmpName)
 	cleanup := func() {
 		_ = tmp.Close()
-		_ = unix.Unlinkat(sshFD, authorizedKeysTmpName, 0)
+		_ = unix.Unlinkat(sshFD, tmpName, 0)
 	}
 	if _, err := tmp.Write(content); err != nil {
 		cleanup()
@@ -87,11 +110,11 @@ func writeAuthorizedKeys(home string, uid, gid int, content []byte) error {
 		return fmt.Errorf("sync authorized_keys: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		_ = unix.Unlinkat(sshFD, authorizedKeysTmpName, 0)
+		_ = unix.Unlinkat(sshFD, tmpName, 0)
 		return fmt.Errorf("close authorized_keys: %w", err)
 	}
-	if err := unix.Renameat(sshFD, authorizedKeysTmpName, sshFD, "authorized_keys"); err != nil {
-		_ = unix.Unlinkat(sshFD, authorizedKeysTmpName, 0)
+	if err := unix.Renameat(sshFD, tmpName, sshFD, "authorized_keys"); err != nil {
+		_ = unix.Unlinkat(sshFD, tmpName, 0)
 		return fmt.Errorf("rename authorized_keys: %w", err)
 	}
 	return nil
