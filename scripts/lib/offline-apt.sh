@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Select the HAProxy branch used by both the offline builder and installer.
 offline_haproxy_package() {
   case "$1" in
