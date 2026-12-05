@@ -308,8 +308,11 @@
   }
 
   function loadIpblFetchCIDRsFromSettings() {
+    if (!cachedSettings) return;
+    const extEl = document.getElementById('ipbl-external-enabled');
+    if (extEl) extEl.checked = cachedSettings.ipbl_external_enabled !== false;
     const ta = document.getElementById('ipbl-fetch-allowed-cidrs');
-    if (!ta || !cachedSettings) return;
+    if (!ta) return;
     const list = cachedSettings.ipbl_fetch_allowed_cidrs;
     ta.value = Array.isArray(list) ? list.join('\n') : '';
   }

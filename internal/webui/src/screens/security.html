@@ -123,8 +123,15 @@
         <div class="panel panel--narrow panel--spaced">
           <h4>External blocklist feeds</h4>
           <p class="dash-note dash-note--flush">Plain-text IP/CIDR lists pulled over HTTP(S) — for example the hub.mscs.ru <code>/feeds/ip-blocklist</code> aggregate. Address ranges (<code>10.0.0.5-10.0.0.9</code>) expand to CIDRs on import. A feed that stops answering keeps its last good copy for up to 7 days.</p>
-          <div class="row">
-            <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label class="form-check" for="ipbl-external-enabled"><input id="ipbl-external-enabled" type="checkbox" checked aria-describedby="ipbl-external-enabled-hint ipbl-feeds-msg" /> <span>Enable external blocklist feeds</span></label>
+              <span class="field-hint" id="ipbl-external-enabled-hint">Merge enabled external feeds into <code>ip_blacklist.map</code>. Uncheck for air-gapped local-only mode.</span>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="btn-ipbl-external-save">Save feeds toggle</button>
+              <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
+            </div>
           </div>
           <div id="ipbl-feeds-table" class="table-scroll"></div>
           <div class="form-stack">
@@ -137,7 +144,7 @@
               <div class="form-field">
                 <label for="ipbl-feed-url">Feed URL</label>
                 <input id="ipbl-feed-url" placeholder="https://hub.mscs.ru/feeds/ip-blocklist" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-feed-url-hint ipbl-feeds-msg" />
-                <span class="field-hint" id="ipbl-feed-url-hint">One IP or CIDR per line, # comments. TLS also trusts the pinned INCO Enterprise Root.</span>
+                <span class="field-hint" id="ipbl-feed-url-hint">One IP, CIDR, or range per line; # and ; comments supported. TLS also trusts the pinned INCO Enterprise Root.</span>
               </div>
               <div class="form-field">
                 <label for="ipbl-feed-token">Bearer token</label>
@@ -147,7 +154,7 @@
               <div class="form-field">
                 <label for="ipbl-feed-refresh">Refresh interval, seconds</label>
                 <input id="ipbl-feed-refresh" inputmode="numeric" placeholder="3600" aria-describedby="ipbl-feed-refresh-hint ipbl-feeds-msg" />
-                <span class="field-hint" id="ipbl-feed-refresh-hint">How often the feed is re-downloaded (default 3600).</span>
+                <span class="field-hint" id="ipbl-feed-refresh-hint">Background refresh and applies skip re-downloading until this interval elapses (default 3600).</span>
               </div>
               <div class="form-field">
                 <label class="form-check" for="ipbl-feed-drop-private"><input id="ipbl-feed-drop-private" type="checkbox" checked aria-describedby="ipbl-feed-drop-private-hint ipbl-feeds-msg" /> <span>Drop private / bogon ranges</span></label>

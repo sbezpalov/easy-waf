@@ -1182,8 +1182,15 @@
         <div class="panel panel--narrow panel--spaced">
           <h4>External blocklist feeds</h4>
           <p class="dash-note dash-note--flush">Plain-text IP/CIDR lists pulled over HTTP(S) — for example the hub.mscs.ru <code>/feeds/ip-blocklist</code> aggregate. Address ranges (<code>10.0.0.5-10.0.0.9</code>) expand to CIDRs on import. A feed that stops answering keeps its last good copy for up to 7 days.</p>
-          <div class="row">
-            <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
+          <div class="form-stack">
+            <div class="form-field">
+              <label class="form-check" for="ipbl-external-enabled"><input id="ipbl-external-enabled" type="checkbox" checked aria-describedby="ipbl-external-enabled-hint ipbl-feeds-msg" /> <span>Enable external blocklist feeds</span></label>
+              <span class="field-hint" id="ipbl-external-enabled-hint">Merge enabled external feeds into <code>ip_blacklist.map</code>. Uncheck for air-gapped local-only mode.</span>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="btn-ipbl-external-save">Save feeds toggle</button>
+              <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
+            </div>
           </div>
           <div id="ipbl-feeds-table" class="table-scroll"></div>
           <div class="form-stack">
@@ -1196,7 +1203,7 @@
               <div class="form-field">
                 <label for="ipbl-feed-url">Feed URL</label>
                 <input id="ipbl-feed-url" placeholder="https://hub.mscs.ru/feeds/ip-blocklist" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-feed-url-hint ipbl-feeds-msg" />
-                <span class="field-hint" id="ipbl-feed-url-hint">One IP or CIDR per line, # comments. TLS also trusts the pinned INCO Enterprise Root.</span>
+                <span class="field-hint" id="ipbl-feed-url-hint">One IP, CIDR, or range per line; # and ; comments supported. TLS also trusts the pinned INCO Enterprise Root.</span>
               </div>
               <div class="form-field">
                 <label for="ipbl-feed-token">Bearer token</label>
@@ -1206,7 +1213,7 @@
               <div class="form-field">
                 <label for="ipbl-feed-refresh">Refresh interval, seconds</label>
                 <input id="ipbl-feed-refresh" inputmode="numeric" placeholder="3600" aria-describedby="ipbl-feed-refresh-hint ipbl-feeds-msg" />
-                <span class="field-hint" id="ipbl-feed-refresh-hint">How often the feed is re-downloaded (default 3600).</span>
+                <span class="field-hint" id="ipbl-feed-refresh-hint">Background refresh and applies skip re-downloading until this interval elapses (default 3600).</span>
               </div>
               <div class="form-field">
                 <label class="form-check" for="ipbl-feed-drop-private"><input id="ipbl-feed-drop-private" type="checkbox" checked aria-describedby="ipbl-feed-drop-private-hint ipbl-feeds-msg" /> <span>Drop private / bogon ranges</span></label>
@@ -3311,7 +3318,7 @@
   const VIEWER_SAFE_ACTIONS = new Set([
     'btn-dashboard-refresh', 'btn-apps-refresh', 'btn-certs', 'btn-cs-dec', 'btn-cs-ping',
     'btn-network-refresh', 'btn-about-refresh', 'btn-edge-refresh', 'btn-users-refresh', 'btn-mcp-refresh', 'btn-system-refresh',
-    'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipwl-load',
+    'btn-f2b-refresh', 'btn-geoip-lookup', 'btn-ipbl-load', 'btn-ipbl-feeds-load', 'btn-ipwl-load',
     'btn-revisions-refresh', 'btn-settings-load', 'btn-certs-settings-load', 'btn-security-settings-load', 'btn-cs-settings-load', 'btn-ua-load', 'btn-blocked-refresh',
     'btn-blocked-more', 'btn-monitor-refresh', 'btn-monitor-more', 'btn-policy-matches-refresh', 'btn-events-refresh',
     'btn-totp-setup', 'btn-totp-enable', 'btn-totp-disable', 'btn-totp-dismiss'
@@ -5196,8 +5203,11 @@
   }
 
   function loadIpblFetchCIDRsFromSettings() {
+    if (!cachedSettings) return;
+    const extEl = document.getElementById('ipbl-external-enabled');
+    if (extEl) extEl.checked = cachedSettings.ipbl_external_enabled !== false;
     const ta = document.getElementById('ipbl-fetch-allowed-cidrs');
-    if (!ta || !cachedSettings) return;
+    if (!ta) return;
     const list = cachedSettings.ipbl_fetch_allowed_cidrs;
     ta.value = Array.isArray(list) ? list.join('\n') : '';
   }
@@ -7080,12 +7090,19 @@
   };
   document.getElementById('btn-ipbl-sync').onclick = async () => {
     setStatusMessage(document.getElementById('ipbl-msg'), '');
-    const r = await fetch('/api/v1/ipbl/sync', { method: 'POST', headers: hdr(), body: '{}' });
-    if (r.ok) {
-      markPendingApply(true);
-      setStatusMessage(document.getElementById('ipbl-msg'), 'Sync OK (map updated).', 'success');
-    } else {
-      setStatusMessage(document.getElementById('ipbl-msg'), await r.text(), 'error');
+    try {
+      const r = await fetch('/api/v1/ipbl/sync', { method: 'POST', headers: hdr(), body: '{}' });
+      if (r.ok) {
+        markPendingApply(true);
+        setStatusMessage(document.getElementById('ipbl-msg'), 'Sync OK (map updated).', 'success');
+        if (ipblFeedsLoaded) {
+          void loadIpblFeeds();
+        }
+      } else {
+        setStatusMessage(document.getElementById('ipbl-msg'), await r.text(), 'error');
+      }
+    } catch (e) {
+      setStatusMessage(document.getElementById('ipbl-msg'), (e && e.message) || 'Sync failed.', 'error');
     }
   };
   document.getElementById('btn-ipbl-add').onclick = async () => {
@@ -7232,8 +7249,35 @@
   // --- External blocklist feeds ---
   let ipblFeeds = [];
   let ipblFeedEditId = '';
+  let ipblFeedsLoaded = false;
   const ipblFeedsMsg = (text, kind) => setStatusMessage(document.getElementById('ipbl-feeds-msg'), text, kind);
   const escFeed = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  const extSaveBtn = document.getElementById('btn-ipbl-external-save');
+  if (extSaveBtn) {
+    extSaveBtn.onclick = async () => {
+      ipblFeedsMsg('');
+      if (!cachedSettings) {
+        ipblFeedsMsg('Load saved settings on this page before saving.', 'warning');
+        return;
+      }
+      const extEl = document.getElementById('ipbl-external-enabled');
+      const patch = { ipbl_external_enabled: extEl ? !!extEl.checked : true };
+      try {
+        const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(patch) });
+        if (r.ok) {
+          cachedSettings = await r.json();
+          loadIpblFetchCIDRsFromSettings();
+          markPendingApply(true);
+          ipblFeedsMsg('Saved. Sync lists or Apply HAProxy to use new external-feeds setting.', 'success');
+        } else {
+          ipblFeedsMsg(await r.text(), 'error');
+        }
+      } catch (e) {
+        ipblFeedsMsg((e && e.message) || 'Save failed.', 'error');
+      }
+    };
+  }
 
   function resetIpblFeedForm() {
     ipblFeedEditId = '';
@@ -7304,11 +7348,18 @@
   async function loadIpblFeeds() {
     const box = document.getElementById('ipbl-feeds-table');
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
-    if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
-    const j = await r.json().catch(() => null);
-    ipblFeeds = Array.isArray(j) ? j : [];
-    renderIpblFeeds();
+    try {
+      const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
+      if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
+      const txt = await r.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (_) { j = null; }
+      ipblFeeds = Array.isArray(j) ? j : [];
+      ipblFeedsLoaded = true;
+      renderIpblFeeds();
+    } catch (e) {
+      tableState(box, 'error', { message: (e && e.message) || 'Failed to load feeds.' });
+    }
   }
 
   document.getElementById('btn-ipbl-feeds-load').onclick = loadIpblFeeds;
@@ -7318,10 +7369,11 @@
     const name = document.getElementById('ipbl-feed-name').value.trim();
     const url = document.getElementById('ipbl-feed-url').value.trim();
     if (!name || !url) { ipblFeedsMsg('Name and feed URL are required.', 'error'); return; }
+    const existing = ipblFeedEditId ? ipblFeeds.find((x) => x.id === ipblFeedEditId) : null;
     const body = {
       name: name,
       url: url,
-      enabled: true,
+      enabled: existing ? !!existing.enabled : true,
       drop_private: document.getElementById('ipbl-feed-drop-private').checked
     };
     if (ipblFeedEditId) body.id = ipblFeedEditId;
@@ -7330,12 +7382,18 @@
     const token = document.getElementById('ipbl-feed-token').value;
     if (token !== '') body.auth_token = token;
     else if (document.getElementById('ipbl-feed-clear-token').checked) body.auth_token = '';
-    const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
-    if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
-    markPendingApply(true);
-    toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
-    resetIpblFeedForm();
-    await loadIpblFeeds();
+    try {
+      const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+      if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+      markPendingApply(true);
+      toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
+      resetIpblFeedForm();
+      await loadIpblFeeds();
+    } catch (e) {
+      const msgText = (e && e.message) || 'Failed to save feed.';
+      toast(msgText, 'err');
+      ipblFeedsMsg(msgText, 'error');
+    }
   };
   const listenModeEl = document.getElementById('listen-mode');
   if (listenModeEl) listenModeEl.addEventListener('change', syncListenModeUI);

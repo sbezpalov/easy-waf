@@ -44,18 +44,22 @@ let responder = async () => ({ok: true, status: 200, json: async () => null, tex
 const makeDelBtn = (idAttr, id, value) => ({getAttribute: n => n === idAttr ? id : value, onclick: null});
 const ipblDelButtons = [makeDelBtn('data-ipbl-del', 'bl-1', '10.0.0.0/8')];
 const uaDelButtons = [makeDelBtn('data-ua-del', 'ua-1', 'curl/8')];
+const makeFeedEditBtn = id => ({getAttribute: n => n === 'data-feed-edit' ? id : '', onclick: null});
+const feedEditButtons = [makeFeedEditBtn('f-disabled')];
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
   disabled: false, checked: false,
   setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   click: () => clicks.push(id), focus: () => focuses.push(id),
   querySelectorAll: sel => sel === '[data-ipbl-del]' ? ipblDelButtons
-    : sel === '[data-ua-del]' ? uaDelButtons : []};
+    : sel === '[data-ua-del]' ? uaDelButtons
+    : sel === '[data-feed-edit]' ? feedEditButtons : []};
 const context = {
   cachedSettings: null,
   parseIpblFetchCIDRsTextarea: () => ['10.0.0.0/8', '192.168.0.0/16'],
   loadIpblFetchCIDRsFromSettings: () => cidrsReloads.push(1),
   loadBotProtectionFromSettings: () => botReloads.push(1),
   tableState: (b, state, opts) => states.push([state, opts && opts.message]),
+  statusBadge: (text, kind) => '[' + kind + ':' + text + ']',
   confirmProtectiveRuleChange: async (kind, value) => {confirms.push([kind, value]); return confirmResult},
   withFocusableBusy: (btn, fn) => fn(),
   markPendingApply: v => pending.push(v),
@@ -203,6 +207,65 @@ async function run() {
   assert.equal(requests[0].url, '/api/v1/security/blocked-ua');
   assert.equal(requests[0].body, '{"pattern":"python-requests/2","comment":"scripts"}');
   assert.equal(el('ua-pattern').value, '', 'pattern field resets after add');
+
+  // External blocklist feeds: global toggle, edit-preserves-enabled, sync reload, and network errors.
+  requests.length = 0;
+  context.cachedSettings = null;
+  await el('btn-ipbl-external-save').onclick();
+  assert.equal(el('ipbl-feeds-msg').textContent, 'Load saved settings on this page before saving.');
+  assert.equal(requests.length, 0);
+
+  context.cachedSettings = {ipbl_external_enabled: true};
+  el('ipbl-external-enabled').checked = false;
+  responder = async () => ({ok: true, status: 200, json: async () => ({ipbl_external_enabled: false}), text: async () => ''});
+  await el('btn-ipbl-external-save').onclick();
+  assert.equal(requests[0].method, 'PATCH');
+  assert.equal(requests[0].url, '/api/v1/settings');
+  assert.equal(requests[0].body, '{"ipbl_external_enabled":false}');
+  assert.equal(el('ipbl-feeds-msg')['data-state'], 'success');
+
+  const feedsList = [
+    {id: 'f-disabled', name: 'Disabled Feed', url: 'https://feeds.example/disabled.txt', enabled: false, drop_private: true, auth_token_set: false, refresh_seconds: 1800},
+  ];
+  responder = async () => ({ok: true, status: 200, text: async () => JSON.stringify(feedsList)});
+  await el('btn-ipbl-feeds-load').onclick();
+  assert.ok(el('ipbl-feeds-table').innerHTML.includes('Disabled Feed'));
+  assert.ok(feedEditButtons[0].onclick, 'feed edit button handler bound');
+
+  feedEditButtons[0].onclick();
+  el('ipbl-feed-name').value = 'Renamed Disabled Feed';
+  requests.length = 0;
+  await el('btn-ipbl-feed-save').onclick();
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].url, '/api/v1/ipbl/sources');
+  assert.equal(JSON.parse(requests[0].body).enabled, false, 'editing a disabled feed must preserve enabled=false');
+  assert.equal(JSON.parse(requests[0].body).name, 'Renamed Disabled Feed');
+  assert.equal(requests[1].url, '/api/v1/ipbl/sources', 'saving feed reloads feeds table');
+
+  // New feed after reset defaults enabled to true.
+  el('btn-ipbl-feed-reset').onclick();
+  el('ipbl-feed-name').value = 'Fresh Feed';
+  el('ipbl-feed-url').value = 'https://feeds.example/fresh.txt';
+  requests.length = 0;
+  await el('btn-ipbl-feed-save').onclick();
+  assert.equal(JSON.parse(requests[0].body).enabled, true, 'new feed defaults enabled=true');
+
+  // Sync after feeds are loaded triggers background reload of feeds table.
+  requests.length = 0;
+  responder = async (url) => url === '/api/v1/ipbl/sources'
+    ? ({ok: true, status: 200, text: async () => JSON.stringify(feedsList)})
+    : ({ok: true, status: 200, text: async () => ''});
+  await el('btn-ipbl-sync').onclick();
+  assert.equal(el('ipbl-msg').textContent, 'Sync OK (map updated).');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests[0].url, '/api/v1/ipbl/sync');
+  assert.equal(requests[1].url, '/api/v1/ipbl/sources');
+
+  // Sync network error surfaces gracefully on ipbl-msg.
+  responder = async () => { throw new Error('network down'); };
+  await el('btn-ipbl-sync').onclick();
+  assert.equal(el('ipbl-msg')['data-state'], 'error');
+  assert.equal(el('ipbl-msg').textContent, 'network down');
 }
 run().catch(error => {console.error(error); process.exitCode = 1});
 `

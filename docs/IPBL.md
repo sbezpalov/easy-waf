@@ -5,11 +5,11 @@
 ### Blacklist
 
 - **Local entries** (`ipbl_local`): administrator-defined IPv4/IPv6 or CIDR strings, editable via API (`/api/v1/ipbl/local`).
-- **External sources** (`ipbl_external_sources`): HTTP(S) URLs pointing to plain-text lists (one IP or CIDR per line, `#` comments allowed). Fetched periodically when `SyncAndWrite` runs (on HAProxy apply and via `POST /api/v1/ipbl/sync`).
+- **External sources** (`ipbl_external_sources`): HTTP(S) URLs pointing to plain-text lists (one IP, CIDR, or range per line; `#` and `;` full-line or inline comments supported). Fetched on **`POST /api/v1/ipbl/sync`** (forced download), on HAProxy apply when due, and by a background scheduler checking every minute against each source's **`refresh_seconds`** TTL (default `3600`). When due feeds are refreshed by the background scheduler and the live edge has no unrelated pending DB changes (with `EASY_WAF_NO_AUTO_APPLY` unset), the edge reconciles via `ApplyIfChanged`; otherwise updated maps are written without prematurely applying pending edits.
 
 **Feed outages:** every successful download is also saved as that source's last good copy under `state/ipbl/feeds/<source-id>.list`. If a later download fails (DNS, network or HTTP error), the last good copy is merged instead, for at most **7 days** after it was downloaded (`ipbl.FeedMaxStale`); the source's `last_error` then says which copy is in use. After 7 days a still-failing feed contributes nothing. A feed the fetch policy refuses (SSRF guard or `ipbl_fetch_allowed_cidrs`, whether before the request, at connect time or on a redirect; or a bad URL scheme) gets no fallback: that is configuration, not an outage. A copy is used only for the URL it was downloaded from. The next apply or sync after a source is disabled or deleted, or after `ipbl_external_enabled` is turned off, deletes the copies concerned, so a source re-enabled after that starts from its next successful download. (Disabled and re-enabled with no apply or sync in between, a source keeps its copy, which is then at most 7 days old.)
 
-**SSRF protection (default):** only **public** feed URLs are allowed. **Hard-blocked** destinations (loopback, link-local, metadata **169.254.x**, CGNAT **100.64.0.0/10**, unspecified) are never allowed, even via allowlist.
+**SSRF protection (default):** only **public** feed URLs are allowed, without embedded URL credentials or opaque forms. **Hard-blocked** destinations (loopback, link-local, metadata **169.254.x** and AWS IPv6 IMDS **`fd00:ec2::254`**, CGNAT **100.64.0.0/10**, unspecified) are never allowed, even via allowlist. Cross-host or scheme-change HTTP redirects strip `Authorization` headers so bearer tokens cannot leak off-origin or across subdomains.
 
 **Trusted internal feeds (split-DNS):** set global **`ipbl_fetch_allowed_cidrs`** to the RFC1918 ranges where your feeds live (e.g. `192.168.1.0/24`). UI: **Security → IP Blacklist → Trusted internal CIDRs for feed fetch** (one CIDR per line). Checks run at URL save, sync, dial time, and on redirects.
 
@@ -17,7 +17,7 @@ Deprecated: **`ipbl_allow_private_fetch`** — when `true` and `ipbl_fetch_allow
 
 **Feed ingestion details:**
 
-- **Bearer token (`auth_token`):** feeds behind authentication (e.g. hub.mscs.ru) get the stored token as `Authorization: Bearer <token>`. The token is write-only: the API reports `auth_token_set`, never the value; config bundles neither export nor import it; on upsert an omitted `auth_token` keeps the stored one and `""` clears it. Prefer the token field over credentials embedded in the URL — error messages may quote the URL, never the header.
+- **Bearer token (`auth_token`):** feeds behind authentication (e.g. hub.mscs.ru) get the stored token as `Authorization: Bearer <token>`. The token is write-only: the API reports `auth_token_set`, never the value; config bundles neither export nor import it; on upsert an omitted `auth_token` keeps the stored one and `""` clears it. Embedded credentials in URLs are rejected; use `auth_token` instead.
 - **Address ranges:** feed lines of the form `first-last` (FireHOL/Spamhaus style, e.g. `10.0.0.5-10.0.0.9`) expand into the minimal covering set of CIDRs instead of being dropped.
 - **`drop_private`:** removes entries that cannot be a public client address (RFC1918, CGNAT `100.64.0.0/10`, loopback, link-local, documentation ranges `192.0.2.0/24`/`198.51.100.0/24`/`203.0.113.0/24`, multicast, `240.0.0.0/4`, ULA/link-local v6, and friends) at ingest. Enable it for public aggregates that ship bogons (FireHOL-derived lists), so the blacklist cannot deny LAN clients. Prefixes only partially overlapping those ranges are kept. Default off: intentionally private internal feeds keep working.
 
@@ -41,7 +41,7 @@ acl ipbl_black src -f /path/to/ip_blacklist.map
 http-request deny deny_status 403 if ipbl_black
 ```
 
-Disable external merging with global setting `ipbl_external_enabled: false` (SME “air-gapped” mode).
+Disable external merging with global setting `ipbl_external_enabled: false` (SME “air-gapped” mode), configurable in UI under **Security → IP Blacklist → External blocklist feeds**.
 
 ### Allowlist
 

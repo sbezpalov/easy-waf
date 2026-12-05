@@ -51,12 +51,19 @@
   };
   document.getElementById('btn-ipbl-sync').onclick = async () => {
     setStatusMessage(document.getElementById('ipbl-msg'), '');
-    const r = await fetch('/api/v1/ipbl/sync', { method: 'POST', headers: hdr(), body: '{}' });
-    if (r.ok) {
-      markPendingApply(true);
-      setStatusMessage(document.getElementById('ipbl-msg'), 'Sync OK (map updated).', 'success');
-    } else {
-      setStatusMessage(document.getElementById('ipbl-msg'), await r.text(), 'error');
+    try {
+      const r = await fetch('/api/v1/ipbl/sync', { method: 'POST', headers: hdr(), body: '{}' });
+      if (r.ok) {
+        markPendingApply(true);
+        setStatusMessage(document.getElementById('ipbl-msg'), 'Sync OK (map updated).', 'success');
+        if (ipblFeedsLoaded) {
+          void loadIpblFeeds();
+        }
+      } else {
+        setStatusMessage(document.getElementById('ipbl-msg'), await r.text(), 'error');
+      }
+    } catch (e) {
+      setStatusMessage(document.getElementById('ipbl-msg'), (e && e.message) || 'Sync failed.', 'error');
     }
   };
   document.getElementById('btn-ipbl-add').onclick = async () => {
@@ -203,8 +210,35 @@
   // --- External blocklist feeds ---
   let ipblFeeds = [];
   let ipblFeedEditId = '';
+  let ipblFeedsLoaded = false;
   const ipblFeedsMsg = (text, kind) => setStatusMessage(document.getElementById('ipbl-feeds-msg'), text, kind);
   const escFeed = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  const extSaveBtn = document.getElementById('btn-ipbl-external-save');
+  if (extSaveBtn) {
+    extSaveBtn.onclick = async () => {
+      ipblFeedsMsg('');
+      if (!cachedSettings) {
+        ipblFeedsMsg('Load saved settings on this page before saving.', 'warning');
+        return;
+      }
+      const extEl = document.getElementById('ipbl-external-enabled');
+      const patch = { ipbl_external_enabled: extEl ? !!extEl.checked : true };
+      try {
+        const r = await fetch('/api/v1/settings', { method: 'PATCH', headers: hdr(), body: JSON.stringify(patch) });
+        if (r.ok) {
+          cachedSettings = await r.json();
+          loadIpblFetchCIDRsFromSettings();
+          markPendingApply(true);
+          ipblFeedsMsg('Saved. Sync lists or Apply HAProxy to use new external-feeds setting.', 'success');
+        } else {
+          ipblFeedsMsg(await r.text(), 'error');
+        }
+      } catch (e) {
+        ipblFeedsMsg((e && e.message) || 'Save failed.', 'error');
+      }
+    };
+  }
 
   function resetIpblFeedForm() {
     ipblFeedEditId = '';
@@ -275,11 +309,18 @@
   async function loadIpblFeeds() {
     const box = document.getElementById('ipbl-feeds-table');
     tableState(box, 'loading');
-    const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
-    if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
-    const j = await r.json().catch(() => null);
-    ipblFeeds = Array.isArray(j) ? j : [];
-    renderIpblFeeds();
+    try {
+      const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
+      if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
+      const txt = await r.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (_) { j = null; }
+      ipblFeeds = Array.isArray(j) ? j : [];
+      ipblFeedsLoaded = true;
+      renderIpblFeeds();
+    } catch (e) {
+      tableState(box, 'error', { message: (e && e.message) || 'Failed to load feeds.' });
+    }
   }
 
   document.getElementById('btn-ipbl-feeds-load').onclick = loadIpblFeeds;
@@ -289,10 +330,11 @@
     const name = document.getElementById('ipbl-feed-name').value.trim();
     const url = document.getElementById('ipbl-feed-url').value.trim();
     if (!name || !url) { ipblFeedsMsg('Name and feed URL are required.', 'error'); return; }
+    const existing = ipblFeedEditId ? ipblFeeds.find((x) => x.id === ipblFeedEditId) : null;
     const body = {
       name: name,
       url: url,
-      enabled: true,
+      enabled: existing ? !!existing.enabled : true,
       drop_private: document.getElementById('ipbl-feed-drop-private').checked
     };
     if (ipblFeedEditId) body.id = ipblFeedEditId;
@@ -301,10 +343,16 @@
     const token = document.getElementById('ipbl-feed-token').value;
     if (token !== '') body.auth_token = token;
     else if (document.getElementById('ipbl-feed-clear-token').checked) body.auth_token = '';
-    const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
-    if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
-    markPendingApply(true);
-    toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
-    resetIpblFeedForm();
-    await loadIpblFeeds();
+    try {
+      const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+      if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+      markPendingApply(true);
+      toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
+      resetIpblFeedForm();
+      await loadIpblFeeds();
+    } catch (e) {
+      const msgText = (e && e.message) || 'Failed to save feed.';
+      toast(msgText, 'err');
+      ipblFeedsMsg(msgText, 'error');
+    }
   };
