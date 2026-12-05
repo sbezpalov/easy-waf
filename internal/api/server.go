@@ -1006,11 +1006,25 @@ func (s *Server) upsertIPBLSource(w http.ResponseWriter, r *http.Request) {
 	}
 	e := config.IPBLExternalSource{ // an omitted "enabled" means on
 		ID:             strings.TrimSpace(req.ID),
-		Name:           req.Name,
-		URL:            req.URL,
+		Name:           strings.TrimSpace(req.Name),
+		URL:            strings.TrimSpace(req.URL),
 		Enabled:        req.Enabled == nil || *req.Enabled,
 		RefreshSeconds: req.RefreshSeconds,
 		DropPrivate:    req.DropPrivate,
+	}
+	if e.Name == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
+		return
+	}
+	if e.ID != "" {
+		if err := config.ValidateResourceID("ipbl source", e.ID); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+	}
+	if e.RefreshSeconds < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "refresh_seconds must be >= 0"})
+		return
 	}
 	allowed := ipbl.ParseFeedAllowedPrefixes(s.Eng.Settings())
 	if _, err := ipbl.ValidateFeedURLContext(r.Context(), e.URL, allowed); err != nil {

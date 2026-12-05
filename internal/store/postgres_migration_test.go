@@ -151,3 +151,23 @@ func TestApplicationEdgeOptionsRoundTrip(t *testing.T) {
 		t.Fatalf("expected cleared edge options after update, got comp=%v h2=%v headers=%#v", updated.CompressionEnabled, updated.BackendH2, updated.CustomResponseHeaders)
 	}
 }
+
+func TestMigration034IPBLSourceEdgeTrigger(t *testing.T) {
+	t.Parallel()
+
+	normalized := strings.ToLower(strings.Join(strings.Fields(migrationSQL("034_ipbl_source_edge_trigger.sql")), " "))
+	for _, required := range []string{
+		"drop trigger if exists ipbl_sources_edge_generation_values on ipbl_external_sources",
+		"create trigger ipbl_sources_edge_generation_values",
+		"after update of name, url, enabled, auth_token, drop_private on ipbl_external_sources",
+	} {
+		if !strings.Contains(normalized, required) {
+			t.Fatalf("migration 034 is missing %q: %s", required, normalized)
+		}
+	}
+	for _, excluded := range []string{"last_fetch_at", "last_error"} {
+		if strings.Contains(normalized, excluded) {
+			t.Fatalf("migration 034 must not trigger edge generation on fetch status column %q: %s", excluded, normalized)
+		}
+	}
+}

@@ -240,6 +240,23 @@ func TestDeleteUnknownLocalEntriesIs404(t *testing.T) {
 	}
 }
 
+func TestIPBLSourceRejectsInvalidInput(t *testing.T) {
+	s := &Server{}
+	for _, body := range []string{
+		`{"name":"","url":"https://203.0.113.10/list.txt"}`,
+		`{"name":"   ","url":"https://203.0.113.10/list.txt"}`,
+		`{"id":"../escape","name":"feed","url":"https://203.0.113.10/list.txt"}`,
+		`{"id":"bad id","name":"feed","url":"https://203.0.113.10/list.txt"}`,
+		`{"name":"feed","url":"https://203.0.113.10/list.txt","refresh_seconds":-1}`,
+	} {
+		rec := httptest.NewRecorder()
+		s.upsertIPBLSource(rec, httptest.NewRequest(http.MethodPost, "/api/v1/ipbl/sources", strings.NewReader(body)))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d (%s), want 400", body, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 func mustSource(t *testing.T, body string) *config.IPBLExternalSource {
 	t.Helper()
 	var e config.IPBLExternalSource
