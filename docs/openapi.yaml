@@ -112,6 +112,61 @@ components:
           type: boolean
         normalize_uri:
           type: boolean
+    IPBLExternalSource:
+      type: object
+      description: External blocklist feed as returned by the API. The bearer token is write-only; `auth_token_set` reports its presence.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        url:
+          type: string
+        enabled:
+          type: boolean
+        refresh_seconds:
+          type: integer
+        drop_private:
+          type: boolean
+          description: Non-routable entries (RFC1918, CGNAT, documentation ranges, …) are removed from the downloaded feed.
+        auth_token_set:
+          type: boolean
+        last_fetch_at:
+          type: string
+          format: date-time
+        last_error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    IPBLExternalSourceWrite:
+      type: object
+      required: [name, url]
+      properties:
+        id:
+          type: string
+          description: Omit to create a new source.
+        name:
+          type: string
+        url:
+          type: string
+          description: http/https only; the resolved destination must pass the feed SSRF policy.
+        enabled:
+          type: boolean
+          default: true
+        refresh_seconds:
+          type: integer
+          default: 3600
+        drop_private:
+          type: boolean
+          default: false
+        auth_token:
+          type: string
+          maxLength: 512
+          description: Bearer token for the feed. Omitted keeps the stored token, "" clears it. Never returned by the API.
     Application:
       type: object
       required: [name, public_host, backend_host, backend_port, profile]
@@ -1085,15 +1140,32 @@ paths:
         - bearerAuth: []
       responses:
         '200':
-          description: External IPBL sources
+          description: External IPBL sources. `auth_token_set` reports whether a bearer token is stored; the token itself is never returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/IPBLExternalSource' }
     post:
       tags: [IP Lists]
       summary: Create or update external IPBL feed source
+      description: >-
+        Upsert keyed on `id`. An omitted `auth_token` keeps the stored token;
+        `""` clears it; any other value replaces it. The token is sent to the
+        feed as `Authorization: Bearer …` and is never readable back.
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IPBLExternalSourceWrite' }
       responses:
         '200':
           description: Saved IPBL source
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IPBLExternalSource' }
   /api/v1/ipbl/sources/{id}:
     parameters:
       - in: path

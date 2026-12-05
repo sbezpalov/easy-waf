@@ -973,6 +973,8 @@ Lists the external blocklist feeds, ordered by `name`.
       "url": "https://www.spamhaus.org/drop/drop.txt",
       "enabled": true,
       "refresh_seconds": 3600,
+      "drop_private": false,
+      "auth_token_set": false,
       "last_fetch_at": "2026-10-19T08:00:00Z",
       "last_error": "",
       "created_at": "2026-10-01T12:00:00Z",
@@ -980,12 +982,12 @@ Lists the external blocklist feeds, ordered by `name`.
     }
   ]
   ```
-  `last_fetch_at` and `last_error` are omitted when unset. They are written only by the feed fetcher during sync/apply.
+  `last_fetch_at` and `last_error` are omitted when unset. They are written only by the feed fetcher during sync/apply. `auth_token_set` reports whether a bearer token is stored; the token itself is never returned.
 - **Errors:** `500` (text/plain) on a database error.
 
 ### `POST /api/v1/ipbl/sources`
 Creates or updates an external feed. This is an upsert keyed on `id`, with the same semantics as `POST /ipbl/local`. It does not fetch the feed; fetching happens on sync/apply.
-- **Request body** (JSON, `config.IPBLExternalSource`):
+- **Request body** (JSON):
 
   | Field | Type | Notes |
   |---|---|---|
@@ -994,17 +996,19 @@ Creates or updates an external feed. This is an upsert keyed on `id`, with the s
   | `url` | string | required; `http` or `https` only; checked by the SSRF guard (below) |
   | `enabled` | bool | defaults to `true` when omitted |
   | `refresh_seconds` | int | `<= 0` or omitted is stored as `3600` |
+  | `drop_private` | bool | drop RFC1918/CGNAT/loopback/documentation and other non-routable entries from the downloaded feed (default `false`) |
+  | `auth_token` | string | optional bearer token sent as `Authorization: Bearer …`; omitted keeps the stored token, `""` clears it, any other value replaces it; max 512 chars, no spaces/control characters |
 
   `last_fetch_at` and `last_error` in the body are ignored: a new source starts without them, and an update keeps the stored values.
 
   ```json
-  { "name": "firehol-level1", "url": "https://iplists.firehol.org/files/firehol_level1.netset", "refresh_seconds": 86400 }
+  { "name": "INCO IBL (hub.mscs.ru)", "url": "https://hub.mscs.ru/feeds/ip-blocklist", "auth_token": "<token from /admin/access>", "drop_private": true, "refresh_seconds": 3600 }
   ```
 
   **URL validation:** the URL is parsed, and the scheme must be `http`/`https`. The host is resolved, and **every** resolved address (or the literal IP) must pass the feed SSRF policy. Loopback, link-local (including `169.254.x` metadata), CGNAT `100.64.0.0/10` and unspecified addresses are always rejected. Private (RFC 1918) addresses are rejected unless they fall inside `ipbl_fetch_allowed_cidrs`, or the deprecated `ipbl_allow_private_fetch` is on and that list is empty. The hostname must resolve at save time.
 
-- **Response:** `200` with the stored source (same shape as the list items), including its current fetch status.
-- **Errors:** `400` (JSON) `{"error": "..."}` when the URL fails validation (bad scheme, DNS failure, blocked destination). `400` (text/plain) for malformed JSON. `500` (text/plain) on a database error.
+- **Response:** `200` with the stored source (same shape as the list items), including its current fetch status and `auth_token_set`; never the token.
+- **Errors:** `400` (JSON) `{"error": "..."}` when the URL fails validation (bad scheme, DNS failure, blocked destination) or the token is not header-safe. `400` (text/plain) for malformed JSON. `500` (text/plain) on a database error.
 
 ### `DELETE /api/v1/ipbl/sources/{id}`
 Deletes an external feed. Its saved feed copy on disk is removed by the next sync or apply.
