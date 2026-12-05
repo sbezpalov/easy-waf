@@ -52,7 +52,8 @@ assumes parts of it will be attacked and that one of them will eventually lose:
   time**, because a config-injection bug produces a file `haproxy -c` happily
   accepts.
 - Outbound fetches (blocklist feeds, CrowdSec LAPI) re-check the resolved IP at
-  dial time — closing DNS rebinding — and refuse redirects.
+  dial time — closing DNS rebinding; CrowdSec LAPI refuses redirects, and IPBL
+  blocklist fetches re-validate every redirect target (up to 5 redirects).
 - Release artifacts are verified against `SHA256SUMS` before anything is unpacked.
 
 The controls and the reasoning behind them: [docs/SECURITY.md](docs/SECURITY.md).
@@ -143,6 +144,7 @@ this way: [ADR 0001](docs/adr/0001-packaging-and-installer.md).
 cmd/easy-waf-api/     Management API + embedded UI, HAProxy render and apply
 cmd/easy-waf-acmed/   ACME worker (Lego)
 cmd/easy-waf-hostd/   Root broker: allowlisted privileged host operations
+cmd/easy-waf-mcpd/    Loopback-only MCP server daemon for read-only diagnostics
 cmd/easy-waf-admin/   CLI: diagnostics, enrollment, emergency access recovery
 internal/             store (PostgreSQL), haproxy, api, auth, acme, ipbl, geoip, …
 scripts/              install, upgrade, backup/restore, appliance smoke test
@@ -200,7 +202,7 @@ No performance numbers: they depend on the hardware and were not measured here.
 Pictures of the panel are not in the repository. They have to be taken on a
 running appliance; a generated mock would show a UI this build might not match.
 The panel tabs are dashboard, applications, certificates, configuration,
-network, security, CrowdSec, Fail2Ban, logs, system, users and settings.
+network, security, CrowdSec, Fail2Ban, logs, system, MCP, users, settings, and about.
 
 ## Name
 

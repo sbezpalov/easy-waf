@@ -98,11 +98,13 @@ internal/webui/src/
     crowdsec.html
     fail2ban.html
     system.html
+    mcp.html
     network.html
     users.html
     edge-changes.html
     settings.html
     events-audit.html
+    about.html
   document-before-script.html
   scripts/
     renderers.js
@@ -217,8 +219,9 @@ Users; Phase 2d adds Edge changes, Settings and Events & audit. Every routed
 screen now has an independent source partial.
 
 Extract static screen sections without changing IDs, hash routes, order,
-labels, classes or visible text. Run the 12-screen route/reflow/AX matrix after
-each small group. Do not combine this phase with navigation redesign.
+labels, classes or visible text. Every routed screen (14 partials in total)
+now has its own source file under `internal/webui/src/screens/`. Do not
+combine this phase with navigation redesign.
 
 ### 3. Split JavaScript by responsibility
 
@@ -235,9 +238,10 @@ The users module owns `loadPanelUsers` with the role-change, password-reset,
 user-creation handler with the one-time temporary password dialog. The
 revisions module owns `shortSha`, `esc`, `loadRevisions` and the rollback
 confirm flow with pending-apply status refresh, with the apps-refresh
-and apply handlers moving with it. The GeoIP settings module owns the save, provider-change, MMDB
-validate, upload and lookup handlers together with the shared settings state
-and GeoIP helpers. The Fail2Ban
+and apply handlers moving with it. The GeoIP settings module owns the GeoIP,
+ACME/Zabbix status, shared settings drafts, and edge network helpers (with the
+GeoIP/Settings/ACME/CrowdSec/WAF/Edge-network save and upload handlers currently
+still residing in `dashboard.js`). The Fail2Ban
 module owns the jail overview, the delegated unban flow and the manual unban
 form. CrowdSec is split by bundle position into `crowdsec-status.js` (decisions
 table and the certs dashboard button) and `crowdsec-actions.js` (ping, allow,
@@ -275,16 +279,16 @@ that drive the apt clean button. The apt updates module owns the single
 interaction guard around the package streams (check, upgrade, autoremove
 preview and clean), the ndjson log consumption with size limits, the
 reconnect-to-running-upgrade attach, the services table with the
-critical-unit danger confirm, and the reboot/shutdown power controls. The TOTP module owns the self-setup
-handlers (setup, enable, dismiss, disable) together with the shared
-`totpGeneration` state and status helpers (`totp.js`), while shell navigation,
-session/role capabilities, and auth bindings live in `shell-auth.js` and
-publication rules, path policies, profiles, application cards, and diagnostics
-live in `application-editor.js`. Likewise, `geoip-settings.js` owns GeoIP,
-ACME/Zabbix status, shared settings drafts, and edge network settings, while
+critical-unit danger confirm, and the reboot/shutdown power controls. The `totp.js`
+module owns the shared `totpGeneration` state and status helpers (with the
+`btn-totp-*` self-setup click handlers currently still residing in
+`application-editor.js`), while shell navigation, session/role capabilities, and
+auth bindings live in `shell-auth.js` and publication rules, path policies,
+profiles, application cards, and diagnostics live in `application-editor.js`.
 `certificates.js`, `events-audit.js`, and `dashboard.js` own certificate
-summaries, events/journal/audit views, and dashboard polling plus notification/ACME
-save handlers.
+summaries, events/journal/audit views, and dashboard polling plus settings/ACME/
+notification save handlers (with dashboard polling timers remaining across
+`certificates.js` and `events-audit.js` pending final responsibility cleanup).
 Generation still produces exactly one plain inline script.
 
 Concatenate source modules into the existing single script in a fixed order.

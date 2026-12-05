@@ -397,7 +397,7 @@ and remains unverified in that run.
 The [GeoIP follow-up](release-evidence/1.6.1-geoip-smoke.md) observed upstream
 IPinfo rate limiting and corrected smoke's silent non-200 skip. One live run
 with the fixed script passed 19 checks with 0 failures and 2 optional skips.
-**Summary.** Capability tables (*Security hardening* … *Platform constraints*): Done — **36**, Partial — **0**, Missing — **0**, N/A — **0**. Acceptance criteria AC-01 … AC-10: Done — **9**, Partial — **1** (AC-03), at the individual scopes below. AC-05 includes [external mobile-client acceptance on PVE](release-evidence/1.6.1-pve-ac05-mobile.md). These counts describe coverage, not approval of the current release candidate.
+**Summary.** Capability tables (*Security hardening* … *Platform constraints*): Done — **35**, In progress — **1**, Partial — **0**, Missing — **0**, N/A — **0**. Acceptance criteria AC-01 … AC-10: Done — **9**, Partial — **1** (AC-03), at the individual scopes below. AC-05 includes [external mobile-client acceptance on PVE](release-evidence/1.6.1-pve-ac05-mobile.md). These counts describe coverage, not approval of the current release candidate.
 
 This document records **what the appliance is required to do and where each
 requirement is implemented** — the original MVP scope, the security work that
@@ -462,12 +462,12 @@ Full appliance installation and external ACME/WAN acceptance remain manual.
 
 | Requirement | Status | Where |
 |-------------|--------|-------|
-| Web UI (LAN): 12 tabs — dashboard, apps, certs, config, network, security, crowdsec, fail2ban, logs, system, users, settings | **Done** | see **7.7**; `internal/webui/dist/index.html` |
+| Web UI (LAN): 14 tabs — dashboard, apps, certs, config, network, security, crowdsec, fail2ban, logs, system, mcp, users, settings, about | **Done** | see **7.7**; `internal/webui/dist/index.html` |
 | Certificates, logs, stats, health | **Done** | see **7.7**, **7.8**; audit, `/health` (liveness), `/health/ready` (503 without PostgreSQL), `/status` |
 | Per-application availability diagnosis | **Done** | Applications → **Diagnose**; read-only `GET /applications/{id}/diagnostics` separates DNS, actual TLS material, applied route, HAProxy runtime and backend health, with explicit unknown/not-applicable states |
 | Scoped service journal | **Done** | Administrator-only Events & audit panel uses existing `GET /host/journal`; fixed allowlisted services and bounded time/priority/line filters, text-only output |
 | High-risk interaction consistency | **Done** | Contextual confirmations for protective-rule and user deletion/reset actions; accessible SSH-key editor; temporary panel passwords use explicit reveal/copy/acknowledge and are cleared when the dialog closes |
-| Cross-screen reflow and accessibility | **Done** | All 12 screens verified at 390/768/1440 px and a 200% reflow equivalent; visible form controls have accessible names, mobile navigation restores focus, warnings have semantic toast variants, and sign-in guidance is HTTPS-first |
+| Cross-screen reflow and accessibility | **Done** | All 14 screens (12 primary operational views plus MCP and About) verified at 390/768/1440 px and a 200% reflow equivalent; visible form controls have accessible names, mobile navigation restores focus, warnings have semantic toast variants, and sign-in guidance is HTTPS-first |
 | Backup/restore | **Done** | **AC-10**; `scripts/backup.sh`, `restore.sh`, E2E `scripts/test-backup-restore.sh`; System explicitly discloses that backup/restore are CLI-only and shows the packaged commands without fake GUI actions |
 | Web UI maintainability | **In progress** | `docs/WEBUI_MAINTAINABILITY.md`; deterministic generation and completed Phase 2 screen partials cover every route; Phase 3b begins responsibility-based JavaScript separation with shared leaf renderers while preserving byte-identical `dist/index.html`, one inline script and the exact CSP hash |
 
@@ -495,7 +495,7 @@ Full appliance installation and external ACME/WAN acceptance remain manual.
 
 ### 7.3 HAProxy engine — **Done** (template, checksum, validate, revisions/rollback, golden)
 
-### 7.4 Security profiles — **Done** (profile names: `balanced`, `strict`, `trusted-lan`, `public-app`, `php-app`, `home-assistant`, `ha-mcp`, `none`, `custom`) — `internal/profiles/profiles.go`, `docs/SECURITY_PROFILES.md`
+### 7.4 Security profiles — **Done** (profile names: `balanced`, `strict`, `trusted-lan`, `public-app`, `php-app`, `home-assistant`, `ha-mcp`, `openclaw`, `none`, `custom`) — `internal/profiles/profiles.go`, `docs/SECURITY_PROFILES.md`
 
 ### 7.9 Path exposure and Home Assistant MCP — **Done** (migration `020_path_policy.sql`, `Application.path_policy`, allowlist 404, required header / edge token 401, per-path stick-table and `set-timeout server`, frontend `timeout client` when HAProxy 2.8 cannot set it per request, preset `ha-mcp`, golden `ha-mcp`, live test `TestLivePathPolicy`, UI path exposure, [HA-MCP.md](HA-MCP.md))
 

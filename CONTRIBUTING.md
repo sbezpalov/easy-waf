@@ -31,17 +31,20 @@ Worth opening an issue **before** writing code:
 - anything that changes the database schema;
 - new privileged operations in the broker — each one widens the root attack surface
   and needs a design discussion first;
-- UI features (the UI is embedded and hand-written, without a build step).
+- UI features (the UI is embedded without an npm/bundler step; edit sources under
+  `internal/webui/src/` and regenerate `internal/webui/dist/index.html` with
+  `go generate ./internal/webui`).
 
 ## Documentation and translations
 
 `docs/` is written in **English**, and English is canonical: when a translation
-and the English text disagree, the English one is right. Four documents also
-exist in Russian — `QUICKSTART.ru.md`, `SECURITY.ru.md`, `TROUBLESHOOTING.ru.md`,
-`API.ru.md` — the ones an operator reads while something is broken, and the API
+and the English text disagree, the English one is right. Several documents also
+exist in Russian — `README.ru.md` in the root plus `QUICKSTART.ru.md`,
+`SECURITY.ru.md`, `TROUBLESHOOTING.ru.md`, `API.ru.md`, `ACCEPTANCE.ru.md`, and
+`HA-MCP.ru.md` under `docs/` — including the operational guides and API
 reference.
 
-If you change one of those three, either update the Russian file in the same pull
+If you change one of those documents, either update the Russian file in the same pull
 request or say in the PR that it now lags. A translation that quietly drifts is
 worse than none, particularly in `SECURITY.ru.md`, where the difference between
 "is rejected" and "is currently not checked" is the whole point of the sentence.
@@ -155,8 +158,9 @@ reload behaviour), say so in the PR and, if you can, run
   // SPDX-License-Identifier: Apache-2.0
   ```
 
-  Nothing in CI enforces this yet, so it is on the author and the reviewer.
-  `git grep -L 'SPDX-License-Identifier' -- '*.go'` lists any file that is missing it.
+  `repopolicy_test.go` (`TestRepoPolicyGoSPDXHeaders`) enforces this in `go test ./...`
+  and CI; `git grep -L 'SPDX-License-Identifier' -- '*.go'` also lists any file
+  that is missing it.
 - Shell scripts: `set -euo pipefail`, shellcheck-clean, no secrets in `argv`
   (command lines are world-readable — use `curl --config -` or a file).
 
