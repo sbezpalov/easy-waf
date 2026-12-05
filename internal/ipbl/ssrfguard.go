@@ -5,6 +5,7 @@ package ipbl
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"net/http"
@@ -133,10 +134,13 @@ func safeDialControl(allowed []netip.Prefix) func(network, address string, c sys
 }
 
 // newFeedClient builds an http.Client with SSRF protections for external IPBL feeds.
+// TLS trusts the system roots plus the pinned INCO Enterprise Root, so feeds
+// served by hub.mscs.ru verify with either a public or an enterprise certificate.
 func newFeedClient(allowed []netip.Prefix) *http.Client {
 	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: safeDialControl(allowed)}
 	tr := &http.Transport{
 		DialContext:           dialer.DialContext,
+		TLSClientConfig:       &tls.Config{RootCAs: feedTLSRoots(), MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 20 * time.Second,
 		DisableKeepAlives:     true,
