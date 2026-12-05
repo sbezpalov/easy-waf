@@ -745,15 +745,19 @@ func (s *Server) crowdsecDecisions(w http.ResponseWriter, r *http.Request) {
 }
 
 // settingsAPIJSON is the JSON shape for settings API responses: never exposes CrowdSecLAPIKey (json:"-"),
-// but adds crowdsec_lapi_key_set so the UI can show whether a key is stored.
+// or notification bearer credentials/webhook URLs, adding *_set booleans instead.
 type settingsAPIJSON struct {
 	config.GlobalSettings
 	CrowdSecLAPIKeySet bool `json:"crowdsec_lapi_key_set"`
-	// Shadows the embedded field so the stored token is never returned.
-	NotifyTelegramBotToken    string `json:"notify_telegram_bot_token,omitempty"`
-	NotifyTelegramBotTokenSet bool   `json:"notify_telegram_bot_token_set"`
-	NotifyNtfyToken           string `json:"notify_ntfy_token,omitempty"`
-	NotifyNtfyTokenSet        bool   `json:"notify_ntfy_token_set"`
+	// Shadow credential fields so stored tokens/webhook URLs are never returned.
+	NotifyWebhookURL           string `json:"notify_webhook_url,omitempty"`
+	NotifyWebhookURLSet        bool   `json:"notify_webhook_url_set"`
+	NotifyTelegramBotToken     string `json:"notify_telegram_bot_token,omitempty"`
+	NotifyTelegramBotTokenSet  bool   `json:"notify_telegram_bot_token_set"`
+	NotifyNtfyToken            string `json:"notify_ntfy_token,omitempty"`
+	NotifyNtfyTokenSet         bool   `json:"notify_ntfy_token_set"`
+	NotifyDiscordWebhookURL    string `json:"notify_discord_webhook_url,omitempty"`
+	NotifyDiscordWebhookURLSet bool   `json:"notify_discord_webhook_url_set"`
 }
 
 func (s *Server) writeSettingsResponse(w http.ResponseWriter, code int, gs config.GlobalSettings) {
@@ -761,8 +765,10 @@ func (s *Server) writeSettingsResponse(w http.ResponseWriter, code int, gs confi
 		GlobalSettings:     gs,
 		CrowdSecLAPIKeySet: strings.TrimSpace(gs.CrowdSecLAPIKey) != "",
 
-		NotifyTelegramBotTokenSet: strings.TrimSpace(gs.NotifyTelegramBotToken) != "",
-		NotifyNtfyTokenSet:        strings.TrimSpace(gs.NotifyNtfyToken) != "",
+		NotifyWebhookURLSet:        strings.TrimSpace(gs.NotifyWebhookURL) != "",
+		NotifyTelegramBotTokenSet:  strings.TrimSpace(gs.NotifyTelegramBotToken) != "",
+		NotifyNtfyTokenSet:         strings.TrimSpace(gs.NotifyNtfyToken) != "",
+		NotifyDiscordWebhookURLSet: strings.TrimSpace(gs.NotifyDiscordWebhookURL) != "",
 	})
 }
 

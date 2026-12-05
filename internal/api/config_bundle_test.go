@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,30 +28,13 @@ type memoryBundleBackend struct {
 	blockedUA   []config.BlockedUserAgent
 	audits      []string
 	applyCalls  int
+	applyErr    error
 }
 
 func (m *memoryBundleBackend) StateDir() string                { return m.stateDir }
 func (m *memoryBundleBackend) Settings() config.GlobalSettings { return m.settings }
-func (m *memoryBundleBackend) UpdateSettings(_ context.Context, fn func(config.GlobalSettings) (config.GlobalSettings, error)) (config.GlobalSettings, error) {
-	next, err := fn(m.settings)
-	if err != nil {
-		return m.settings, err
-	}
-	m.settings = next
-	return next, nil
-}
 func (m *memoryBundleBackend) ListApplications(context.Context) ([]config.Application, error) {
 	return append([]config.Application(nil), m.apps...), nil
-}
-func (m *memoryBundleBackend) UpsertApplication(_ context.Context, a *config.Application) error {
-	for i := range m.apps {
-		if m.apps[i].ID == a.ID {
-			m.apps[i] = *a
-			return nil
-		}
-	}
-	m.apps = append(m.apps, *a)
-	return nil
 }
 func (m *memoryBundleBackend) ListCertificates(context.Context) ([]config.Certificate, error) {
 	return append([]config.Certificate(nil), m.certs...), nil
@@ -57,61 +42,114 @@ func (m *memoryBundleBackend) ListCertificates(context.Context) ([]config.Certif
 func (m *memoryBundleBackend) ListIPBLLocal(context.Context) ([]config.IPBLLocalEntry, error) {
 	return append([]config.IPBLLocalEntry(nil), m.ipblLocal...), nil
 }
-func (m *memoryBundleBackend) UpsertIPBLLocal(_ context.Context, e *config.IPBLLocalEntry) error {
-	for i := range m.ipblLocal {
-		if m.ipblLocal[i].ID == e.ID {
-			m.ipblLocal[i] = *e
-			return nil
-		}
-	}
-	m.ipblLocal = append(m.ipblLocal, *e)
-	return nil
-}
 func (m *memoryBundleBackend) ListIPBLExternalSources(context.Context) ([]config.IPBLExternalSource, error) {
 	return append([]config.IPBLExternalSource(nil), m.ipblSources...), nil
-}
-func (m *memoryBundleBackend) UpsertIPBLExternalSource(_ context.Context, e *config.IPBLExternalSource) error {
-	for i := range m.ipblSources {
-		if m.ipblSources[i].ID == e.ID {
-			m.ipblSources[i] = *e
-			return nil
-		}
-	}
-	m.ipblSources = append(m.ipblSources, *e)
-	return nil
 }
 func (m *memoryBundleBackend) ListIPWLLocal(context.Context) ([]config.IPWLLocalEntry, error) {
 	return append([]config.IPWLLocalEntry(nil), m.ipwlLocal...), nil
 }
-func (m *memoryBundleBackend) UpsertIPWLLocal(_ context.Context, e *config.IPWLLocalEntry) error {
-	for i := range m.ipwlLocal {
-		if m.ipwlLocal[i].ID == e.ID {
-			m.ipwlLocal[i] = *e
-			return nil
-		}
-	}
-	m.ipwlLocal = append(m.ipwlLocal, *e)
-	return nil
-}
 func (m *memoryBundleBackend) ListBlockedUserAgents(context.Context) ([]config.BlockedUserAgent, error) {
 	return append([]config.BlockedUserAgent(nil), m.blockedUA...), nil
-}
-func (m *memoryBundleBackend) UpsertBlockedUserAgent(_ context.Context, e *config.BlockedUserAgent) error {
-	for i := range m.blockedUA {
-		if m.blockedUA[i].ID == e.ID {
-			m.blockedUA[i] = *e
-			return nil
-		}
-	}
-	m.blockedUA = append(m.blockedUA, *e)
-	return nil
 }
 func (m *memoryBundleBackend) AppendAudit(_ context.Context, action string, _ any) error {
 	m.audits = append(m.audits, action)
 	return nil
 }
-func (m *memoryBundleBackend) MaybeAutoApply(context.Context, string) error {
+func (m *memoryBundleBackend) CommitBundle(
+	_ context.Context,
+	settings config.GlobalSettings,
+	apps []config.Application,
+	ipblLocal []config.IPBLLocalEntry,
+	ipblSources []config.IPBLExternalSource,
+	ipwlLocal []config.IPWLLocalEntry,
+	blockedUA []config.BlockedUserAgent,
+) error {
+	prevSettings := m.settings
+	prevApps := append([]config.Application(nil), m.apps...)
+	prevIPBL := append([]config.IPBLLocalEntry(nil), m.ipblLocal...)
+	prevSources := append([]config.IPBLExternalSource(nil), m.ipblSources...)
+	prevIPWL := append([]config.IPWLLocalEntry(nil), m.ipwlLocal...)
+	prevUA := append([]config.BlockedUserAgent(nil), m.blockedUA...)
+
+	m.settings = settings
+	upsert := func() {
+		for _, a := range apps {
+			found := false
+			for i := range m.apps {
+				if m.apps[i].ID == a.ID {
+					m.apps[i] = a
+					found = true
+					break
+				}
+			}
+			if !found {
+				m.apps = append(m.apps, a)
+			}
+		}
+		for _, e := range ipblLocal {
+			found := false
+			for i := range m.ipblLocal {
+				if m.ipblLocal[i].ID == e.ID {
+					m.ipblLocal[i] = e
+					found = true
+					break
+				}
+			}
+			if !found {
+				m.ipblLocal = append(m.ipblLocal, e)
+			}
+		}
+		for _, e := range ipblSources {
+			found := false
+			for i := range m.ipblSources {
+				if m.ipblSources[i].ID == e.ID {
+					m.ipblSources[i] = e
+					found = true
+					break
+				}
+			}
+			if !found {
+				m.ipblSources = append(m.ipblSources, e)
+			}
+		}
+		for _, e := range ipwlLocal {
+			found := false
+			for i := range m.ipwlLocal {
+				if m.ipwlLocal[i].ID == e.ID {
+					m.ipwlLocal[i] = e
+					found = true
+					break
+				}
+			}
+			if !found {
+				m.ipwlLocal = append(m.ipwlLocal, e)
+			}
+		}
+		for _, e := range blockedUA {
+			found := false
+			for i := range m.blockedUA {
+				if m.blockedUA[i].ID == e.ID {
+					m.blockedUA[i] = e
+					found = true
+					break
+				}
+			}
+			if !found {
+				m.blockedUA = append(m.blockedUA, e)
+			}
+		}
+	}
+	upsert()
 	m.applyCalls++
+	if m.applyErr != nil {
+		m.settings = prevSettings
+		m.apps = prevApps
+		m.ipblLocal = prevIPBL
+		m.ipblSources = prevSources
+		m.ipwlLocal = prevIPWL
+		m.blockedUA = prevUA
+		return fmt.Errorf("%w: %v", errBundleApplyRejected, m.applyErr)
+	}
 	return nil
 }
 
@@ -120,6 +158,7 @@ func newTestBundleServer() (*Server, *memoryBundleBackend) {
 	gs.CrowdSecLAPIKey = "secret-crowdsec-key"
 	gs.NotifyWebhookURL = "https://hooks.example.test/secret-path"
 	gs.NotifyTelegramBotToken = "123456:SECRET_TELEGRAM_TOKEN"
+	gs.NotifyNtfyURL = "https://ntfy.example.test/secret-topic?auth=tk_query"
 	gs.NotifyNtfyToken = "tk_secret_ntfy"
 	gs.NotifyDiscordWebhookURL = "https://discord.com/api/webhooks/1/secret-discord"
 
@@ -158,6 +197,7 @@ func TestConfigExportStripsSecrets(t *testing.T) {
 		"secret-crowdsec-key",
 		"https://hooks.example.test/secret-path",
 		"SECRET_TELEGRAM_TOKEN",
+		"https://ntfy.example.test/secret-topic",
 		"tk_secret_ntfy",
 		"secret-discord",
 	} {
@@ -253,6 +293,7 @@ func TestConfigImportDryRunAndApply(t *testing.T) {
 	}
 	if be.settings.CrowdSecLAPIKey != "secret-crowdsec-key" ||
 		be.settings.NotifyTelegramBotToken != "123456:SECRET_TELEGRAM_TOKEN" ||
+		be.settings.NotifyNtfyURL != "https://ntfy.example.test/secret-topic?auth=tk_query" ||
 		be.settings.NotifyDiscordWebhookURL != "https://discord.com/api/webhooks/1/secret-discord" {
 		t.Fatal("existing secrets must be preserved when omitted from imported bundle")
 	}
@@ -265,5 +306,103 @@ func TestConfigImportDryRunAndApply(t *testing.T) {
 	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import", bytes.NewReader(badBytes)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for schema_version 99, got %d", rec.Code)
+	}
+}
+
+func TestConfigImportValidationAndAtomicRollback(t *testing.T) {
+	s, be := newTestBundleServer()
+
+	// 1. Invalid spike threshold is rejected.
+	b := ConfigBundle{SchemaVersion: ConfigBundleSchemaVersion, Settings: stripBundleSettings(be.settings)}
+	b.Settings.NotifyBlockedSpikeThreshold = 2_000_000
+	raw, _ := json.Marshal(b)
+	rec := httptest.NewRecorder()
+	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import", bytes.NewReader(raw)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for excessive spike threshold, got %d", rec.Code)
+	}
+
+	// 2. Host collision with a different application ID is rejected before DB writes.
+	b = ConfigBundle{
+		SchemaVersion: ConfigBundleSchemaVersion,
+		Settings:      stripBundleSettings(be.settings),
+		Applications: []config.Application{{
+			ID:          "different-id",
+			Name:        "Conflicting App",
+			PublicHost:  "app.example.com",
+			BackendHost: "10.0.0.15",
+			BackendPort: 8080,
+			Profile:     "balanced",
+			ListenMode:  "http_only",
+			Enabled:     true,
+			Security:    config.DefaultApplicationSecurity(),
+		}},
+	}
+	raw, _ = json.Marshal(b)
+	rec = httptest.NewRecorder()
+	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import?dry_run=false", bytes.NewReader(raw)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for public_host collision, got %d: %s", rec.Code, rec.Body)
+	}
+
+	// 3. Invalid resource ID on IPBL entry is rejected.
+	b = ConfigBundle{
+		SchemaVersion: ConfigBundleSchemaVersion,
+		Settings:      stripBundleSettings(be.settings),
+		IPBLLocal:     []config.IPBLLocalEntry{{ID: "bad/id", CIDR: "203.0.113.5", Enabled: true}},
+	}
+	raw, _ = json.Marshal(b)
+	rec = httptest.NewRecorder()
+	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import", bytes.NewReader(raw)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid IPBL resource ID, got %d", rec.Code)
+	}
+
+	// 4. Disabled app referencing missing certificate clears certificate_id on live apply.
+	b = ConfigBundle{
+		SchemaVersion: ConfigBundleSchemaVersion,
+		Settings:      stripBundleSettings(be.settings),
+		Applications: []config.Application{
+			be.apps[0],
+			{
+				ID:            "app-disabled",
+				Name:          "Disabled App",
+				PublicHost:    "disabled.example.com",
+				BackendHost:   "10.0.0.21",
+				BackendPort:   8080,
+				Profile:       "balanced",
+				ListenMode:    "https_only",
+				CertificateID: "missing-cert",
+				Enabled:       false,
+				Security:      config.DefaultApplicationSecurity(),
+			},
+		},
+	}
+	raw, _ = json.Marshal(b)
+	rec = httptest.NewRecorder()
+	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import?dry_run=false", bytes.NewReader(raw)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("disabled app with missing cert failed: %d: %s", rec.Code, rec.Body)
+	}
+	if be.apps[1].CertificateID != "" {
+		t.Fatalf("expected missing certificate_id on disabled app to be cleared, got %q", be.apps[1].CertificateID)
+	}
+
+	// 5. Failed MaybeAutoApply rolls back all bundle changes atomically.
+	be.applyErr = errors.New("haproxy -c failed")
+	b = ConfigBundle{
+		SchemaVersion: ConfigBundleSchemaVersion,
+		Settings:      stripBundleSettings(be.settings),
+		IPWLLocal:     []config.IPWLLocalEntry{{ID: "wl-new", CIDR: "192.168.10.0/24"}},
+	}
+	b.Settings.SecurityHeadersEnabled = !be.settings.SecurityHeadersEnabled
+	raw, _ = json.Marshal(b)
+	rec = httptest.NewRecorder()
+	s.importConfigBundle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config/import?dry_run=false", bytes.NewReader(raw)))
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 on failed auto-apply, got %d: %s", rec.Code, rec.Body)
+	}
+	if len(be.ipwlLocal) != 1 || be.settings.SecurityHeadersEnabled == b.Settings.SecurityHeadersEnabled {
+		t.Fatalf("expected atomic rollback after failed apply: ipwl=%d settings=%+v", len(be.ipwlLocal), be.settings)
 	}
 }

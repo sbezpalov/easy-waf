@@ -105,6 +105,12 @@
     document.getElementById('notify-telegram-token').value = '';
     const ntfyTokEl = document.getElementById('notify-ntfy-token');
     if (ntfyTokEl) ntfyTokEl.value = '';
+    const webhookEl = document.getElementById('notify-webhook-url');
+    if (webhookEl) webhookEl.value = '';
+    const discordEl = document.getElementById('notify-discord-url');
+    if (discordEl) discordEl.value = '';
+    const importEl = document.getElementById('config-import-json');
+    if (importEl) importEl.value = '';
   }
 
   function syncSettingsDraftSession() {
@@ -182,7 +188,12 @@
     const zabbixEl = document.getElementById('firewall-zabbix-agent');
     if (zabbixEl) zabbixEl.checked = !!cachedSettings.firewall_zabbix_agent;
     const notifyEl = document.getElementById('notify-webhook-url');
-    if (notifyEl) notifyEl.value = cachedSettings.notify_webhook_url || '';
+    if (notifyEl) {
+      notifyEl.value = '';
+      notifyEl.placeholder = cachedSettings.notify_webhook_url_set
+        ? '•••• webhook URL stored — enter a new URL to replace'
+        : 'https://alerts.example/easy-waf';
+    }
     const tgChatEl = document.getElementById('notify-telegram-chat');
     if (tgChatEl) tgChatEl.value = cachedSettings.notify_telegram_chat_id || '';
     const tgTokEl = document.getElementById('notify-telegram-token');
@@ -202,7 +213,12 @@
         : 'tk_... (optional Bearer token)';
     }
     const discordUrlEl = document.getElementById('notify-discord-url');
-    if (discordUrlEl) discordUrlEl.value = cachedSettings.notify_discord_webhook_url || '';
+    if (discordUrlEl) {
+      discordUrlEl.value = '';
+      discordUrlEl.placeholder = cachedSettings.notify_discord_webhook_url_set
+        ? '•••• Discord webhook stored — enter a new URL to replace'
+        : 'https://discord.com/api/webhooks/...';
+    }
     const spikeEl = document.getElementById('notify-spike-threshold');
     if (spikeEl) spikeEl.value = String(cachedSettings.notify_blocked_spike_threshold || 0);
     editedSettingsFields.clear();

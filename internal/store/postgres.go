@@ -214,125 +214,7 @@ func (s *Store) GetApplication(ctx context.Context, id string) (config.Applicati
 
 // UpsertApplication inserts or updates an application.
 func (s *Store) UpsertApplication(ctx context.Context, a *config.Application) error {
-	now := time.Now().UTC()
-	if a.ID == "" {
-		a.ID = uuid.NewString()
-		a.CreatedAt = now
-	}
-	a.UpdatedAt = now
-	if a.CreatedAt.IsZero() {
-		a.CreatedAt = now
-	}
-	rp := a.RestrictedPaths
-	if rp == nil {
-		rp = []config.RestrictedPath{}
-	}
-	rpJSON, err := json.Marshal(rp)
-	if err != nil {
-		return err
-	}
-	config.NormalizeApplicationSecurity(&a.Security)
-	config.NormalizeListenMode(a)
-	config.NormalizeBackendTLS(a)
-	secJSON, err := json.Marshal(a.Security)
-	if err != nil {
-		return err
-	}
-	policy := a.PathPolicy
-	if policy == nil {
-		policy = &config.PathPolicy{}
-	}
-	ppJSON, err := json.Marshal(policy)
-	if err != nil {
-		return err
-	}
-	servers := a.BackendServers
-	if servers == nil {
-		servers = []config.BackendServer{}
-	}
-	bsJSON, err := json.Marshal(servers)
-	if err != nil {
-		return err
-	}
-	bypass := a.MaintenanceBypassCIDRs
-	if bypass == nil {
-		bypass = []string{}
-	}
-	mbJSON, err := json.Marshal(bypass)
-	if err != nil {
-		return err
-	}
-	faBypass := a.ForwardAuthBypassCIDRs
-	if faBypass == nil {
-		faBypass = []string{}
-	}
-	faJSON, err := json.Marshal(faBypass)
-	if err != nil {
-		return err
-	}
-	rules := a.PolicyRules
-	if rules == nil {
-		rules = []config.PublicationRule{}
-	}
-	rulesJSON, err := json.Marshal(rules)
-	if err != nil {
-		return err
-	}
-	headers := a.CustomResponseHeaders
-	if headers == nil {
-		headers = []config.CustomHeader{}
-	}
-	chJSON, err := json.Marshal(headers)
-	if err != nil {
-		return err
-	}
-	err = s.db.QueryRowContext(ctx, `
-		INSERT INTO applications (
-			id, name, public_host, backend_host, backend_port, backend_https,
-			backend_tls_verify, backend_tls_ca_file, backend_tls_server_name, websocket,
-			health_path, path_prefix, restricted_paths, path_policy, profile, certificate_id, listen_mode, enabled, security, created_at, updated_at,
-			backend_servers, backend_balance, maintenance, maintenance_bypass_cidrs, forward_auth_url, forward_auth_bypass_cidrs, policy_rules,
-			custom_response_headers, compression_enabled, backend_h2
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)
-		ON CONFLICT (id) DO UPDATE SET
-			name = EXCLUDED.name,
-			public_host = EXCLUDED.public_host,
-			backend_host = EXCLUDED.backend_host,
-			backend_port = EXCLUDED.backend_port,
-			backend_https = EXCLUDED.backend_https,
-			backend_tls_verify = EXCLUDED.backend_tls_verify,
-			backend_tls_ca_file = EXCLUDED.backend_tls_ca_file,
-			backend_tls_server_name = EXCLUDED.backend_tls_server_name,
-			backend_servers = EXCLUDED.backend_servers,
-			backend_balance = EXCLUDED.backend_balance,
-			maintenance = EXCLUDED.maintenance,
-			maintenance_bypass_cidrs = EXCLUDED.maintenance_bypass_cidrs,
-			forward_auth_url = EXCLUDED.forward_auth_url,
-			forward_auth_bypass_cidrs = EXCLUDED.forward_auth_bypass_cidrs,
-			websocket = EXCLUDED.websocket,
-			health_path = EXCLUDED.health_path,
-			path_prefix = EXCLUDED.path_prefix,
-			restricted_paths = EXCLUDED.restricted_paths,
-			path_policy = EXCLUDED.path_policy,
-			policy_rules = EXCLUDED.policy_rules,
-			custom_response_headers = EXCLUDED.custom_response_headers,
-			compression_enabled = EXCLUDED.compression_enabled,
-			backend_h2 = EXCLUDED.backend_h2,
-			profile = EXCLUDED.profile,
-			certificate_id = EXCLUDED.certificate_id,
-			listen_mode = EXCLUDED.listen_mode,
-			enabled = EXCLUDED.enabled,
-			security = EXCLUDED.security,
-			updated_at = GREATEST(EXCLUDED.updated_at, applications.updated_at + interval '1 microsecond')
-		RETURNING updated_at
-	`, a.ID, a.Name, a.PublicHost, a.BackendHost, a.BackendPort, a.BackendHTTPS,
-		a.BackendTLSVerify, nullStrPtr(a.BackendTLSCAFile), nullStrPtr(a.BackendTLSServerName), a.WebSocket,
-		nullStrPtr(a.HealthPath), nullStrPtr(a.PathPrefix), rpJSON, ppJSON, a.Profile, nullStrPtr(a.CertificateID), a.ListenMode, a.Enabled, secJSON, a.CreatedAt, a.UpdatedAt,
-		bsJSON, a.BackendBalance, a.Maintenance, mbJSON, a.ForwardAuthURL, faJSON, rulesJSON, chJSON, a.CompressionEnabled, a.BackendH2).Scan(&a.UpdatedAt)
-	if err == nil {
-		a.UpdatedAt = a.UpdatedAt.UTC()
-	}
-	return err
+	return upsertApplicationExec(ctx, s.db, a)
 }
 
 func nullStrPtr(s string) any {
@@ -366,11 +248,7 @@ func (s *Store) DeleteSetting(ctx context.Context, key string) error {
 
 // SetSetting upserts a setting.
 func (s *Store) SetSetting(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO settings(key, value) VALUES($1,$2)
-		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-		WHERE settings.value IS DISTINCT FROM EXCLUDED.value`, key, value)
-	return err
+	return setSettingExec(ctx, s.db, key, value)
 }
 
 // auditLogLine formats a record for the journal. Values are quoted because
@@ -817,21 +695,7 @@ func (s *Store) ListIPWLLocal(ctx context.Context) ([]config.IPWLLocalEntry, err
 
 // UpsertIPWLLocal inserts or updates a local allow entry.
 func (s *Store) UpsertIPWLLocal(ctx context.Context, e *config.IPWLLocalEntry) error {
-	now := time.Now().UTC()
-	if e.ID == "" {
-		e.ID = uuid.NewString()
-	}
-	if e.CreatedAt.IsZero() {
-		e.CreatedAt = now
-	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO ipwl_local (id, cidr, "comment", created_at)
-		VALUES ($1,$2,$3,$4)
-		ON CONFLICT (id) DO UPDATE SET
-			cidr = EXCLUDED.cidr,
-			"comment" = EXCLUDED."comment"
-	`, e.ID, e.CIDR, nullStrPtr(e.Comment), e.CreatedAt)
-	return err
+	return upsertIPWLLocalExec(ctx, s.db, e)
 }
 
 // DeleteIPWLLocal removes a row by id.
@@ -862,25 +726,7 @@ func (s *Store) ListIPBLLocal(ctx context.Context) ([]config.IPBLLocalEntry, err
 
 // UpsertIPBLLocal inserts or updates a local deny entry.
 func (s *Store) UpsertIPBLLocal(ctx context.Context, e *config.IPBLLocalEntry) error {
-	now := time.Now().UTC()
-	if e.ID == "" {
-		e.ID = uuid.NewString()
-		e.CreatedAt = now
-	}
-	e.UpdatedAt = now
-	if e.CreatedAt.IsZero() {
-		e.CreatedAt = now
-	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO ipbl_local (id, cidr, note, enabled, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6)
-		ON CONFLICT (id) DO UPDATE SET
-			cidr = EXCLUDED.cidr,
-			note = EXCLUDED.note,
-			enabled = EXCLUDED.enabled,
-			updated_at = EXCLUDED.updated_at
-	`, e.ID, e.CIDR, nullStrPtr(e.Note), e.Enabled, e.CreatedAt, e.UpdatedAt)
-	return err
+	return upsertIPBLLocalExec(ctx, s.db, e)
 }
 
 // DeleteIPBLLocal removes a local entry.
@@ -919,33 +765,7 @@ func (s *Store) ListIPBLExternalSources(ctx context.Context) ([]config.IPBLExter
 
 // UpsertIPBLExternalSource inserts or updates an external list source.
 func (s *Store) UpsertIPBLExternalSource(ctx context.Context, e *config.IPBLExternalSource) error {
-	now := time.Now().UTC()
-	if e.ID == "" {
-		e.ID = uuid.NewString()
-		e.CreatedAt = now
-	}
-	e.UpdatedAt = now
-	if e.CreatedAt.IsZero() {
-		e.CreatedAt = now
-	}
-	if e.RefreshSeconds <= 0 {
-		e.RefreshSeconds = 3600
-	}
-	// last_fetch_at and last_error belong to the fetcher (TouchIPBLSourceFetch):
-	// a new source starts without them and an edit keeps them, so a client
-	// can neither forge nor clear a source's fetch status.
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO ipbl_external_sources (
-			id, name, url, enabled, refresh_seconds, last_fetch_at, last_error, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,NULL,NULL,$6,$7)
-		ON CONFLICT (id) DO UPDATE SET
-			name = EXCLUDED.name,
-			url = EXCLUDED.url,
-			enabled = EXCLUDED.enabled,
-			refresh_seconds = EXCLUDED.refresh_seconds,
-			updated_at = EXCLUDED.updated_at
-	`, e.ID, e.Name, e.URL, e.Enabled, e.RefreshSeconds, e.CreatedAt, e.UpdatedAt)
-	return err
+	return upsertIPBLExternalSourceExec(ctx, s.db, e)
 }
 
 // DeleteIPBLExternalSource removes a source, or returns sql.ErrNoRows. Its
@@ -996,21 +816,7 @@ func (s *Store) ListBlockedUserAgents(ctx context.Context) ([]config.BlockedUser
 
 // UpsertBlockedUserAgent inserts or updates a pattern row.
 func (s *Store) UpsertBlockedUserAgent(ctx context.Context, e *config.BlockedUserAgent) error {
-	now := time.Now().UTC()
-	if e.ID == "" {
-		e.ID = uuid.NewString()
-	}
-	if e.CreatedAt.IsZero() {
-		e.CreatedAt = now
-	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO blocked_user_agents (id, pattern, "comment", created_at)
-		VALUES ($1,$2,$3,$4)
-		ON CONFLICT (id) DO UPDATE SET
-			pattern = EXCLUDED.pattern,
-			"comment" = EXCLUDED."comment"
-	`, e.ID, strings.TrimSpace(e.Pattern), nullStrPtr(e.Comment), e.CreatedAt)
-	return err
+	return upsertBlockedUserAgentExec(ctx, s.db, e)
 }
 
 // DeleteBlockedUserAgent removes a row by id.

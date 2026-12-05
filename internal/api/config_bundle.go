@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"time"
@@ -69,20 +70,22 @@ type ConfigImportResponse struct {
 type configBundleBackend interface {
 	StateDir() string
 	Settings() config.GlobalSettings
-	UpdateSettings(ctx context.Context, fn func(config.GlobalSettings) (config.GlobalSettings, error)) (config.GlobalSettings, error)
 	ListApplications(ctx context.Context) ([]config.Application, error)
-	UpsertApplication(ctx context.Context, a *config.Application) error
 	ListCertificates(ctx context.Context) ([]config.Certificate, error)
 	ListIPBLLocal(ctx context.Context) ([]config.IPBLLocalEntry, error)
-	UpsertIPBLLocal(ctx context.Context, e *config.IPBLLocalEntry) error
 	ListIPBLExternalSources(ctx context.Context) ([]config.IPBLExternalSource, error)
-	UpsertIPBLExternalSource(ctx context.Context, e *config.IPBLExternalSource) error
 	ListIPWLLocal(ctx context.Context) ([]config.IPWLLocalEntry, error)
-	UpsertIPWLLocal(ctx context.Context, e *config.IPWLLocalEntry) error
 	ListBlockedUserAgents(ctx context.Context) ([]config.BlockedUserAgent, error)
-	UpsertBlockedUserAgent(ctx context.Context, e *config.BlockedUserAgent) error
+	CommitBundle(
+		ctx context.Context,
+		settings config.GlobalSettings,
+		apps []config.Application,
+		ipblLocal []config.IPBLLocalEntry,
+		ipblSources []config.IPBLExternalSource,
+		ipwlLocal []config.IPWLLocalEntry,
+		blockedUA []config.BlockedUserAgent,
+	) error
 	AppendAudit(ctx context.Context, action string, detail any) error
-	MaybeAutoApply(ctx context.Context, label string) error
 }
 
 type engineBundleBackend struct {
@@ -91,14 +94,8 @@ type engineBundleBackend struct {
 
 func (b engineBundleBackend) StateDir() string                { return b.srv.Eng.StateDir }
 func (b engineBundleBackend) Settings() config.GlobalSettings { return b.srv.Eng.Settings() }
-func (b engineBundleBackend) UpdateSettings(ctx context.Context, fn func(config.GlobalSettings) (config.GlobalSettings, error)) (config.GlobalSettings, error) {
-	return b.srv.Eng.UpdateSettings(ctx, fn)
-}
 func (b engineBundleBackend) ListApplications(ctx context.Context) ([]config.Application, error) {
 	return b.srv.Eng.Store.ListApplications(ctx)
-}
-func (b engineBundleBackend) UpsertApplication(ctx context.Context, a *config.Application) error {
-	return b.srv.Eng.Store.UpsertApplication(ctx, a)
 }
 func (b engineBundleBackend) ListCertificates(ctx context.Context) ([]config.Certificate, error) {
 	return b.srv.Eng.Store.ListCertificates(ctx)
@@ -106,33 +103,96 @@ func (b engineBundleBackend) ListCertificates(ctx context.Context) ([]config.Cer
 func (b engineBundleBackend) ListIPBLLocal(ctx context.Context) ([]config.IPBLLocalEntry, error) {
 	return b.srv.Eng.Store.ListIPBLLocal(ctx)
 }
-func (b engineBundleBackend) UpsertIPBLLocal(ctx context.Context, e *config.IPBLLocalEntry) error {
-	return b.srv.Eng.Store.UpsertIPBLLocal(ctx, e)
-}
 func (b engineBundleBackend) ListIPBLExternalSources(ctx context.Context) ([]config.IPBLExternalSource, error) {
 	return b.srv.Eng.Store.ListIPBLExternalSources(ctx)
-}
-func (b engineBundleBackend) UpsertIPBLExternalSource(ctx context.Context, e *config.IPBLExternalSource) error {
-	return b.srv.Eng.Store.UpsertIPBLExternalSource(ctx, e)
 }
 func (b engineBundleBackend) ListIPWLLocal(ctx context.Context) ([]config.IPWLLocalEntry, error) {
 	return b.srv.Eng.Store.ListIPWLLocal(ctx)
 }
-func (b engineBundleBackend) UpsertIPWLLocal(ctx context.Context, e *config.IPWLLocalEntry) error {
-	return b.srv.Eng.Store.UpsertIPWLLocal(ctx, e)
-}
 func (b engineBundleBackend) ListBlockedUserAgents(ctx context.Context) ([]config.BlockedUserAgent, error) {
 	return b.srv.Eng.Store.ListBlockedUserAgents(ctx)
-}
-func (b engineBundleBackend) UpsertBlockedUserAgent(ctx context.Context, e *config.BlockedUserAgent) error {
-	return b.srv.Eng.Store.UpsertBlockedUserAgent(ctx, e)
 }
 func (b engineBundleBackend) AppendAudit(ctx context.Context, action string, detail any) error {
 	return b.srv.Eng.Store.AppendAudit(ctx, action, detail)
 }
-func (b engineBundleBackend) MaybeAutoApply(ctx context.Context, label string) error {
-	_, err := b.srv.maybeAutoApply(ctx, label)
-	return err
+
+func addedIDs[T any](next, prev []T, idOf func(T) string) []string {
+	existing := make(map[string]struct{}, len(prev))
+	for _, item := range prev {
+		existing[idOf(item)] = struct{}{}
+	}
+	var added []string
+	for _, item := range next {
+		id := idOf(item)
+		if _, ok := existing[id]; !ok {
+			added = append(added, id)
+		}
+	}
+	return added
+}
+
+func (b engineBundleBackend) CommitBundle(
+	ctx context.Context,
+	settings config.GlobalSettings,
+	apps []config.Application,
+	ipblLocal []config.IPBLLocalEntry,
+	ipblSources []config.IPBLExternalSource,
+	ipwlLocal []config.IPWLLocalEntry,
+	blockedUA []config.BlockedUserAgent,
+) error {
+	mutCtx, release, err := b.srv.Eng.LockApplicationMutation(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errBundleApplyRejected, err)
+	}
+	defer func() { _ = release() }()
+
+	if err := b.srv.Eng.LoadSettings(mutCtx); err != nil {
+		return err
+	}
+	prevSettings := b.srv.Eng.Settings()
+	prevApps, err := b.srv.Eng.Store.ListApplications(mutCtx)
+	if err != nil {
+		return err
+	}
+	prevIPBL, err := b.srv.Eng.Store.ListIPBLLocal(mutCtx)
+	if err != nil {
+		return err
+	}
+	prevSources, err := b.srv.Eng.Store.ListIPBLExternalSources(mutCtx)
+	if err != nil {
+		return err
+	}
+	prevIPWL, err := b.srv.Eng.Store.ListIPWLLocal(mutCtx)
+	if err != nil {
+		return err
+	}
+	prevUA, err := b.srv.Eng.Store.ListBlockedUserAgents(mutCtx)
+	if err != nil {
+		return err
+	}
+
+	if err := b.srv.Eng.Store.ApplyConfigBundle(mutCtx, settings, apps, ipblLocal, ipblSources, ipwlLocal, blockedUA); err != nil {
+		return err
+	}
+	if err := b.srv.Eng.LoadSettings(mutCtx); err != nil {
+		return err
+	}
+	if _, err := b.srv.maybeAutoApply(mutCtx, "api-config-import"); err != nil {
+		undoCtx, cancel := context.WithTimeout(context.WithoutCancel(mutCtx), 15*time.Second)
+		defer cancel()
+		_ = b.srv.Eng.Store.RestoreConfigBundle(
+			undoCtx,
+			prevSettings, prevApps, prevIPBL, prevSources, prevIPWL, prevUA,
+			addedIDs(apps, prevApps, func(a config.Application) string { return a.ID }),
+			addedIDs(ipblLocal, prevIPBL, func(e config.IPBLLocalEntry) string { return e.ID }),
+			addedIDs(ipblSources, prevSources, func(e config.IPBLExternalSource) string { return e.ID }),
+			addedIDs(ipwlLocal, prevIPWL, func(e config.IPWLLocalEntry) string { return e.ID }),
+			addedIDs(blockedUA, prevUA, func(e config.BlockedUserAgent) string { return e.ID }),
+		)
+		_ = b.srv.Eng.LoadSettings(undoCtx)
+		return fmt.Errorf("%w: %v", errBundleApplyRejected, err)
+	}
+	return nil
 }
 
 func (s *Server) configBackend() configBundleBackend {
@@ -146,6 +206,7 @@ func stripBundleSettings(gs config.GlobalSettings) config.GlobalSettings {
 	gs.CrowdSecLAPIKey = ""
 	gs.NotifyWebhookURL = ""
 	gs.NotifyTelegramBotToken = ""
+	gs.NotifyNtfyURL = ""
 	gs.NotifyNtfyToken = ""
 	gs.NotifyDiscordWebhookURL = ""
 	return gs
@@ -224,20 +285,22 @@ func decodeConfigBundle(w http.ResponseWriter, r *http.Request) (ConfigBundle, e
 
 func mergeBundleSettings(cur, imported config.GlobalSettings) (config.GlobalSettings, error) {
 	merged := imported
-	if strings.TrimSpace(merged.CrowdSecLAPIKey) == "" {
-		merged.CrowdSecLAPIKey = cur.CrowdSecLAPIKey
+	// Declarative bundles never expose or mutate credentials/webhook secrets.
+	merged.CrowdSecLAPIKey = cur.CrowdSecLAPIKey
+	merged.NotifyWebhookURL = cur.NotifyWebhookURL
+	merged.NotifyTelegramBotToken = cur.NotifyTelegramBotToken
+	merged.NotifyNtfyURL = cur.NotifyNtfyURL
+	merged.NotifyNtfyToken = cur.NotifyNtfyToken
+	merged.NotifyDiscordWebhookURL = cur.NotifyDiscordWebhookURL
+	merged.NotifyTelegramChatID = strings.TrimSpace(merged.NotifyTelegramChatID)
+	if err := config.ValidateTelegramChatID(merged.NotifyTelegramChatID); err != nil {
+		return merged, fmt.Errorf("notify_telegram_chat_id: %w", err)
 	}
-	if strings.TrimSpace(merged.NotifyWebhookURL) == "" {
-		merged.NotifyWebhookURL = cur.NotifyWebhookURL
+	if cur.NotifyTelegramChatID != "" && merged.NotifyTelegramChatID == "" {
+		merged.NotifyTelegramBotToken = ""
 	}
-	if strings.TrimSpace(merged.NotifyTelegramBotToken) == "" {
-		merged.NotifyTelegramBotToken = cur.NotifyTelegramBotToken
-	}
-	if strings.TrimSpace(merged.NotifyNtfyToken) == "" {
-		merged.NotifyNtfyToken = cur.NotifyNtfyToken
-	}
-	if strings.TrimSpace(merged.NotifyDiscordWebhookURL) == "" {
-		merged.NotifyDiscordWebhookURL = cur.NotifyDiscordWebhookURL
+	if merged.NotifyBlockedSpikeThreshold < 0 || merged.NotifyBlockedSpikeThreshold > 1000000 {
+		return merged, fmt.Errorf("notify_blocked_spike_threshold must be 0-1000000")
 	}
 	if len(merged.ManagementAllowedCIDRs) == 0 {
 		merged.ManagementAllowedCIDRs = cur.ManagementAllowedCIDRs
@@ -308,15 +371,18 @@ func validateAndNormalizeApps(
 		}
 		seenHosts[hostKey] = struct{}{}
 
-		if certID := strings.TrimSpace(app.CertificateID); certID != "" {
-			if _, ok := certIDs[certID]; !ok {
+		app.CertificateID = strings.TrimSpace(app.CertificateID)
+		if app.CertificateID != "" {
+			if _, ok := certIDs[app.CertificateID]; !ok {
 				label := strings.TrimSpace(app.Name)
 				if label == "" {
 					label = app.PublicHost
 				}
-				warnings = append(warnings, fmt.Sprintf("application %s: certificate_id %q does not exist on this host", label, certID))
+				warnings = append(warnings, fmt.Sprintf("application %s: certificate_id %q does not exist on this host", label, app.CertificateID))
 				if !dryRun && app.Enabled && config.ListenModeRequiresCertificate(app.ListenMode) {
-					missingEnabledCerts = append(missingEnabledCerts, fmt.Sprintf("%s (%s)", label, certID))
+					missingEnabledCerts = append(missingEnabledCerts, fmt.Sprintf("%s (%s)", label, app.CertificateID))
+				} else if !dryRun {
+					app.CertificateID = ""
 				}
 			}
 		} else if config.ListenModeRequiresCertificate(app.ListenMode) {
@@ -325,19 +391,57 @@ func validateAndNormalizeApps(
 
 		var prev *config.Application
 		if strings.TrimSpace(app.ID) != "" {
+			if err := config.ValidateResourceID("application", app.ID); err != nil {
+				return nil, nil, diff, fmt.Errorf("applications[%d]: %w", i, err)
+			}
 			if _, dup := seenIDs[app.ID]; dup {
 				return nil, nil, diff, fmt.Errorf("applications[%d]: duplicate id %q", i, app.ID)
+			}
+			if cur, ok := existingByHost[hostKey]; ok && cur.ID != app.ID {
+				return nil, nil, diff, fmt.Errorf("applications[%d]: public_host %q is already assigned to application %q", i, app.PublicHost, cur.ID)
 			}
 			seenIDs[app.ID] = struct{}{}
 			if cur, ok := existingByID[app.ID]; ok {
 				prev = &cur
 			}
 		} else if cur, ok := existingByHost[hostKey]; ok {
+			if _, dup := seenIDs[cur.ID]; dup {
+				return nil, nil, diff, fmt.Errorf("applications[%d]: duplicate id %q", i, cur.ID)
+			}
 			app.ID = cur.ID
 			seenIDs[app.ID] = struct{}{}
 			prev = &cur
 		} else {
 			app.ID = uuid.NewString()
+		}
+
+		var prevPolicy *config.PathPolicy
+		if prev != nil {
+			prevPolicy = prev.PathPolicy
+		}
+		app.PathPolicy = profiles.ResolvePathPolicy(app.Profile, app.PathPolicy, prevPolicy)
+		if app.PathPolicy != nil {
+			for _, rule := range app.PathPolicy.Rules {
+				if !rule.EdgeTokenConfigured && strings.TrimSpace(rule.EdgeToken) == "" {
+					continue
+				}
+				tokPath, tokErr := config.EdgeTokenFile(stateDir, app.ID, rule.PathPrefix, rule.EdgeTokenHeader)
+				var statErr error
+				if tokErr == nil {
+					_, statErr = os.Stat(tokPath)
+				}
+				if tokErr != nil || statErr != nil {
+					label := strings.TrimSpace(app.Name)
+					if label == "" {
+						label = app.PublicHost
+					}
+					if dryRun {
+						warnings = append(warnings, fmt.Sprintf("application %s: missing edge token file for %s; configure the token on this host before applying", label, rule.PathPrefix))
+					} else {
+						return nil, nil, diff, fmt.Errorf("applications[%d]: edge token for %s is not configured on this host", i, rule.PathPrefix)
+					}
+				}
+			}
 		}
 
 		switch {
@@ -390,6 +494,9 @@ func validateIPBLEntries(
 			return nil, diff, fmt.Errorf("ipbl_local[%d]: %w", i, err)
 		}
 		if strings.TrimSpace(e.ID) != "" {
+			if err := config.ValidateResourceID("ipbl_local", e.ID); err != nil {
+				return nil, diff, fmt.Errorf("ipbl_local[%d]: %w", i, err)
+			}
 			if _, dup := seenIDs[e.ID]; dup {
 				return nil, diff, fmt.Errorf("ipbl_local[%d]: duplicate id %q", i, e.ID)
 			}
@@ -438,6 +545,9 @@ func validateIPBLSourcesBundle(
 			return nil, diff, fmt.Errorf("ipbl_sources[%d]: %w", i, err)
 		}
 		if strings.TrimSpace(e.ID) != "" {
+			if err := config.ValidateResourceID("ipbl_source", e.ID); err != nil {
+				return nil, diff, fmt.Errorf("ipbl_sources[%d]: %w", i, err)
+			}
 			if _, dup := seenIDs[e.ID]; dup {
 				return nil, diff, fmt.Errorf("ipbl_sources[%d]: duplicate id %q", i, e.ID)
 			}
@@ -481,6 +591,9 @@ func validateIPWLEntries(
 			return nil, diff, fmt.Errorf("ipwl_local[%d]: %w", i, err)
 		}
 		if strings.TrimSpace(e.ID) != "" {
+			if err := config.ValidateResourceID("ipwl_local", e.ID); err != nil {
+				return nil, diff, fmt.Errorf("ipwl_local[%d]: %w", i, err)
+			}
 			if _, dup := seenIDs[e.ID]; dup {
 				return nil, diff, fmt.Errorf("ipwl_local[%d]: duplicate id %q", i, e.ID)
 			}
@@ -524,6 +637,9 @@ func validateBlockedUABundle(
 			return nil, diff, fmt.Errorf("blocked_user_agents[%d]: pattern must not contain control characters", i)
 		}
 		if strings.TrimSpace(e.ID) != "" {
+			if err := config.ValidateResourceID("blocked_user_agent", e.ID); err != nil {
+				return nil, diff, fmt.Errorf("blocked_user_agents[%d]: %w", i, err)
+			}
 			if _, dup := seenIDs[e.ID]; dup {
 				return nil, diff, fmt.Errorf("blocked_user_agents[%d]: duplicate id %q", i, e.ID)
 			}
@@ -645,7 +761,7 @@ func (s *Server) importConfigBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := applyConfigBundle(ctx, be, mergedSettings, apps, ipblLocal, ipblSources, ipwlLocal, blockedUA); err != nil {
+	if err := be.CommitBundle(ctx, mergedSettings, apps, ipblLocal, ipblSources, ipwlLocal, blockedUA); err != nil {
 		if errors.Is(err, errBundleApplyRejected) {
 			writeApplyRejected(w, err)
 			return
@@ -663,54 +779,3 @@ func (s *Server) importConfigBundle(w http.ResponseWriter, r *http.Request) {
 }
 
 var errBundleApplyRejected = errors.New("edge apply after import")
-
-func applyConfigBundle(
-	ctx context.Context,
-	be configBundleBackend,
-	mergedSettings config.GlobalSettings,
-	apps []config.Application,
-	ipblLocal []config.IPBLLocalEntry,
-	ipblSources []config.IPBLExternalSource,
-	ipwlLocal []config.IPWLLocalEntry,
-	blockedUA []config.BlockedUserAgent,
-) error {
-	if _, err := be.UpdateSettings(ctx, func(cur config.GlobalSettings) (config.GlobalSettings, error) {
-		return mergeBundleSettings(cur, mergedSettings)
-	}); err != nil {
-		return err
-	}
-	for i := range apps {
-		a := apps[i]
-		if err := be.UpsertApplication(ctx, &a); err != nil {
-			return err
-		}
-	}
-	for i := range ipblLocal {
-		e := ipblLocal[i]
-		if err := be.UpsertIPBLLocal(ctx, &e); err != nil {
-			return err
-		}
-	}
-	for i := range ipblSources {
-		e := ipblSources[i]
-		if err := be.UpsertIPBLExternalSource(ctx, &e); err != nil {
-			return err
-		}
-	}
-	for i := range ipwlLocal {
-		e := ipwlLocal[i]
-		if err := be.UpsertIPWLLocal(ctx, &e); err != nil {
-			return err
-		}
-	}
-	for i := range blockedUA {
-		e := blockedUA[i]
-		if err := be.UpsertBlockedUserAgent(ctx, &e); err != nil {
-			return err
-		}
-	}
-	if err := be.MaybeAutoApply(ctx, "api-config-import"); err != nil {
-		return fmt.Errorf("%w: %v", errBundleApplyRejected, err)
-	}
-	return nil
-}
