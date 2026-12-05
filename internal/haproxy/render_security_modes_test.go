@@ -132,19 +132,138 @@ func TestRenderMonitorOnlyAndNormalizeURI(t *testing.T) {
 
 	// URI normalization directives and url_dec ACLs appear when normalize_uri is true.
 	for _, norm := range []string{
-		"http-request normalize-uri percent-decode-unreserved if app_app-mon_host",
-		"http-request normalize-uri path-merge-slashes if app_app-mon_host",
-		"http-request normalize-uri path-strip-dot if app_app-mon_host",
-		"http-request normalize-uri path-strip-dotdot if app_app-mon_host",
-		"acl app_app-mon_sqli query,url_dec -m reg -i",
+		"http-request normalize-uri percent-decode-unreserved if http_app_app-mon_host !acme",
+		"http-request normalize-uri path-merge-slashes if http_app_app-mon_host !acme",
+		"http-request normalize-uri path-strip-dot if http_app_app-mon_host !acme",
+		"http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme",
+		"http-request normalize-uri percent-decode-unreserved if app_app-mon_norm_host",
+		"http-request normalize-uri path-merge-slashes if app_app-mon_norm_host",
+		"http-request normalize-uri path-strip-dot if app_app-mon_norm_host",
+		"http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host",
+		"acl app_app-mon_sqli query,url_dec(1) -m reg -i",
 		"acl app_app-mon_sqli_path path,url_dec -m reg -i",
-		"acl app_app-mon_xss query,url_dec -m reg -i",
+		"acl app_app-mon_xss query,url_dec(1) -m reg -i",
 		"acl app_app-mon_xss_path path,url_dec -m reg -i",
 		"acl app_app-mon_traversal path,url_dec -m reg -i",
 	} {
 		if !strings.Contains(cfg, norm) {
 			t.Errorf("expected normalization rule %q in config", norm)
 		}
+	}
+
+	// Normalization must precede universal sensitive-path denies and PathPolicy checks on both frontends.
+	feHTTPSIdx := strings.Index(cfg, "frontend fe_https")
+	if feHTTPSIdx < 0 {
+		t.Fatal("missing fe_https")
+	}
+	feHTTP := cfg[:feHTTPSIdx]
+	feHTTPS := cfg[feHTTPSIdx:]
+	assertOrder := func(section, label, first, second string) {
+		t.Helper()
+		i1 := strings.Index(section, first)
+		i2 := strings.Index(section, second)
+		if i1 < 0 || i2 < 0 || i1 >= i2 {
+			t.Errorf("%s: expected %q (idx %d) before %q (idx %d)", label, first, i1, second, i2)
+		}
+	}
+	assertOrder(feHTTP, "fe_http", "http-request normalize-uri percent-decode-unreserved if http_app_app-mon_host !acme", "http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme")
+	assertOrder(feHTTP, "fe_http", "http-request capture str(monitor:traversal) id 1 if http_app_app-mon_host http_app_app-mon_pre_traversal !http_app_app-mon_norm_white !acme", "http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme")
+	assertOrder(feHTTP, "fe_http", "http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme", "acl p_http_git")
+	assertOrder(feHTTP, "fe_http", "acl p_http_git", "http-request capture str(path_allowlist) id 1")
+
+	assertOrder(feHTTPS, "fe_https", "http-request normalize-uri percent-decode-unreserved if app_app-mon_norm_host", "http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host")
+	assertOrder(feHTTPS, "fe_https", "http-request capture str(monitor:traversal) id 1 if app_app-mon_norm_host app_app-mon_pre_traversal !app_app-mon_norm_white", "http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host")
+	assertOrder(feHTTPS, "fe_https", "http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host", "acl p_git")
+	assertOrder(feHTTPS, "fe_https", "acl p_git", "http-request capture str(path_allowlist) id 1")
+}
+
+func TestRenderNormalizeURIEnforcedBeforePathPolicyWithoutBasicWAF(t *testing.T) {
+	sec := config.DefaultApplicationSecurity()
+	sec.NormalizeURI = true
+	sec.BasicWAFEnabled = false
+	sec.MonitorOnly = false
+	app := config.Application{
+		ID:            "app-norm-enforce",
+		Name:          "Normalized App",
+		PublicHost:    "norm.example.com",
+		BackendHost:   "10.0.0.12",
+		BackendPort:   8080,
+		Profile:       "balanced",
+		CertificateID: "cert-1",
+		ListenMode:    "redirect_to_https",
+		Enabled:       true,
+		Security:      sec,
+		PathPolicy: &config.PathPolicy{
+			Mode:  config.PathModeAllowlist,
+			Allow: []string{"/api"},
+		},
+		PolicyRules: []config.PublicationRule{
+			{ID: "block-admin", Action: config.RuleBlock, Match: config.PublicationMatch{PathPrefix: "/api/admin"}},
+		},
+	}
+	gs := config.DefaultSettings("/var/lib/easy-waf")
+	res, err := Render(RenderInput{
+		Settings:     gs,
+		Applications: []config.Application{app},
+		Certificates: map[string]config.Certificate{
+			"cert-1": {ID: "cert-1", PrimaryDomain: "norm.example.com", BundlePath: "/var/lib/easy-waf/certs/norm.pem"},
+		},
+		CRTListPath: "/var/lib/easy-waf/haproxy/crt-list.txt",
+	})
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	cfg := res.HAProxyConfig
+	dotdotIdx := strings.Index(cfg, "http-request normalize-uri path-strip-dotdot if app_app-norm-enforce_norm_host")
+	gitIdx := strings.Index(cfg, "acl p_git")
+	allowIdx := strings.Index(cfg, "http-request deny deny_status 404 if app_app-norm-enforce_host !app_app-norm-enforce_allow")
+	ruleIdx := strings.Index(cfg, "http-request deny deny_status 403 if app_app-norm-enforce_host")
+	if dotdotIdx < 0 || gitIdx < 0 || allowIdx < 0 || ruleIdx < 0 {
+		t.Fatalf("missing expected directives:\n%s", cfg)
+	}
+	if !(dotdotIdx < gitIdx && gitIdx < allowIdx && allowIdx < ruleIdx) {
+		t.Fatalf("expected normalize-uri (%d) < universal blocks (%d) < path allowlist (%d) < policy rules (%d)", dotdotIdx, gitIdx, allowIdx, ruleIdx)
+	}
+	if strings.Contains(cfg, "pre_traversal") {
+		t.Fatalf("unexpected pre_traversal ACL when basic_waf_enabled is false")
+	}
+}
+
+func TestRenderNormalizeURIPreTraversalDeniesWhenEnforced(t *testing.T) {
+	sec := config.DefaultApplicationSecurity()
+	sec.NormalizeURI = true
+	sec.BasicWAFEnabled = true
+	sec.MonitorOnly = false
+	app := config.Application{
+		ID:            "app-trav",
+		Name:          "Traversal App",
+		PublicHost:    "trav.example.com",
+		BackendHost:   "10.0.0.13",
+		BackendPort:   8080,
+		Profile:       "balanced",
+		CertificateID: "cert-1",
+		ListenMode:    "redirect_to_https",
+		Enabled:       true,
+		Security:      sec,
+	}
+	res, err := Render(RenderInput{
+		Settings:     config.DefaultSettings("/var/lib/easy-waf"),
+		Applications: []config.Application{app},
+		Certificates: map[string]config.Certificate{
+			"cert-1": {ID: "cert-1", PrimaryDomain: "trav.example.com", BundlePath: "/var/lib/easy-waf/certs/trav.pem"},
+		},
+		CRTListPath: "/var/lib/easy-waf/haproxy/crt-list.txt",
+	})
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	cfg := res.HAProxyConfig
+	denyPre := "http-request deny deny_status 403 if app_app-trav_norm_host app_app-trav_pre_traversal"
+	dotdot := "http-request normalize-uri path-strip-dotdot if app_app-trav_norm_host"
+	i1 := strings.Index(cfg, denyPre)
+	i2 := strings.Index(cfg, dotdot)
+	if i1 < 0 || i2 < 0 || i1 >= i2 {
+		t.Fatalf("expected enforced pre_traversal deny (%d) before path-strip-dotdot (%d):\n%s", i1, i2, cfg)
 	}
 }
 

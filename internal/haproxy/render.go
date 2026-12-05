@@ -591,7 +591,7 @@ frontend fe_http
 	http-request redirect scheme https code 301 if !acme
 {{- end}}
 {{- if .HTTPApps}}
-	# Universal blocks (plain HTTP vhosts; ACME excluded)
+{{range $a := .HTTPApps}}{{if $a.Application.Security.NormalizeURI}}{{template "appNormalizeURI" (appSec $ $a (printf "http_app_%s_host" $a.ACLTag) true)}}{{end}}{{end}}	# Universal blocks (plain HTTP vhosts; ACME excluded)
 	acl p_http_git     path_beg /.git
 	acl p_http_env     path_beg /.env
 	http-request capture str(sensitive_path) id 1 if p_http_git !acme
@@ -684,7 +684,7 @@ frontend fe_https
 {{- if .Settings.HTTP3}}
 	http-response set-header Alt-Svc "h3=\":443\"; ma=86400"
 {{- end}}
-	# Universal blocks (all vhosts)
+{{range $a := .HTTPSApps}}{{if $a.Application.Security.NormalizeURI}}{{template "appNormalizeURI" (appSec $ $a (printf "app_%s_norm_host" $a.ACLTag) false)}}{{end}}{{end}}	# Universal blocks (all vhosts)
 	acl p_git     path_beg /.git
 	acl p_env     path_beg /.env
 	http-request capture str(sensitive_path) id 1 if p_git || p_env
@@ -890,6 +890,33 @@ backend {{backendName $a.Application.PublicHost}}
 	{{- end}}
 	http-request capture req.hdr(host) id 0
 {{- end}}
+{{- define "appNormalizeURI"}}
+{{- $root := .Root -}}
+{{- $a := .App -}}
+{{- $normHost := .HostACL -}}
+{{- $acme := acmeSuffix .SkipACME -}}
+{{- $normPrefix := "app_" -}}
+{{- if .SkipACME}}{{- $normPrefix = "http_app_"}}{{- end -}}
+{{- $mon := "" -}}
+{{- if $a.Application.Security.MonitorOnly}}{{- $mon = "monitor:"}}{{- end -}}
+{{- if not .SkipACME}}
+	acl {{$normHost}} hdr(host) -i {{$a.Application.PublicHost}}
+{{- end}}
+	http-request normalize-uri percent-decode-unreserved if {{$normHost}}{{$acme}}
+	http-request normalize-uri path-merge-slashes if {{$normHost}}{{$acme}}
+	http-request normalize-uri path-strip-dot if {{$normHost}}{{$acme}}
+{{- if $a.Application.Security.BasicWAFEnabled}}
+{{- if and $root.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}}
+	acl {{$normPrefix}}{{$a.ACLTag}}_norm_white src -f {{$root.IPAllowlistMapPath}}
+{{- end}}
+	acl {{$normPrefix}}{{$a.ACLTag}}_pre_traversal path,url_dec -m reg -i (\.\./|/\.\.$)
+	http-request capture str({{$mon}}traversal) id 1 if {{$normHost}} {{$normPrefix}}{{$a.ACLTag}}_pre_traversal{{if and $root.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}} !{{$normPrefix}}{{$a.ACLTag}}_norm_white{{end}}{{$acme}}
+{{- if not $a.Application.Security.MonitorOnly}}
+	http-request deny deny_status 403 if {{$normHost}} {{$normPrefix}}{{$a.ACLTag}}_pre_traversal{{if and $root.UseIPAllowlist $a.Application.Security.IPAllowlistEnabled}} !{{$normPrefix}}{{$a.ACLTag}}_norm_white{{end}}{{$acme}}
+{{- end}}
+{{- end}}
+	http-request normalize-uri path-strip-dotdot if {{$normHost}}{{$acme}}
+{{- end}}
 {{- define "appSecurity"}}
 {{- $root := .Root -}}
 {{- $a := .App -}}
@@ -951,16 +978,11 @@ backend {{backendName $a.Application.PublicHost}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_bad_ua{{$acme}}
 {{- end}}
 {{- end}}
-{{- if $a.Application.Security.NormalizeURI}}
-	http-request normalize-uri percent-decode-unreserved if {{$host}}{{$acme}}
-	http-request normalize-uri path-merge-slashes if {{$host}}{{$acme}}
-	http-request normalize-uri path-strip-dot if {{$host}}{{$acme}}
-{{- end}}
 {{- if $a.Application.Security.BasicWAFEnabled}}
 {{- if $a.Application.Security.NormalizeURI}}
-	acl app_{{$a.ACLTag}}_sqli query,url_dec -m reg -i (union\s+select|insert\s+into|drop\s+table|delete\s+from|update[^;]*set|;.*--)
+	acl app_{{$a.ACLTag}}_sqli query,url_dec(1) -m reg -i (union\s+select|insert\s+into|drop\s+table|delete\s+from|update[^;]*set|;.*--)
 	acl app_{{$a.ACLTag}}_sqli_path path,url_dec -m reg -i (union\s+select|insert\s+into|drop\s+table|\.\./\.\.)
-	acl app_{{$a.ACLTag}}_xss query,url_dec -m reg -i (<script|javascript:|on(error|load|click|mouse)\s*=)
+	acl app_{{$a.ACLTag}}_xss query,url_dec(1) -m reg -i (<script|javascript:|on(error|load|click|mouse)\s*=)
 	acl app_{{$a.ACLTag}}_xss_path path,url_dec -m reg -i (<script|javascript:)
 	acl app_{{$a.ACLTag}}_traversal path,url_dec -m reg -i \.\./
 {{- else}}
@@ -990,9 +1012,6 @@ backend {{backendName $a.Application.PublicHost}}
 {{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_traversal{{$acme}}
 {{- end}}
-{{- end}}
-{{- if $a.Application.Security.NormalizeURI}}
-	http-request normalize-uri path-strip-dotdot if {{$host}}{{$acme}}
 {{- end}}
 {{- if $a.Application.Security.MethodFilterEnabled}}
 {{- range $k, $m := $a.Profile.ExtraBlockedMethods}}
