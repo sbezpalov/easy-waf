@@ -68,6 +68,7 @@ func (s *Server) listRevisions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) postRevisionRollback(w http.ResponseWriter, r *http.Request) {
+	extendWriteDeadline(w, longOpWriteDeadline)
 	idStr := chi.URLParam(r, "id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || id < 1 {

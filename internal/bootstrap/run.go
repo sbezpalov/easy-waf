@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -150,7 +152,6 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	if err := syncEnvIntoStoredSettings(ctx, eng); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
-	go reconcileEdgeAtStartup(eng)
 
 	jwtSecret, err := auth.LoadJWTSecret(stateDir)
 	if err != nil {
@@ -207,10 +208,8 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 		LoginRL:        loginRL,
 		MCPRateLimiter: mcpRL,
 	}
-	ctxRefresh, stopPromRefresh := context.WithCancel(context.Background())
-	defer stopPromRefresh()
-	go prometheusRefreshLoop(ctxRefresh, srv, stateDir)
-	go notifyMonitorLoop(ctxRefresh, srv, stateDir)
+	ctxBg, cancelBg := context.WithCancel(context.Background())
+	defer cancelBg()
 
 	r := srv.Router()
 
@@ -243,7 +242,13 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	}
 
 	var httpSrv *http.Server
+	var httpLn net.Listener
 	if httpAddr != "" {
+		var err error
+		httpLn, err = net.Listen("tcp", httpAddr)
+		if err != nil {
+			return fmt.Errorf("listen HTTP %s: %w", httpAddr, err)
+		}
 		httpSrv = &http.Server{
 			Addr:              httpAddr,
 			Handler:           r,
@@ -252,21 +257,12 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 			WriteTimeout:      30 * time.Second,
 			IdleTimeout:       120 * time.Second,
 		}
-		go func() {
-			if httpDec.Loopback {
-				log.Printf("easy-waf-api management HTTP (loopback) on %s state=%s db=postgresql", httpAddr, stateDir)
-			} else {
-				log.Printf("easy-waf-api management HTTP (INSECURE legacy) on %s state=%s db=postgresql", httpAddr, stateDir)
-			}
-			if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-				log.Fatal(err)
-			}
-		}()
 	} else {
 		log.Printf("easy-waf-api management HTTP disabled (default); use HTTPS or set EASY_WAF_LISTEN_HTTP=127.0.0.1:8000. /health is on the HTTPS listener. ACME HTTP-01 stays on EASY_WAF_ACME_INTERNAL_HTTP.")
 	}
 
 	var acmeInternalSrv *http.Server
+	var acmeLn net.Listener
 	acAddr, acBackend := acmeInternalAddrs(eng.Settings().ACMEInternalHTTP)
 	if acAddr != "" && acAddr != acBackend {
 		log.Printf("WARNING: EASY_WAF_ACME_INTERNAL_HTTP=%s moves the HTTP-01 helper, but the generated HAProxy backend dials %s (setting acme_internal_http) — HTTP-01 will fail. Change the setting instead, or unset the variable.", acAddr, acBackend)
@@ -274,7 +270,17 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	if acAddr != "" {
 		wr, err := acmeWebrootPath(stateDir, eng.Settings().ACMEWebrootPath)
 		if err != nil {
+			if httpLn != nil {
+				_ = httpLn.Close()
+			}
 			return fmt.Errorf("ACME webroot: %w", err)
+		}
+		acmeLn, err = net.Listen("tcp", acAddr)
+		if err != nil {
+			if httpLn != nil {
+				_ = httpLn.Close()
+			}
+			return fmt.Errorf("listen ACME HTTP-01 %s: %w", acAddr, err)
 		}
 		acmeInternalSrv = &http.Server{
 			Addr:              acAddr,
@@ -284,20 +290,27 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 			WriteTimeout:      30 * time.Second,
 			IdleTimeout:       120 * time.Second,
 		}
-		go func(srv *http.Server) {
-			log.Printf("easy-waf-api ACME HTTP-01 loopback on %s (webroot %s)", acAddr, wr)
-			if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-				log.Printf("ACME HTTP-01 loopback: %v", err)
-			}
-		}(acmeInternalSrv)
+		log.Printf("easy-waf-api ACME HTTP-01 loopback on %s (webroot %s)", acAddr, wr)
 	}
 
 	var httpsSrv *http.Server
+	var httpsLn net.Listener
 	if httpsAddr != "" {
 		tlsConf := &tls.Config{
 			MinVersion:     tls.VersionTLS12,
 			GetCertificate: srv.MgmtTLS.GetCertificate,
 		}
+		rawLn, err := net.Listen("tcp", httpsAddr)
+		if err != nil {
+			if httpLn != nil {
+				_ = httpLn.Close()
+			}
+			if acmeLn != nil {
+				_ = acmeLn.Close()
+			}
+			return fmt.Errorf("listen HTTPS %s: %w", httpsAddr, err)
+		}
+		httpsLn = tls.NewListener(rawLn, tlsConf)
 		httpsSrv = &http.Server{
 			Addr:              httpsAddr,
 			Handler:           r,
@@ -307,18 +320,62 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 			IdleTimeout:       120 * time.Second,
 			TLSConfig:         tlsConf,
 		}
+	}
+
+	var bgWG sync.WaitGroup
+	bgWG.Add(3)
+	go func() {
+		defer bgWG.Done()
+		reconcileEdgeAtStartup(ctxBg, eng)
+	}()
+	go func() {
+		defer bgWG.Done()
+		prometheusRefreshLoop(ctxBg, srv, stateDir)
+	}()
+	go func() {
+		defer bgWG.Done()
+		notifyMonitorLoop(ctxBg, srv, stateDir)
+	}()
+
+	errCh := make(chan error, 3)
+	if httpSrv != nil {
+		go func() {
+			if httpDec.Loopback {
+				log.Printf("easy-waf-api management HTTP (loopback) on %s state=%s db=postgresql", httpAddr, stateDir)
+			} else {
+				log.Printf("easy-waf-api management HTTP (INSECURE legacy) on %s state=%s db=postgresql", httpAddr, stateDir)
+			}
+			if err := httpSrv.Serve(httpLn); err != nil && err != http.ErrServerClosed {
+				errCh <- fmt.Errorf("management HTTP listener: %w", err)
+			}
+		}()
+	}
+	if acmeInternalSrv != nil {
+		go func() {
+			if err := acmeInternalSrv.Serve(acmeLn); err != nil && err != http.ErrServerClosed {
+				errCh <- fmt.Errorf("ACME HTTP-01 listener: %w", err)
+			}
+		}()
+	}
+	if httpsSrv != nil {
 		go func() {
 			log.Printf("easy-waf-api management HTTPS on %s (browser will warn until you install a trusted cert)", httpsAddr)
-			if err := httpsSrv.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
-				log.Fatal(err)
+			if err := httpsSrv.Serve(httpsLn); err != nil && err != http.ErrServerClosed {
+				errCh <- fmt.Errorf("management HTTPS listener: %w", err)
 			}
 		}()
 	}
 
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM)
-	<-ch
-	stopPromRefresh()
+	defer signal.Stop(ch)
+	var serveErr error
+	select {
+	case <-ch:
+	case serveErr = <-errCh:
+	}
+
+	cancelBg()
 	ctx2, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if httpSrv != nil {
@@ -330,7 +387,9 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	if acmeInternalSrv != nil {
 		_ = acmeInternalSrv.Shutdown(ctx2)
 	}
-	return nil
+	bgWG.Wait()
+	eng.WaitNotifications(ctx2)
+	return serveErr
 }
 
 // notifyMonitorLoop sends backend down/up and blocked-spike notifications
@@ -438,13 +497,13 @@ func countEnabledIPBLFeeds(srcs []config.IPBLExternalSource) int {
 // certificate renewed but never loaded, the change otherwise waited for the
 // next manual Apply. It applies only when the
 // rendered set differs from the live one, and never blocks startup.
-func reconcileEdgeAtStartup(eng *engine.Engine) {
-	if envflag.Enabled("EASY_WAF_NO_AUTO_APPLY") {
+func reconcileEdgeAtStartup(ctx context.Context, eng *engine.Engine) {
+	if envflag.Enabled("EASY_WAF_NO_AUTO_APPLY") || ctx.Err() != nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	applied, err := eng.ApplyIfChanged(ctx, "startup-reconcile")
+	applied, err := eng.ApplyIfChanged(rctx, "startup-reconcile")
 	switch {
 	case err != nil:
 		log.Printf("startup reconcile: edge not updated: %v", err)

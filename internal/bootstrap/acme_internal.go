@@ -69,7 +69,7 @@ func acmeChallengeHandler(webroot string) http.Handler {
 			return
 		}
 		token := strings.TrimPrefix(p, acmeChallengeURLPrefix)
-		if token == "" || strings.Contains(token, "/") {
+		if token == "" || strings.ContainsAny(token, "/\\") {
 			http.NotFound(w, r)
 			return
 		}

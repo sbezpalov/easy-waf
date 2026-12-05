@@ -70,7 +70,10 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) (retErr error) {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	return SyncDir(dir)
 }
 
 // ReloadHAProxy reloads HAProxy if it is already running, otherwise starts it.

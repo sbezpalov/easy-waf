@@ -761,6 +761,7 @@ func (s *Server) importConfigBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	extendWriteDeadline(w, longOpWriteDeadline)
 	if err := be.CommitBundle(ctx, mergedSettings, apps, ipblLocal, ipblSources, ipwlLocal, blockedUA); err != nil {
 		if errors.Is(err, errBundleApplyRejected) {
 			writeApplyRejected(w, err)

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"log"
 	"os"
+	"time"
 
 	"github.com/easy-waf/easy-waf/internal/config"
 	"github.com/easy-waf/easy-waf/internal/engine"
@@ -49,6 +50,9 @@ func runApplyEdge() error {
 		return err
 	}
 	if err := eng.Apply(ctx, *label); err != nil {
+		wctx, wcancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer wcancel()
+		eng.WaitNotifications(wctx)
 		return err
 	}
 	if envflag.Enabled("EASY_WAF_SKIP_RELOAD") {

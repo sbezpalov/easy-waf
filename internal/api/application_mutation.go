@@ -15,6 +15,7 @@ import (
 )
 
 func (s *Server) beginApplicationMutation(w http.ResponseWriter, r *http.Request) (*http.Request, func(), bool) {
+	extendWriteDeadline(w, longOpWriteDeadline)
 	ctx, release, err := s.Eng.LockApplicationMutation(r.Context())
 	if err != nil {
 		writeApplyRejected(w, err)

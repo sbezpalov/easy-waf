@@ -289,10 +289,20 @@ func (s *Store) ListUsers(ctx context.Context) ([]config.AdminUser, error) {
 	return out, rows.Err()
 }
 
+const panelAdminLockKey int64 = 0x4557414655535231 // "EWAFUSR1"
+
 // SetUserRole changes a user's role. Demoting the last admin returns
 // ErrLastAdmin; an unknown user returns sql.ErrNoRows.
 func (s *Store) SetUserRole(ctx context.Context, username, role string) error {
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, panelAdminLockKey); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
 		UPDATE users SET role = $2, updated_at = $3
 		WHERE username = $1
 		  AND ($2 = 'admin' OR role <> 'admin'
@@ -301,12 +311,23 @@ func (s *Store) SetUserRole(ctx context.Context, username, role string) error {
 	if err != nil {
 		return err
 	}
-	return s.lastAdminOrMissing(ctx, res, username)
+	if err := lastAdminOrMissingTx(ctx, tx, res, username); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteUser removes a panel user unless it is the last admin.
 func (s *Store) DeleteUser(ctx context.Context, username string) error {
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, panelAdminLockKey); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
 		DELETE FROM users
 		WHERE username = $1
 		  AND (role <> 'admin' OR (SELECT count(*) FROM users WHERE role = 'admin' AND username <> $1) > 0)`,
@@ -314,19 +335,27 @@ func (s *Store) DeleteUser(ctx context.Context, username string) error {
 	if err != nil {
 		return err
 	}
-	return s.lastAdminOrMissing(ctx, res, username)
-}
-
-func (s *Store) lastAdminOrMissing(ctx context.Context, res sql.Result, username string) error {
-	if n, err := res.RowsAffected(); err != nil || n > 0 {
+	if err := lastAdminOrMissingTx(ctx, tx, res, username); err != nil {
 		return err
 	}
-	u, err := s.GetUserByUsername(ctx, username)
+	return tx.Commit()
+}
+
+func lastAdminOrMissingTx(ctx context.Context, tx *sql.Tx, res sql.Result, username string) error {
+	n, err := res.RowsAffected()
 	if err != nil {
 		return err
 	}
-	if u == nil {
+	if n > 0 {
+		return nil
+	}
+	var exists int
+	err = tx.QueryRowContext(ctx, `SELECT 1 FROM users WHERE username = $1`, username).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
 		return sql.ErrNoRows
+	}
+	if err != nil {
+		return err
 	}
 	return ErrLastAdmin
 }

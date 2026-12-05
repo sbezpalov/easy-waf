@@ -409,7 +409,11 @@ func (s *Store) AppendRevisionAndAudit(
 	if err := recordEdgeApply(ctx, tx, edge); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	log.Print(auditLogLine(action, b, userArg, ipArg))
+	return nil
 }
 
 // ConfigRevision is one row in config_revisions (HAProxy cfg snapshot metadata).
@@ -775,10 +779,14 @@ func (s *Store) DeleteIPBLExternalSource(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return sql.ErrNoRows
 	}
-	return err
+	return nil
 }
 
 // TouchIPBLSourceFetch updates fetch metadata for a source.
@@ -877,8 +885,12 @@ func (s *Store) deleteByID(ctx context.Context, query, id string) error {
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return sql.ErrNoRows
 	}
-	return err
+	return nil
 }

@@ -218,7 +218,10 @@ func copyFileAtomic(src, dst string, mode os.FileMode, expectedSHA string) error
 	if err := out.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, dst)
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
+	}
+	return apply.SyncDir(filepath.Dir(dst))
 }
 
 func writeArtifactSnapshot(
@@ -259,9 +262,16 @@ func writeArtifactSnapshot(
 			return artifactManifest{}, fmt.Errorf("create artifact backup for %s: %w", path, err)
 		}
 		sum, size, err := copyArtifactAndHash(out, path)
+		var syncErr error
+		if err == nil {
+			syncErr = out.Sync()
+		}
 		closeErr := out.Close()
 		if err != nil {
 			return artifactManifest{}, fmt.Errorf("snapshot managed artifact %s: %w", path, err)
+		}
+		if syncErr != nil {
+			return artifactManifest{}, fmt.Errorf("sync artifact backup for %s: %w", path, syncErr)
 		}
 		if closeErr != nil {
 			return artifactManifest{}, fmt.Errorf("close artifact backup for %s: %w", path, closeErr)

@@ -214,3 +214,22 @@ func TestCertificateWarningsQuietWhenAllIsWell(t *testing.T) {
 		t.Fatalf("lines %q", lines)
 	}
 }
+
+func TestParseACMETick(t *testing.T) {
+	cases := []struct {
+		in   string
+		want time.Duration
+	}{
+		{"", 30 * time.Second},
+		{"0", 30 * time.Second},
+		{"-5s", 30 * time.Second},
+		{"not-a-duration", 30 * time.Second},
+		{"100ms", time.Second},
+		{"45s", 45 * time.Second},
+	}
+	for _, tc := range cases {
+		if got := parseACMETick(tc.in); got != tc.want {
+			t.Errorf("parseACMETick(%q) = %s, want %s", tc.in, got, tc.want)
+		}
+	}
+}

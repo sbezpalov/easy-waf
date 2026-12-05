@@ -82,12 +82,7 @@ func main() {
 	defer st.Close()
 
 	eng := engine.New(stateDir, st, config.DefaultSettings(stateDir))
-	tick := 30 * time.Second
-	if v := os.Getenv("EASY_WAF_ACME_TICK"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			tick = d
-		}
-	}
+	tick := parseACMETick(os.Getenv("EASY_WAF_ACME_TICK"))
 
 	log.Printf("easy-waf-acmed started state=%s tick=%s", stateDir, tick)
 
@@ -120,6 +115,24 @@ func issueChildEntry() (bool, int) {
 		return true, acme.RunIssueChild(os.Stdin, os.Stdout)
 	}
 	return false, 0
+}
+
+func parseACMETick(raw string) time.Duration {
+	const defaultTick = 30 * time.Second
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return defaultTick
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		log.Printf("acmed: invalid EASY_WAF_ACME_TICK %q, using %s", raw, defaultTick)
+		return defaultTick
+	}
+	if d < time.Second {
+		log.Printf("acmed: EASY_WAF_ACME_TICK %s below minimum, clamping to 1s", d)
+		return time.Second
+	}
+	return d
 }
 
 // worker carries what acmed keeps between ticks.

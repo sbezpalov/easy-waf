@@ -4,6 +4,7 @@
 package bootstrap
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -110,6 +111,16 @@ func TestAcmeChallengeHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("reject backslash in token", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/.well-known/acme-challenge/..%5C"+token, nil)
+		req.URL.Path = "/.well-known/acme-challenge/a\\b"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("want 404 got %d", rec.Code)
+		}
+	})
+
 	t.Run("wrong prefix", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/foo", nil)
 		rec := httptest.NewRecorder()
@@ -138,4 +149,11 @@ func TestAcmeWebrootPath(t *testing.T) {
 	if got2 != custom {
 		t.Fatalf("configured: got %q want %q", got2, custom)
 	}
+}
+
+func TestReconcileEdgeAtStartupCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	// Should return immediately on canceled ctx without touching eng.Store.
+	reconcileEdgeAtStartup(ctx, nil)
 }

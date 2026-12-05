@@ -30,6 +30,7 @@ import (
 // On success the response header distinguishes completed auto-apply from a
 // saved mutation awaiting manual Apply, without changing response JSON shapes.
 func (s *Server) applyOrUndo(ctx context.Context, w http.ResponseWriter, label string, undo func(context.Context) error) error {
+	extendWriteDeadline(w, longOpWriteDeadline)
 	applied, err := s.maybeAutoApply(ctx, label)
 	if err := undoRejectedApply(ctx, err, undo); err != nil {
 		return err
@@ -62,6 +63,14 @@ const applyTimeout = 2 * time.Minute
 
 // undoTimeout bounds the compensating database write after a failed apply.
 const undoTimeout = 30 * time.Second
+
+// longOpWriteDeadline extends the server's default 30s WriteTimeout for handlers
+// that run HAProxy validation/reload or multi-feed IPBL sync.
+const longOpWriteDeadline = applyTimeout + undoTimeout + 30*time.Second
+
+func extendWriteDeadline(w http.ResponseWriter, d time.Duration) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(d))
+}
 
 // applyContext detaches an apply from the request: a client that disconnects
 // after HAProxy reloaded used to cancel the revision/audit write, and the

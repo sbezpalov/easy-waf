@@ -669,6 +669,7 @@ func (s *Server) upsertCert(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
+	extendWriteDeadline(w, longOpWriteDeadline)
 	var body struct {
 		Label string `json:"label"`
 	}
@@ -993,6 +994,7 @@ func (s *Server) deleteIPBLSource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) syncIPBL(w http.ResponseWriter, r *http.Request) {
+	extendWriteDeadline(w, longOpWriteDeadline)
 	// A failing feed does not fail the sync (it falls back or is skipped and
 	// its last_error says why), so what is left is a server-side failure.
 	res, err := s.Eng.SyncIPBL(r.Context())

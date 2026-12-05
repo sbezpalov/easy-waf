@@ -14,10 +14,14 @@ import (
 )
 
 const notifyApplyErrMax = 1500
+const maxConcurrentApplyNotifications = 4
 
 // notifyApplyFailure reports a failed apply in the background: delivery must
 // not delay or change the caller's result.
 func (e *Engine) notifyApplyFailure(label string, err error) {
+	if e == nil {
+		return
+	}
 	ev, ok := applyFailureEvent(label, err)
 	if !ok {
 		return
@@ -26,13 +30,44 @@ func (e *Engine) notifyApplyFailure(label string, err error) {
 	if !notify.Enabled(gs) {
 		return
 	}
+	e.notifySemOnce.Do(func() {
+		e.notifySem = make(chan struct{}, maxConcurrentApplyNotifications)
+	})
+	select {
+	case e.notifySem <- struct{}{}:
+	default:
+		log.Printf("notify: apply failure queue full, dropping alert")
+		return
+	}
+	e.notifyWG.Add(1)
 	go func() {
+		defer func() {
+			<-e.notifySem
+			e.notifyWG.Done()
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := notify.Send(ctx, gs, ev); err != nil {
 			log.Printf("notify: apply failure: %v", err)
 		}
 	}()
+}
+
+// WaitNotifications waits for any in-flight background apply-failure alerts
+// to finish or for ctx to expire.
+func (e *Engine) WaitNotifications(ctx context.Context) {
+	if e == nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		e.notifyWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
 }
 
 func applyFailureEvent(label string, err error) (notify.Event, bool) {

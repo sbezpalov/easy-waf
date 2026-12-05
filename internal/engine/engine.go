@@ -70,6 +70,13 @@ type Engine struct {
 	applySemOnce sync.Once
 	// settingsMu serializes read-modify-write of the stored settings.
 	settingsMu sync.Mutex
+
+	// notifyWG and notifySem bound and track background apply-failure alerts
+	// so CLI/service shutdown waits for in-flight deliveries without unbounded
+	// goroutine growth.
+	notifyWG      sync.WaitGroup
+	notifySem     chan struct{}
+	notifySemOnce sync.Once
 }
 
 // New returns an engine with the given initial settings.
@@ -417,27 +424,9 @@ func (e *Engine) renderFromStore(ctx context.Context, cfg config.GlobalSettings)
 		return haproxy.Rendered{}, err
 	}
 	certDir := filepath.Join(e.StateDir, "certs")
-	_ = os.MkdirAll(certDir, 0o750)
-	cm := map[string]config.Certificate{}
-	for i := range certs {
-		c := certs[i]
-		if err := config.ValidateResourceID("certificate", c.ID); err != nil {
-			return haproxy.Rendered{}, err
-		}
-		if c.FullchainPath != "" && c.PEMKeyPath != "" {
-			if st, err := os.Stat(c.FullchainPath); err == nil && st.Size() > 0 {
-				if st2, err2 := os.Stat(c.PEMKeyPath); err2 == nil && st2.Size() > 0 {
-					bundle := filepath.Join(certDir, c.ID, "bundle.pem")
-					_ = os.MkdirAll(filepath.Dir(bundle), 0o750)
-					if err := pemutil.WriteBundle(bundle, c.FullchainPath, c.PEMKeyPath, 0o640); err == nil {
-						c.BundlePath = filepath.ToSlash(bundle)
-					}
-				}
-			}
-		} else if c.PEMCrtPath != "" {
-			c.BundlePath = c.PEMCrtPath
-		}
-		cm[c.ID] = c
+	cm, err := buildCertificateBundles(certDir, apps, certs)
+	if err != nil {
+		return haproxy.Rendered{}, err
 	}
 	_, _, crtListPath := haproxy.Paths(e.StateDir)
 	useBL := false
@@ -458,15 +447,59 @@ func (e *Engine) renderFromStore(ctx context.Context, cfg config.GlobalSettings)
 		Applications:             apps,
 		Certificates:             cm,
 		CRTListPath:              filepath.ToSlash(crtListPath),
-		IPBlacklistMapPath:       cfg.IPBlacklistMapPath,
-		IPAllowlistMapPath:       wlPath,
+		IPBlacklistMapPath:       filepath.ToSlash(cfg.IPBlacklistMapPath),
+		IPAllowlistMapPath:       filepath.ToSlash(wlPath),
 		UseIPBlacklist:           useBL,
 		UseIPAllowlist:           useWL,
-		BlockedUserAgentsMapPath: uaMapPath,
+		BlockedUserAgentsMapPath: filepath.ToSlash(uaMapPath),
 		UseBlockedUserAgents:     useBadUA,
 		StateDir:                 e.StateDir,
 	}
 	return haproxy.Render(ri)
+}
+
+func buildCertificateBundles(certDir string, apps []config.Application, certs []config.Certificate) (map[string]config.Certificate, error) {
+	referencedCerts := make(map[string]bool)
+	for _, a := range apps {
+		if a.Enabled && strings.TrimSpace(a.CertificateID) != "" {
+			referencedCerts[a.CertificateID] = true
+		}
+	}
+	if err := os.MkdirAll(certDir, 0o750); err != nil {
+		return nil, err
+	}
+	cm := make(map[string]config.Certificate, len(certs))
+	for i := range certs {
+		c := certs[i]
+		if err := config.ValidateResourceID("certificate", c.ID); err != nil {
+			return nil, err
+		}
+		if c.FullchainPath != "" && c.PEMKeyPath != "" {
+			if st, err := os.Stat(c.FullchainPath); err == nil && st.Size() > 0 {
+				if st2, err2 := os.Stat(c.PEMKeyPath); err2 == nil && st2.Size() > 0 {
+					bundle := filepath.Join(certDir, c.ID, "bundle.pem")
+					var bundleErr error
+					if err := os.MkdirAll(filepath.Dir(bundle), 0o750); err != nil {
+						bundleErr = err
+					} else if err := pemutil.WriteBundle(bundle, c.FullchainPath, c.PEMKeyPath, 0o640); err != nil {
+						bundleErr = err
+					} else {
+						c.BundlePath = filepath.ToSlash(bundle)
+					}
+					if bundleErr != nil {
+						if referencedCerts[c.ID] {
+							return nil, fmt.Errorf("write certificate bundle %q: %w", c.ID, bundleErr)
+						}
+						log.Printf("engine: write certificate bundle %s: %v", c.ID, bundleErr)
+					}
+				}
+			}
+		} else if c.PEMCrtPath != "" {
+			c.BundlePath = c.PEMCrtPath
+		}
+		cm[c.ID] = c
+	}
+	return cm, nil
 }
 
 func (e *Engine) writePerAppGeoMaps(ctx context.Context, cfg config.GlobalSettings, apps []config.Application) error {
@@ -954,6 +987,9 @@ func (e *Engine) Rollback(ctx context.Context, revisionID int64) (retErr error) 
 		if err != nil {
 			return err
 		}
+		if err := e.markReloadPending(); err != nil {
+			return fmt.Errorf("mark reload pending: %w", err)
+		}
 		if _, err := restoreArtifactManifest(rev.ContentPath, currentManaged, cfgPath); err != nil {
 			return fmt.Errorf("restore revision artifacts: %w", err)
 		}
@@ -981,6 +1017,9 @@ func (e *Engine) Rollback(ctx context.Context, revisionID int64) (retErr error) 
 				return fmt.Errorf("validation failed: %w", err)
 			}
 		}
+		if err := e.markReloadPending(); err != nil {
+			return fmt.Errorf("mark reload pending: %w", err)
+		}
 		if err := apply.WriteAtomic(cfgPath, b, 0o640); err != nil {
 			return err
 		}
@@ -1003,9 +1042,6 @@ func (e *Engine) Rollback(ctx context.Context, revisionID int64) (retErr error) 
 	revisionSnapshot, err = e.createRevisionSnapshot(cfg, got, targetExtra)
 	if err != nil {
 		return fmt.Errorf("snapshot rollback revision: %w", err)
-	}
-	if err := e.markReloadPending(); err != nil {
-		return fmt.Errorf("mark reload pending: %w", err)
 	}
 	certs := e.certsBeforeLoad()
 	if !skipReload {

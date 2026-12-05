@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -146,8 +147,7 @@ func finishBootstrap(ctx context.Context, st *store.Store, stateDir, credOut, re
 	if err := admin.WriteBootstrapReport(credOut, report); err != nil {
 		return fmt.Errorf("write credentials report: %w", err)
 	}
-	wipeApplianceData(ctx, st, stateDir)
-	return nil
+	return wipeApplianceData(ctx, st, stateDir)
 }
 
 func logPostBootstrapHints(credPath string) {
@@ -205,25 +205,32 @@ func runResetManagementACLCLI() error {
 const resetConfirmToken = "RESET"
 
 // wipeApplianceData truncates configuration tables and recreates empty state subdirectories.
-func wipeApplianceData(ctx context.Context, st *store.Store, stateDir string) {
+func wipeApplianceData(ctx context.Context, st *store.Store, stateDir string) error {
 	if err := st.FactoryReset(ctx); err != nil {
-		log.Fatalf("database factory reset: %v", err)
+		return fmt.Errorf("database factory reset: %w", err)
 	}
 	log.Print("truncated configuration tables")
 
+	err := wipeStateSubdirs(stateDir)
+	log.Printf("recreated empty state subdirs under %s", stateDir)
+	maybeChownStateDirToServiceUser(stateDir)
+	return err
+}
+
+func wipeStateSubdirs(stateDir string) error {
 	sub := []string{"haproxy", "revisions", "certs", "acme", "secrets", "rollback", "staging", "geoip", "apt"}
+	var errs []error
 	for _, name := range sub {
 		p := filepath.Join(stateDir, name)
 		if err := os.RemoveAll(p); err != nil {
-			log.Printf("warning: remove %s: %v", p, err)
+			errs = append(errs, fmt.Errorf("remove %s: %w", p, err))
 			continue
 		}
 		if err := os.MkdirAll(p, 0o750); err != nil {
-			log.Printf("warning: mkdir %s: %v", p, err)
+			errs = append(errs, fmt.Errorf("mkdir %s: %w", p, err))
 		}
 	}
-	log.Printf("recreated empty state subdirs under %s", stateDir)
-	maybeChownStateDirToServiceUser(stateDir)
+	return errors.Join(errs...)
 }
 
 // maybeChownStateDirToServiceUser ensures easy-waf-api (User=easy-waf) can write secrets/ and certs/
@@ -270,13 +277,17 @@ func resetAppliance() {
 		return
 	}
 
-	st, err := openStoreFromEnvFile(*envFile, *databaseURL)
+	err := func() error {
+		st, err := openStoreFromEnvFile(*envFile, *databaseURL)
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		return wipeApplianceData(ctx, st, *stateDir)
+	}()
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer st.Close()
-
-	wipeApplianceData(ctx, st, *stateDir)
 	logPostWipeHints()
 }
 
@@ -303,13 +314,17 @@ func factoryReset() {
 		return
 	}
 
-	st, err := openStoreFromEnvFile(*envFile, *databaseURL)
+	err := func() error {
+		st, err := openStoreFromEnvFile(*envFile, *databaseURL)
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		return wipeApplianceData(ctx, st, *stateDir)
+	}()
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer st.Close()
-
-	wipeApplianceData(ctx, st, *stateDir)
 	logPostWipeHints()
 }
 

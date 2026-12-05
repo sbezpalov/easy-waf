@@ -22,3 +22,14 @@ func TestFinishBootstrapDoesNotWipeWhenReportCannotBeSaved(t *testing.T) {
 		t.Fatal("state directory was wiped before the credentials report was saved")
 	}
 }
+
+func TestWipeStateSubdirsReturnsErrorWhenFileBlocksMkdir(t *testing.T) {
+	// A regular file as stateDir causes MkdirAll(filepath.Join(stateDir, ...)) to fail.
+	stateFile := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(stateFile, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := wipeStateSubdirs(stateFile); err == nil {
+		t.Fatal("expected error wiping subdirs under a regular file")
+	}
+}
