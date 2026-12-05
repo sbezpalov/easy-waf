@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/easy-waf/easy-waf/internal/apply"
@@ -35,31 +37,85 @@ type SyncResult struct {
 	AllCIDRs []string `json:"-"`
 }
 
-// SyncAndWrite merges local DB entries and optional external HTTP lists into a HAProxy-compatible text file
-// (one IPv4/IPv6 or CIDR per line). Comments with # are stripped from downloads.
-// PrefetchFeeds downloads enabled external feeds into the on-disk cache.
+// PrefetchOptions controls external feed downloading during PrefetchFeedsOpts.
+type PrefetchOptions struct {
+	// Force downloads every enabled source even if its cached copy is still
+	// within RefreshSeconds.
+	Force bool
+}
+
+const maxConcurrentFeedFetches = 4
+
+type prefetchResult struct {
+	id        string
+	fetchedAt time.Time
+	lastError string
+}
+
+// PrefetchFeeds downloads due enabled external feeds into the on-disk cache.
 // Call it outside the HAProxy apply lock so Apply/SyncIPBL only hold the lock
 // for merge + atomic map promote.
 func PrefetchFeeds(ctx context.Context, st *store.Store, g config.GlobalSettings, stateDir string) error {
+	_, err := PrefetchFeedsOpts(ctx, st, g, stateDir, PrefetchOptions{})
+	return err
+}
+
+// PrefetchFeedsOpts downloads enabled external feeds that are due according to
+// RefreshSeconds (or all enabled sources when opts.Force is true) with bounded
+// concurrency. It returns the number of sources that were fetched.
+func PrefetchFeedsOpts(ctx context.Context, st *store.Store, g config.GlobalSettings, stateDir string, opts PrefetchOptions) (int, error) {
 	if !g.IPBLExternalEnabled {
-		return nil
+		return 0, nil
 	}
 	srcs, err := st.ListIPBLExternalSources(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	fetch := guardedFetch(ParseFeedAllowedPrefixes(g))
 	cacheDir := FeedCacheDir(stateDir)
-	pruneFeedCache(cacheDir, srcs)
+	fetch := guardedFetch(ParseFeedAllowedPrefixes(g))
+	results := prefetchSources(ctx, srcs, fetch, cacheDir, time.Now().UTC(), opts.Force)
+	for _, r := range results {
+		if err := st.TouchIPBLSourceFetch(ctx, r.id, r.fetchedAt, r.lastError); err != nil {
+			log.Printf("ipbl: touch fetch status for %s: %v", r.id, err)
+		}
+	}
+	return len(results), nil
+}
+
+func prefetchSources(ctx context.Context, srcs []config.IPBLExternalSource, fetch func(context.Context, config.IPBLExternalSource) ([]string, error), cacheDir string, now time.Time, force bool) []prefetchResult {
+	var due []config.IPBLExternalSource
 	for _, src := range srcs {
 		if !src.Enabled {
 			continue
 		}
-		now := time.Now().UTC()
-		out := refreshFeed(ctx, src, fetch, cacheDir, now)
-		_ = st.TouchIPBLSourceFetch(ctx, src.ID, now, out.lastError)
+		if !force && feedCacheFresh(cacheDir, src, now) {
+			continue
+		}
+		due = append(due, src)
 	}
-	return nil
+	if len(due) == 0 {
+		return nil
+	}
+	results := make([]prefetchResult, len(due))
+	sem := make(chan struct{}, maxConcurrentFeedFetches)
+	var wg sync.WaitGroup
+	for i, src := range due {
+		wg.Add(1)
+		go func(idx int, s config.IPBLExternalSource) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			fetchAt := time.Now().UTC()
+			if cacheDir == "" {
+				// Pure unit tests pass fixed timestamps with no cache dir; preserve passed clock when unused.
+				fetchAt = now
+			}
+			out := refreshFeed(ctx, s, fetch, cacheDir, fetchAt)
+			results[idx] = prefetchResult{id: s.ID, fetchedAt: fetchAt, lastError: out.lastError}
+		}(i, src)
+	}
+	wg.Wait()
+	return results
 }
 
 // SyncOptions controls whether SyncAndWrite performs network fetches.
@@ -130,8 +186,10 @@ func SyncAndWriteOpts(ctx context.Context, st *store.Store, g config.GlobalSetti
 				_ = st.TouchIPBLSourceFetch(ctx, src.ID, now, out.lastError)
 			}
 			for _, line := range out.lines {
-				set[line] = struct{}{}
-				extN++
+				if _, exists := set[line]; !exists {
+					set[line] = struct{}{}
+					extN++
+				}
 			}
 		}
 	}
@@ -221,8 +279,8 @@ func fetchPlainList(ctx context.Context, client *http.Client, src config.IPBLExt
 	buf := make([]byte, 0, 64*1024)
 	sc.Buffer(buf, maxLineBytes)
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		line := stripFeedComment(sc.Text())
+		if line == "" {
 			continue
 		}
 		lines = append(lines, line)

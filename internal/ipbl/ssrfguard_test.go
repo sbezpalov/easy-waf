@@ -5,6 +5,8 @@ package ipbl
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"net/netip"
 	"strings"
 	"testing"
@@ -13,11 +15,18 @@ import (
 )
 
 func TestHardBlocked_always(t *testing.T) {
-	for _, s := range []string{"127.0.0.1", "::1", "169.254.169.254", "0.0.0.0", "fe80::1", "100.64.0.1"} {
+	for _, s := range []string{"127.0.0.1", "::1", "169.254.169.254", "fd00:ec2::254", "0.0.0.0", "fe80::1", "100.64.0.1"} {
 		ip := netip.MustParseAddr(s)
 		if !hardBlocked(ip) {
 			t.Fatalf("%s should be hard-blocked", s)
 		}
+	}
+}
+
+func TestCheckDestIP_IPv6IMDSOverridesULAAllowlist(t *testing.T) {
+	allowed := []netip.Prefix{netip.MustParsePrefix("fd00::/8")}
+	if err := checkDestIP(netip.MustParseAddr("fd00:ec2::254"), allowed); err == nil {
+		t.Fatal("fd00:ec2::254 must stay hard-blocked even when fd00::/8 is allowlisted")
 	}
 }
 
@@ -87,5 +96,54 @@ func TestParseFeedAllowedPrefixes_deprecatedRFC1918(t *testing.T) {
 	p := ParseFeedAllowedPrefixes(config.GlobalSettings{IPBLAllowPrivateFetch: true})
 	if len(p) != 3 {
 		t.Fatalf("got %d prefixes", len(p))
+	}
+}
+
+func TestValidateFeedURL_RejectsCredentialsOpaqueAndEmptyHost(t *testing.T) {
+	ctx := context.Background()
+	for _, raw := range []string{
+		"https://user:pass@203.0.113.10/list.txt",
+		"https:///list.txt",
+		"http:opaque",
+	} {
+		_, err := ValidateFeedURLContext(ctx, raw, nil)
+		if !errors.Is(err, ErrFeedRejected) {
+			t.Fatalf("%q: expected ErrFeedRejected, got %v", raw, err)
+		}
+	}
+}
+
+func TestFeedClient_CheckRedirectStripsAuthOnCrossOriginOrDowngrade(t *testing.T) {
+	client := newFeedClient(nil)
+	origReq := func() *http.Request {
+		r, _ := http.NewRequest(http.MethodGet, "https://203.0.113.10/a", nil)
+		r.Header.Set("Authorization", "Bearer top-secret")
+		return r
+	}
+	for _, tc := range []struct {
+		name     string
+		target   string
+		keepAuth bool
+	}{
+		{"same origin", "https://203.0.113.10/b", true},
+		{"different host", "https://198.51.100.20/b", false},
+		{"scheme downgrade", "http://203.0.113.10/b", false},
+		{"different port", "https://203.0.113.10:8443/b", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			orig := origReq()
+			next, _ := http.NewRequest(http.MethodGet, tc.target, nil)
+			next.Header.Set("Authorization", "Bearer top-secret")
+			if err := client.CheckRedirect(next, []*http.Request{orig}); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			got := next.Header.Get("Authorization")
+			if tc.keepAuth && got != "Bearer top-secret" {
+				t.Fatalf("expected Authorization kept, got %q", got)
+			}
+			if !tc.keepAuth && got != "" {
+				t.Fatalf("expected Authorization stripped, got %q", got)
+			}
+		})
 	}
 }

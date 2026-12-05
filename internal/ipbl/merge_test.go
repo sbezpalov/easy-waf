@@ -28,12 +28,13 @@ func feedClient(body string) *http.Client {
 }
 
 func TestFetchPlainList(t *testing.T) {
-	lines, err := fetchPlainList(context.Background(), feedClient("# comment\n192.0.2.1\n\n2001:db8::/32\n"), config.IPBLExternalSource{URL: "https://feed.example/list"})
+	lines, err := fetchPlainList(context.Background(), feedClient("# comment\n; semicolon comment\n192.0.2.1 # inline\n1.10.16.0/20 ; SBL1\n\n2001:db8::/32\n"), config.IPBLExternalSource{URL: "https://feed.example/list"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) != 2 {
-		t.Fatalf("got %v", lines)
+	want := []string{"192.0.2.1", "1.10.16.0/20", "2001:db8::/32"}
+	if len(lines) != len(want) || lines[0] != want[0] || lines[1] != want[1] || lines[2] != want[2] {
+		t.Fatalf("got %v, want %v", lines, want)
 	}
 }
 

@@ -91,15 +91,19 @@ func assertRangeCoveredExactly(t *testing.T, first, last string, got []netip.Pre
 func TestNormalizeFeedLinesRanges(t *testing.T) {
 	got := NormalizeFeedLines([]string{
 		"# comment",
+		"; semicolon full-line comment",
 		"",
 		" 198.51.100.7 ",
+		"1.10.16.0/20 ; SBL12345",
+		"198.51.100.8 # inline hash comment",
+		"192.0.2.1-192.0.2.2 # range comment",
 		"10.0.0.0-10.0.0.3",
 		"bogus-10.0.0.1",
 		"192.0.2.9-192.0.2.5",
 		"203.0.113.0/24",
 		"203.0.113.0/24", // duplicate
 	}, false)
-	want := []string{"198.51.100.7", "10.0.0.0/30", "203.0.113.0/24"}
+	want := []string{"198.51.100.7", "1.10.16.0/20", "198.51.100.8", "192.0.2.1/32", "192.0.2.2/32", "10.0.0.0/30", "203.0.113.0/24"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,10 +36,14 @@ const FeedMaxStale = 7 * 24 * time.Hour
 // outages and do not match.
 var ErrFeedRejected = errors.New("feed URL rejected by fetch policy")
 
+// DefaultFeedRefreshSeconds is used when a source omits or sets <= 0 refresh_seconds.
+const DefaultFeedRefreshSeconds = 3600
+
 const (
-	feedCacheHeader  = "# easy-waf ipbl feed cache — last good download; do not edit"
-	feedCacheURL     = "# url: "
-	feedCacheFetched = "# fetched: "
+	feedCacheHeader      = "# easy-waf ipbl feed cache — last good download; do not edit"
+	feedCacheURL         = "# url: "
+	feedCacheFetched     = "# fetched: "
+	feedCacheDropPrivate = "# drop_private: "
 )
 
 // FeedCacheDir holds one last-known-good file per external source.
@@ -129,6 +134,7 @@ func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []stri
 	b.WriteString(feedCacheHeader + "\n")
 	b.WriteString(feedCacheURL + src.URL + "\n")
 	b.WriteString(feedCacheFetched + now.UTC().Format(time.RFC3339) + "\n")
+	b.WriteString(feedCacheDropPrivate + strconv.FormatBool(src.DropPrivate) + "\n")
 	for _, ln := range lines {
 		b.WriteString(ln)
 		b.WriteByte('\n')
@@ -138,19 +144,61 @@ func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []stri
 
 var errFeedCacheOtherURL = errors.New("cached copy belongs to a different URL")
 
+type cachedFeed struct {
+	lines          []string
+	fetched        time.Time
+	dropPrivate    bool
+	hasDropPrivate bool
+}
+
+func feedTTL(src config.IPBLExternalSource) time.Duration {
+	if src.RefreshSeconds > 0 {
+		return time.Duration(src.RefreshSeconds) * time.Second
+	}
+	return DefaultFeedRefreshSeconds * time.Second
+}
+
+func feedCacheFresh(cacheDir string, src config.IPBLExternalSource, now time.Time) bool {
+	if cacheDir == "" {
+		return false
+	}
+	meta, err := readFeedCacheMeta(cacheDir, src)
+	if err != nil {
+		return false
+	}
+	age := now.Sub(meta.fetched)
+	if age < 0 || age >= feedTTL(src) {
+		return false
+	}
+	// A cached copy saved with drop_private=true (or legacy cache without
+	// metadata) already dropped private CIDRs, so turning drop_private off
+	// requires a fresh download.
+	if !src.DropPrivate && (!meta.hasDropPrivate || meta.dropPrivate) {
+		return false
+	}
+	return true
+}
+
 func readFeedCache(cacheDir string, src config.IPBLExternalSource) ([]string, time.Time, error) {
-	path, err := feedCachePath(cacheDir, src)
+	meta, err := readFeedCacheMeta(cacheDir, src)
 	if err != nil {
 		return nil, time.Time{}, err
+	}
+	return meta.lines, meta.fetched, nil
+}
+
+func readFeedCacheMeta(cacheDir string, src config.IPBLExternalSource) (cachedFeed, error) {
+	path, err := feedCachePath(cacheDir, src)
+	if err != nil {
+		return cachedFeed{}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, time.Time{}, err
+		return cachedFeed{}, err
 	}
 	var (
-		url     string
-		fetched time.Time
-		lines   []string
+		url  string
+		meta cachedFeed
 	)
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 64<<10)
@@ -161,26 +209,32 @@ func readFeedCache(cacheDir string, src config.IPBLExternalSource) ([]string, ti
 			url = strings.TrimPrefix(line, feedCacheURL)
 		case strings.HasPrefix(line, feedCacheFetched):
 			if t, perr := time.Parse(time.RFC3339, strings.TrimPrefix(line, feedCacheFetched)); perr == nil {
-				fetched = t
+				meta.fetched = t
+			}
+		case strings.HasPrefix(line, feedCacheDropPrivate):
+			if v, perr := strconv.ParseBool(strings.TrimSpace(strings.TrimPrefix(line, feedCacheDropPrivate))); perr == nil {
+				meta.dropPrivate = v
+				meta.hasDropPrivate = true
 			}
 		case strings.HasPrefix(line, "#"):
 		default:
-			lines = append(lines, line)
+			meta.lines = append(meta.lines, line)
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return nil, time.Time{}, err
+		return cachedFeed{}, err
 	}
-	if fetched.IsZero() {
-		return nil, time.Time{}, errors.New("cached copy has no fetch time")
+	if meta.fetched.IsZero() {
+		return cachedFeed{}, errors.New("cached copy has no fetch time")
 	}
 	// A source edited to point elsewhere must not inherit the old URL's list.
 	if url != src.URL {
-		return nil, time.Time{}, errFeedCacheOtherURL
+		return cachedFeed{}, errFeedCacheOtherURL
 	}
 	// Cached lines are already normalized; re-running is idempotent and
 	// applies the source's current drop_private setting to older copies.
-	return NormalizeFeedLines(lines, src.DropPrivate), fetched, nil
+	meta.lines = NormalizeFeedLines(meta.lines, src.DropPrivate)
+	return meta, nil
 }
 
 // pruneFeedCache removes cached copies of sources that are deleted or

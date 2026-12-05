@@ -26,8 +26,8 @@ func NormalizeFeedLines(raw []string, dropPrivate bool) []string {
 		out = append(out, s)
 	}
 	for _, line := range raw {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
+		line = stripFeedComment(line)
+		if line == "" {
 			continue
 		}
 		if first, last, ok := strings.Cut(line, "-"); ok {
@@ -47,6 +47,15 @@ func NormalizeFeedLines(raw []string, dropPrivate bool) []string {
 		add(line)
 	}
 	return out
+}
+
+// stripFeedComment removes full-line and inline # or ; comments (used by
+// FireHOL and Spamhaus DROP lists) and trims surrounding whitespace.
+func stripFeedComment(s string) string {
+	if idx := strings.IndexAny(s, "#;"); idx >= 0 {
+		s = s[:idx]
+	}
+	return strings.TrimSpace(s)
 }
 
 // expandAddrRange converts an inclusive first-last address range into the

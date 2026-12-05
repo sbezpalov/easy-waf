@@ -277,7 +277,7 @@ func (e *Engine) SyncIPBL(ctx context.Context) (res ipbl.SyncResult, err error) 
 	if err != nil {
 		return res, err
 	}
-	if err := ipbl.PrefetchFeeds(ctx, e.Store, cfg, e.StateDir); err != nil {
+	if _, err := ipbl.PrefetchFeedsOpts(ctx, e.Store, cfg, e.StateDir, ipbl.PrefetchOptions{Force: true}); err != nil {
 		return res, err
 	}
 	err = e.WithApplyLock(ctx, func() error {
@@ -302,6 +302,47 @@ func (e *Engine) SyncIPBL(ctx context.Context) (res ipbl.SyncResult, err error) 
 		return err
 	})
 	return res, err
+}
+
+// RefreshDueIPBLFeeds downloads external feeds whose cached copy has expired
+// (per refresh_seconds). When any feed was due and the live edge has no
+// unrelated pending edits (and EASY_WAF_NO_AUTO_APPLY is unset), it reconciles
+// the edge via ApplyIfChanged; otherwise it refreshes the on-disk maps under
+// the apply lock without prematurely applying unrelated pending DB changes.
+func (e *Engine) RefreshDueIPBLFeeds(ctx context.Context) (refreshed, applied bool, err error) {
+	cfg, err := e.reloadSettings(ctx)
+	if err != nil || !cfg.IPBLExternalEnabled {
+		return false, false, err
+	}
+	fetched, err := ipbl.PrefetchFeedsOpts(ctx, e.Store, cfg, e.StateDir, ipbl.PrefetchOptions{Force: false})
+	if err != nil || fetched == 0 {
+		return false, false, err
+	}
+	edge, edgeErr := e.Store.GetEdgeStatus(ctx)
+	edgeClean := edgeErr == nil && edge.AppliedGeneration != nil && *edge.AppliedGeneration == edge.SavedGeneration
+	if !envflag.Enabled("EASY_WAF_NO_AUTO_APPLY") && edgeClean {
+		didApply, applyErr := e.ApplyIfChanged(ctx, "ipbl-refresh")
+		return true, didApply, applyErr
+	}
+	err = e.WithApplyLock(ctx, func() error {
+		cfg, err := e.refreshForApply(ctx)
+		if err != nil {
+			return err
+		}
+		r, err := ipbl.SyncAndWriteOpts(ctx, e.Store, cfg, e.StateDir, ipbl.SyncOptions{SkipFetch: true})
+		if err != nil {
+			return err
+		}
+		if err := ipwl.WriteLocalMap(ctx, e.Store, ipwl.MapPath(cfg, e.StateDir)); err != nil {
+			return err
+		}
+		if err := e.writeGeoIPEnforceMap(ctx, cfg, r.AllCIDRs, nil); err != nil {
+			return err
+		}
+		_, err = e.Store.BumpEdgeGeneration(ctx)
+		return err
+	})
+	return true, false, err
 }
 
 // writeGeoIPEnforceMap refreshes the legacy batch map from merged blacklist
@@ -357,7 +398,9 @@ func (g *renderGeo) close() {
 // locks as apply, so it cannot overwrite artifacts during another transaction.
 func (e *Engine) RenderFromStore(ctx context.Context) (rendered haproxy.Rendered, retErr error) {
 	cfg := e.Settings()
-	_ = ipbl.PrefetchFeeds(ctx, e.Store, cfg, e.StateDir)
+	if _, err := ipbl.PrefetchFeedsOpts(ctx, e.Store, cfg, e.StateDir, ipbl.PrefetchOptions{Force: false}); err != nil {
+		log.Printf("engine: prefetch IPBL feeds: %v", err)
+	}
 	retErr = e.WithApplyLock(ctx, func() error {
 		cfg, err := e.refreshForApply(ctx)
 		if err != nil {
@@ -744,7 +787,9 @@ func (e *Engine) apply(ctx context.Context, label string, onlyIfChanged bool) (a
 	// Prefetch IPBL feeds before the apply lock so HTTP downloads do not
 	// serialize every Apply behind network RTT.
 	if peek, err := e.reloadSettings(ctx); err == nil {
-		_ = ipbl.PrefetchFeeds(ctx, e.Store, peek, e.StateDir)
+		if _, err := ipbl.PrefetchFeedsOpts(ctx, e.Store, peek, e.StateDir, ipbl.PrefetchOptions{Force: false}); err != nil {
+			log.Printf("engine: prefetch IPBL feeds: %v", err)
+		}
 	}
 
 	releaseLock, err := e.lockApply(ctx)

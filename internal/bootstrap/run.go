@@ -323,7 +323,7 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	}
 
 	var bgWG sync.WaitGroup
-	bgWG.Add(3)
+	bgWG.Add(4)
 	go func() {
 		defer bgWG.Done()
 		reconcileEdgeAtStartup(ctxBg, eng)
@@ -335,6 +335,10 @@ func runAPIService(dsn, stateDir string, listenHTTP, listenHTTPS, legacyListen *
 	go func() {
 		defer bgWG.Done()
 		notifyMonitorLoop(ctxBg, srv, stateDir)
+	}()
+	go func() {
+		defer bgWG.Done()
+		ipblRefreshLoop(ctxBg, eng)
 	}()
 
 	errCh := make(chan error, 3)
@@ -490,6 +494,31 @@ func countEnabledIPBLFeeds(srcs []config.IPBLExternalSource) int {
 		}
 	}
 	return n
+}
+
+const ipblRefreshTick = time.Minute
+
+// ipblRefreshLoop periodically refreshes external IPBL feeds whose per-source
+// refresh_seconds TTL has expired.
+func ipblRefreshLoop(ctx context.Context, eng *engine.Engine) {
+	ticker := time.NewTicker(ipblRefreshTick)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		_, applied, err := eng.RefreshDueIPBLFeeds(rctx)
+		cancel()
+		switch {
+		case err != nil:
+			log.Printf("ipbl refresh: %v", err)
+		case applied:
+			log.Printf("ipbl refresh: updated edge from due external feeds")
+		}
+	}
 }
 
 // reconcileEdgeAtStartup brings the edge in line with the database once the

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -215,4 +216,80 @@ func TestForgetAllFeedCopies(t *testing.T) {
 		t.Fatalf("copy kept: %v", err)
 	}
 	ForgetAllFeedCopies("") // no state dir: must not touch a relative path
+}
+
+func TestPrefetchSources_HonorsTTLAndForceAndDropPrivate(t *testing.T) {
+	dir := t.TempDir()
+	src := testSrc
+	src.RefreshSeconds = 600
+	src.DropPrivate = true
+	t0 := time.Now().UTC().Add(-2 * time.Minute)
+	refreshFeed(context.Background(), src, okFeed("192.0.2.1", "10.0.0.1"), dir, t0)
+
+	var calls atomic.Int32
+	countingFetch := func(_ context.Context, _ config.IPBLExternalSource) ([]string, error) {
+		calls.Add(1)
+		return []string{"192.0.2.1", "10.0.0.1"}, nil
+	}
+
+	// Fresh cache within RefreshSeconds is skipped when force=false.
+	if res := prefetchSources(context.Background(), []config.IPBLExternalSource{src}, countingFetch, dir, t0.Add(time.Minute), false); len(res) != 0 || calls.Load() != 0 {
+		t.Fatalf("expected fresh feed to skip fetch, got res=%d calls=%d", len(res), calls.Load())
+	}
+
+	// Changing DropPrivate from true -> false forces a refresh so stripped private CIDRs are recovered.
+	keepPrivate := src
+	keepPrivate.DropPrivate = false
+	if res := prefetchSources(context.Background(), []config.IPBLExternalSource{keepPrivate}, countingFetch, dir, t0.Add(time.Minute), false); len(res) != 1 || calls.Load() != 1 {
+		t.Fatalf("expected drop_private=false transition to fetch, got res=%d calls=%d", len(res), calls.Load())
+	}
+
+	// Write a fresh cache with drop_private=true at expired timestamp and verify expired TTL triggers fetch.
+	expiredAt := time.Now().UTC().Add(-15 * time.Minute)
+	refreshFeed(context.Background(), src, okFeed("192.0.2.1"), dir, expiredAt)
+	calls.Store(0)
+	if res := prefetchSources(context.Background(), []config.IPBLExternalSource{src}, countingFetch, dir, time.Now().UTC(), false); len(res) != 1 || calls.Load() != 1 {
+		t.Fatalf("expected expired feed to fetch, got res=%d calls=%d", len(res), calls.Load())
+	}
+
+	// force=true always fetches even right after saving.
+	calls.Store(0)
+	if res := prefetchSources(context.Background(), []config.IPBLExternalSource{src}, countingFetch, dir, time.Now().UTC(), true); len(res) != 1 || calls.Load() != 1 {
+		t.Fatalf("expected force=true to fetch, got res=%d calls=%d", len(res), calls.Load())
+	}
+}
+
+func TestPrefetchSources_BoundedConcurrency(t *testing.T) {
+	dir := t.TempDir()
+	srcs := make([]config.IPBLExternalSource, 10)
+	for i := range srcs {
+		srcs[i] = config.IPBLExternalSource{
+			ID:      fmt.Sprintf("src-%d", i),
+			URL:     fmt.Sprintf("https://feed%d.example/list", i),
+			Enabled: true,
+		}
+	}
+	var cur, maxSeen atomic.Int32
+	slowFetch := func(_ context.Context, _ config.IPBLExternalSource) ([]string, error) {
+		n := cur.Add(1)
+		for {
+			prev := maxSeen.Load()
+			if n <= prev || maxSeen.CompareAndSwap(prev, n) {
+				break
+			}
+		}
+		time.Sleep(15 * time.Millisecond)
+		cur.Add(-1)
+		return []string{"192.0.2.1"}, nil
+	}
+	res := prefetchSources(context.Background(), srcs, slowFetch, dir, time.Now().UTC(), false)
+	if len(res) != len(srcs) {
+		t.Fatalf("got %d results, want %d", len(res), len(srcs))
+	}
+	if maxSeen.Load() > maxConcurrentFeedFetches {
+		t.Fatalf("concurrency exceeded bound %d: max=%d", maxConcurrentFeedFetches, maxSeen.Load())
+	}
+	if maxSeen.Load() < 2 {
+		t.Fatalf("expected concurrent fetches, max concurrent was %d", maxSeen.Load())
+	}
 }

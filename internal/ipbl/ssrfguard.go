@@ -16,6 +16,9 @@ import (
 	"time"
 )
 
+// awsIPv6IMDS is AWS EC2 IPv6 instance metadata address inside ULA fd00::/8.
+var awsIPv6IMDS = netip.MustParseAddr("fd00:ec2::254")
+
 // hardBlocked IPs/ranges that cannot be overridden by ipbl_fetch_allowed_cidrs (loopback, metadata, etc.).
 func hardBlocked(ip netip.Addr) bool {
 	if !ip.IsValid() {
@@ -29,6 +32,7 @@ func hardBlocked(ip netip.Addr) bool {
 		ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() ||
 		ip.IsUnspecified() ||
+		ip == awsIPv6IMDS ||
 		isCGNAT(ip)
 }
 
@@ -91,7 +95,16 @@ func validateFeedURLContext(ctx context.Context, rawURL string, allowed []netip.
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return nil, rejectf("scheme not allowed: %q (use http/https)", u.Scheme)
 	}
+	if u.User != nil {
+		return nil, rejectf("embedded credentials in feed URL are not allowed; use auth_token")
+	}
+	if u.Opaque != "" {
+		return nil, rejectf("opaque URL is not allowed")
+	}
 	host := u.Hostname()
+	if host == "" {
+		return nil, rejectf("missing host in feed URL")
+	}
 	if ip, err := netip.ParseAddr(host); err == nil {
 		if err := checkDestIP(ip, allowed); err != nil {
 			return nil, fmt.Errorf("url host: %w", err)
@@ -154,6 +167,14 @@ func newFeedClient(allowed []netip.Prefix) *http.Client {
 			}
 			if _, err := validateFeedURLContext(req.Context(), req.URL.String(), allowed); err != nil {
 				return fmt.Errorf("redirect blocked: %w", err)
+			}
+			// Never forward a feed bearer token across hosts, ports, or scheme changes
+			// (stdlib HTTP client forwards Authorization across subdomains of the same domain).
+			if len(via) > 0 && via[0].URL != nil {
+				orig := via[0].URL
+				if !strings.EqualFold(req.URL.Scheme, orig.Scheme) || !strings.EqualFold(req.URL.Host, orig.Host) {
+					req.Header.Del("Authorization")
+				}
 			}
 			return nil
 		},
