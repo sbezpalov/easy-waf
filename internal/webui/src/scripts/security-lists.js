@@ -199,3 +199,112 @@
     loadBlockedUATable();
   };
 
+
+  // --- External blocklist feeds ---
+  let ipblFeeds = [];
+  let ipblFeedEditId = '';
+  const ipblFeedsMsg = (text, kind) => setStatusMessage(document.getElementById('ipbl-feeds-msg'), text, kind);
+  const escFeed = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  function resetIpblFeedForm() {
+    ipblFeedEditId = '';
+    document.getElementById('ipbl-feed-name').value = '';
+    document.getElementById('ipbl-feed-url').value = '';
+    document.getElementById('ipbl-feed-token').value = '';
+    document.getElementById('ipbl-feed-refresh').value = '';
+    document.getElementById('ipbl-feed-drop-private').checked = true;
+    document.getElementById('ipbl-feed-clear-token').checked = false;
+  }
+
+  function renderIpblFeeds() {
+    const box = document.getElementById('ipbl-feeds-table');
+    if (!ipblFeeds.length) {
+      tableState(box, 'empty', { message: 'No external feeds configured.' });
+      return;
+    }
+    const rows = ipblFeeds.map((f) => {
+      const status = f.last_error
+        ? statusBadge('error', 'danger') + ' ' + escFeed(f.last_error)
+        : (f.last_fetch_at ? statusBadge('fetched ' + new Date(f.last_fetch_at).toLocaleString(), 'success') : statusBadge('never fetched', 'neutral'));
+      const opts = [f.enabled ? 'enabled' : 'disabled', f.drop_private ? 'drop private' : 'keep private', f.auth_token_set ? 'token set' : 'no token'].join(' · ');
+      return '<tr><td>' + escFeed(f.name) + '</td><td><code>' + escFeed(f.url) + '</code></td><td>' + escFeed(opts) + '</td><td>' + status + '</td>' +
+        '<td><button type="button" class="secondary" data-feed-edit="' + escFeed(f.id) + '">Edit</button> ' +
+        '<button type="button" class="secondary" data-feed-toggle="' + escFeed(f.id) + '">' + (f.enabled ? 'Disable' : 'Enable') + '</button> ' +
+        '<button type="button" class="danger" data-feed-del="' + escFeed(f.id) + '" data-feed-name="' + escFeed(f.name) + '">Delete</button></td></tr>';
+    }).join('');
+    box.innerHTML = '<table><thead><tr><th>Name</th><th>URL</th><th>Options</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.querySelectorAll('[data-feed-edit]').forEach((btn) => {
+      btn.onclick = () => {
+        const f = ipblFeeds.find((x) => x.id === btn.getAttribute('data-feed-edit'));
+        if (!f) return;
+        ipblFeedEditId = f.id;
+        document.getElementById('ipbl-feed-name').value = f.name || '';
+        document.getElementById('ipbl-feed-url').value = f.url || '';
+        document.getElementById('ipbl-feed-token').value = '';
+        document.getElementById('ipbl-feed-refresh').value = f.refresh_seconds || '';
+        document.getElementById('ipbl-feed-drop-private').checked = !!f.drop_private;
+        document.getElementById('ipbl-feed-clear-token').checked = false;
+        ipblFeedsMsg('Editing "' + f.name + '". The stored token is kept unless a new one is entered or cleared.', 'info');
+        document.getElementById('ipbl-feed-name').focus();
+      };
+    });
+    box.querySelectorAll('[data-feed-toggle]').forEach((btn) => {
+      btn.onclick = () => withFocusableBusy(btn, async () => {
+        const f = ipblFeeds.find((x) => x.id === btn.getAttribute('data-feed-toggle'));
+        if (!f) return;
+        const body = { id: f.id, name: f.name, url: f.url, enabled: !f.enabled, refresh_seconds: f.refresh_seconds, drop_private: !!f.drop_private };
+        const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+        if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+        markPendingApply(true);
+        await loadIpblFeeds();
+      });
+    });
+    box.querySelectorAll('[data-feed-del]').forEach((btn) => {
+      btn.onclick = () => withFocusableBusy(btn, async () => {
+        if (!(await confirmProtectiveRuleChange('feed-delete', btn.getAttribute('data-feed-name')))) return;
+        const id = btn.getAttribute('data-feed-del');
+        const d = await fetch('/api/v1/ipbl/sources/' + encodeURIComponent(id), { method: 'DELETE', headers: hdr() });
+        if (!d.ok) { const __m = await apiMessage(d); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+        markPendingApply(true);
+        if (ipblFeedEditId === id) resetIpblFeedForm();
+        await loadIpblFeeds();
+      });
+    });
+  }
+
+  async function loadIpblFeeds() {
+    const box = document.getElementById('ipbl-feeds-table');
+    tableState(box, 'loading');
+    const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
+    if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
+    const j = await r.json().catch(() => null);
+    ipblFeeds = Array.isArray(j) ? j : [];
+    renderIpblFeeds();
+  }
+
+  document.getElementById('btn-ipbl-feeds-load').onclick = loadIpblFeeds;
+  document.getElementById('btn-ipbl-feed-reset').onclick = () => { resetIpblFeedForm(); ipblFeedsMsg(''); };
+  document.getElementById('btn-ipbl-feed-save').onclick = async () => {
+    ipblFeedsMsg('');
+    const name = document.getElementById('ipbl-feed-name').value.trim();
+    const url = document.getElementById('ipbl-feed-url').value.trim();
+    if (!name || !url) { ipblFeedsMsg('Name and feed URL are required.', 'error'); return; }
+    const body = {
+      name: name,
+      url: url,
+      enabled: true,
+      drop_private: document.getElementById('ipbl-feed-drop-private').checked
+    };
+    if (ipblFeedEditId) body.id = ipblFeedEditId;
+    const refresh = parseInt(document.getElementById('ipbl-feed-refresh').value, 10);
+    if (Number.isFinite(refresh) && refresh > 0) body.refresh_seconds = refresh;
+    const token = document.getElementById('ipbl-feed-token').value;
+    if (token !== '') body.auth_token = token;
+    else if (document.getElementById('ipbl-feed-clear-token').checked) body.auth_token = '';
+    const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+    if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+    markPendingApply(true);
+    toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
+    resetIpblFeedForm();
+    await loadIpblFeeds();
+  };

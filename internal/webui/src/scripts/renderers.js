@@ -483,6 +483,11 @@
         title: 'Delete blocked User-Agent pattern',
         message: 'Delete blocked User-Agent pattern "' + value + '"?\n\nThe pattern is removed after Apply HAProxy. If User-Agent blocking is enabled, matching clients may be allowed. Add the pattern again to restore the rule.',
         okLabel: 'Delete pattern'
+      },
+      'feed-delete': {
+        title: 'Delete external feed',
+        message: 'Delete external blocklist feed "' + value + '"?\n\nIts entries leave the IP blacklist on the next sync, and its last-good downloaded copy is removed. Add the feed again to restore it.',
+        okLabel: 'Delete feed'
       }
     };
     const prompt = prompts[action];

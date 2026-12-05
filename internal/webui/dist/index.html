@@ -1180,6 +1180,52 @@
         <p id="ipbl-msg" role="status" class="msg"></p>
 
         <div class="panel panel--narrow panel--spaced">
+          <h4>External blocklist feeds</h4>
+          <p class="dash-note dash-note--flush">Plain-text IP/CIDR lists pulled over HTTP(S) — for example the hub.mscs.ru <code>/feeds/ip-blocklist</code> aggregate. Address ranges (<code>10.0.0.5-10.0.0.9</code>) expand to CIDRs on import. A feed that stops answering keeps its last good copy for up to 7 days.</p>
+          <div class="row">
+            <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
+          </div>
+          <div id="ipbl-feeds-table" class="table-scroll"></div>
+          <div class="form-stack">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="ipbl-feed-name">Name</label>
+                <input id="ipbl-feed-name" placeholder="INCO IBL (hub.mscs.ru)" aria-describedby="ipbl-feed-name-hint ipbl-feeds-msg" />
+                <span class="field-hint" id="ipbl-feed-name-hint">Display name of the feed source.</span>
+              </div>
+              <div class="form-field">
+                <label for="ipbl-feed-url">Feed URL</label>
+                <input id="ipbl-feed-url" placeholder="https://hub.mscs.ru/feeds/ip-blocklist" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-feed-url-hint ipbl-feeds-msg" />
+                <span class="field-hint" id="ipbl-feed-url-hint">One IP or CIDR per line, # comments. TLS also trusts the pinned INCO Enterprise Root.</span>
+              </div>
+              <div class="form-field">
+                <label for="ipbl-feed-token">Bearer token</label>
+                <input id="ipbl-feed-token" type="password" autocomplete="off" placeholder="leave empty to keep the stored token" autocapitalize="none" spellcheck="false" aria-describedby="ipbl-feed-token-hint ipbl-feeds-msg" />
+                <span class="field-hint" id="ipbl-feed-token-hint">Issued in the hub panel (/admin/access). Stored on the appliance, never shown again.</span>
+              </div>
+              <div class="form-field">
+                <label for="ipbl-feed-refresh">Refresh interval, seconds</label>
+                <input id="ipbl-feed-refresh" inputmode="numeric" placeholder="3600" aria-describedby="ipbl-feed-refresh-hint ipbl-feeds-msg" />
+                <span class="field-hint" id="ipbl-feed-refresh-hint">How often the feed is re-downloaded (default 3600).</span>
+              </div>
+              <div class="form-field">
+                <label class="form-check" for="ipbl-feed-drop-private"><input id="ipbl-feed-drop-private" type="checkbox" checked aria-describedby="ipbl-feed-drop-private-hint ipbl-feeds-msg" /> <span>Drop private / bogon ranges</span></label>
+                <span class="field-hint" id="ipbl-feed-drop-private-hint">Removes RFC1918, CGNAT and other non-routable entries so an aggregate list cannot deny LAN clients.</span>
+              </div>
+              <div class="form-field">
+                <label class="form-check" for="ipbl-feed-clear-token"><input id="ipbl-feed-clear-token" type="checkbox" aria-describedby="ipbl-feed-clear-token-hint ipbl-feeds-msg" /> <span>Clear stored token on save</span></label>
+                <span class="field-hint" id="ipbl-feed-clear-token-hint">For feeds that no longer need a token. Ignored when a new token is entered.</span>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" id="btn-ipbl-feed-save">Save feed</button>
+              <button type="button" class="secondary" id="btn-ipbl-feed-reset">Reset form</button>
+            </div>
+          </div>
+          <p id="ipbl-feeds-msg" role="status" class="msg msg--form-compact"></p>
+        </div>
+
+        <div class="panel panel--narrow panel--spaced">
           <h4>Trusted internal CIDRs for feed fetch</h4>
           <p class="dash-note dash-note--flush">Allow IPBL feeds hosted on internal DNS names resolving to these private ranges (split-DNS). Loopback and metadata addresses are always blocked.</p>
           <div class="form-stack">
@@ -2616,6 +2662,11 @@
         title: 'Delete blocked User-Agent pattern',
         message: 'Delete blocked User-Agent pattern "' + value + '"?\n\nThe pattern is removed after Apply HAProxy. If User-Agent blocking is enabled, matching clients may be allowed. Add the pattern again to restore the rule.',
         okLabel: 'Delete pattern'
+      },
+      'feed-delete': {
+        title: 'Delete external feed',
+        message: 'Delete external blocklist feed "' + value + '"?\n\nIts entries leave the IP blacklist on the next sync, and its last-good downloaded copy is removed. Add the feed again to restore it.',
+        okLabel: 'Delete feed'
       }
     };
     const prompt = prompts[action];
@@ -7177,6 +7228,115 @@
     loadBlockedUATable();
   };
 
+
+  // --- External blocklist feeds ---
+  let ipblFeeds = [];
+  let ipblFeedEditId = '';
+  const ipblFeedsMsg = (text, kind) => setStatusMessage(document.getElementById('ipbl-feeds-msg'), text, kind);
+  const escFeed = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  function resetIpblFeedForm() {
+    ipblFeedEditId = '';
+    document.getElementById('ipbl-feed-name').value = '';
+    document.getElementById('ipbl-feed-url').value = '';
+    document.getElementById('ipbl-feed-token').value = '';
+    document.getElementById('ipbl-feed-refresh').value = '';
+    document.getElementById('ipbl-feed-drop-private').checked = true;
+    document.getElementById('ipbl-feed-clear-token').checked = false;
+  }
+
+  function renderIpblFeeds() {
+    const box = document.getElementById('ipbl-feeds-table');
+    if (!ipblFeeds.length) {
+      tableState(box, 'empty', { message: 'No external feeds configured.' });
+      return;
+    }
+    const rows = ipblFeeds.map((f) => {
+      const status = f.last_error
+        ? statusBadge('error', 'danger') + ' ' + escFeed(f.last_error)
+        : (f.last_fetch_at ? statusBadge('fetched ' + new Date(f.last_fetch_at).toLocaleString(), 'success') : statusBadge('never fetched', 'neutral'));
+      const opts = [f.enabled ? 'enabled' : 'disabled', f.drop_private ? 'drop private' : 'keep private', f.auth_token_set ? 'token set' : 'no token'].join(' · ');
+      return '<tr><td>' + escFeed(f.name) + '</td><td><code>' + escFeed(f.url) + '</code></td><td>' + escFeed(opts) + '</td><td>' + status + '</td>' +
+        '<td><button type="button" class="secondary" data-feed-edit="' + escFeed(f.id) + '">Edit</button> ' +
+        '<button type="button" class="secondary" data-feed-toggle="' + escFeed(f.id) + '">' + (f.enabled ? 'Disable' : 'Enable') + '</button> ' +
+        '<button type="button" class="danger" data-feed-del="' + escFeed(f.id) + '" data-feed-name="' + escFeed(f.name) + '">Delete</button></td></tr>';
+    }).join('');
+    box.innerHTML = '<table><thead><tr><th>Name</th><th>URL</th><th>Options</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.querySelectorAll('[data-feed-edit]').forEach((btn) => {
+      btn.onclick = () => {
+        const f = ipblFeeds.find((x) => x.id === btn.getAttribute('data-feed-edit'));
+        if (!f) return;
+        ipblFeedEditId = f.id;
+        document.getElementById('ipbl-feed-name').value = f.name || '';
+        document.getElementById('ipbl-feed-url').value = f.url || '';
+        document.getElementById('ipbl-feed-token').value = '';
+        document.getElementById('ipbl-feed-refresh').value = f.refresh_seconds || '';
+        document.getElementById('ipbl-feed-drop-private').checked = !!f.drop_private;
+        document.getElementById('ipbl-feed-clear-token').checked = false;
+        ipblFeedsMsg('Editing "' + f.name + '". The stored token is kept unless a new one is entered or cleared.', 'info');
+        document.getElementById('ipbl-feed-name').focus();
+      };
+    });
+    box.querySelectorAll('[data-feed-toggle]').forEach((btn) => {
+      btn.onclick = () => withFocusableBusy(btn, async () => {
+        const f = ipblFeeds.find((x) => x.id === btn.getAttribute('data-feed-toggle'));
+        if (!f) return;
+        const body = { id: f.id, name: f.name, url: f.url, enabled: !f.enabled, refresh_seconds: f.refresh_seconds, drop_private: !!f.drop_private };
+        const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+        if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+        markPendingApply(true);
+        await loadIpblFeeds();
+      });
+    });
+    box.querySelectorAll('[data-feed-del]').forEach((btn) => {
+      btn.onclick = () => withFocusableBusy(btn, async () => {
+        if (!(await confirmProtectiveRuleChange('feed-delete', btn.getAttribute('data-feed-name')))) return;
+        const id = btn.getAttribute('data-feed-del');
+        const d = await fetch('/api/v1/ipbl/sources/' + encodeURIComponent(id), { method: 'DELETE', headers: hdr() });
+        if (!d.ok) { const __m = await apiMessage(d); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+        markPendingApply(true);
+        if (ipblFeedEditId === id) resetIpblFeedForm();
+        await loadIpblFeeds();
+      });
+    });
+  }
+
+  async function loadIpblFeeds() {
+    const box = document.getElementById('ipbl-feeds-table');
+    tableState(box, 'loading');
+    const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
+    if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
+    const j = await r.json().catch(() => null);
+    ipblFeeds = Array.isArray(j) ? j : [];
+    renderIpblFeeds();
+  }
+
+  document.getElementById('btn-ipbl-feeds-load').onclick = loadIpblFeeds;
+  document.getElementById('btn-ipbl-feed-reset').onclick = () => { resetIpblFeedForm(); ipblFeedsMsg(''); };
+  document.getElementById('btn-ipbl-feed-save').onclick = async () => {
+    ipblFeedsMsg('');
+    const name = document.getElementById('ipbl-feed-name').value.trim();
+    const url = document.getElementById('ipbl-feed-url').value.trim();
+    if (!name || !url) { ipblFeedsMsg('Name and feed URL are required.', 'error'); return; }
+    const body = {
+      name: name,
+      url: url,
+      enabled: true,
+      drop_private: document.getElementById('ipbl-feed-drop-private').checked
+    };
+    if (ipblFeedEditId) body.id = ipblFeedEditId;
+    const refresh = parseInt(document.getElementById('ipbl-feed-refresh').value, 10);
+    if (Number.isFinite(refresh) && refresh > 0) body.refresh_seconds = refresh;
+    const token = document.getElementById('ipbl-feed-token').value;
+    if (token !== '') body.auth_token = token;
+    else if (document.getElementById('ipbl-feed-clear-token').checked) body.auth_token = '';
+    const r = await fetch('/api/v1/ipbl/sources', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+    if (!r.ok) { const __m = await apiMessage(r); toast(__m, 'err'); ipblFeedsMsg(__m, 'error'); return; }
+    markPendingApply(true);
+    toast('Feed saved. Sync lists or Apply HAProxy to refresh the map.', 'ok');
+    resetIpblFeedForm();
+    await loadIpblFeeds();
+  };
   const listenModeEl = document.getElementById('listen-mode');
   if (listenModeEl) listenModeEl.addEventListener('change', syncListenModeUI);
   document.getElementById('app-cert').addEventListener('change', () => {
