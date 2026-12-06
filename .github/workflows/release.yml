@@ -125,6 +125,7 @@ jobs:
             release_notes.md
           if-no-files-found: error
           compression-level: 0
+          retention-days: 1
           overwrite: true
 
   offline-bundle:
@@ -210,6 +211,7 @@ jobs:
             dist/easy-waf_*_offline_ubuntu24.04_${{ matrix.arch }}.iso.sigstore.json
           if-no-files-found: error
           compression-level: 0
+          retention-days: 1
           overwrite: true
 
   publish:
