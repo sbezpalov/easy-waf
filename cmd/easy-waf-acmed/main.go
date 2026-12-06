@@ -420,21 +420,23 @@ func issueOne(ctx, stop context.Context, eng *engine.Engine, st *store.Store, c 
 		// Heartbeat once more before Complete so a slow apply-lock wait cannot
 		// look like a dead worker to reclaim.
 		_ = st.TouchCertificateACMEClaim(ctx, c)
-		err = eng.WithApplyLock(ctx, func() error {
-			return st.CompleteCertificateACME(ctx, c, func() (store.ACMEResult, error) {
-				full, key, nb, na, werr := acme.WriteCertificateResource(eng.StateDir, c.ID, res)
-				return store.ACMEResult{FullchainPath: full, KeyPath: key, NotBefore: nb, NotAfter: na, Mode: mode}, werr
-			})
-		})
+		err = completeIssuance(
+			func(fn func() error) error { return eng.WithApplyLock(ctx, fn) },
+			func() error {
+				return st.CompleteCertificateACME(ctx, c, func() (store.ACMEResult, error) {
+					full, key, nb, na, werr := acme.WriteCertificateResource(eng.StateDir, c.ID, res)
+					return store.ACMEResult{FullchainPath: full, KeyPath: key, NotBefore: nb, NotAfter: na, Mode: mode}, werr
+				})
+			},
+			func() (string, error) {
+				return acme.SaveOrphanCertificateResource(eng.StateDir, c.ID, res)
+			},
+			c.ID,
+			res != nil,
+		)
 	}
 	if errors.Is(err, store.ErrACMEClaimLost) {
-		if res != nil {
-			if dir, oerr := acme.SaveOrphanCertificateResource(eng.StateDir, c.ID, res); oerr != nil {
-				log.Printf("acme id=%s: claim lost; orphan PEM save failed: %v", c.ID, oerr)
-			} else {
-				log.Printf("acme id=%s: claim lost after Obtain; PEMs kept under %s", c.ID, dir)
-			}
-		} else {
+		if res == nil {
 			log.Printf("acme id=%s: row changed during issuance; result discarded", c.ID)
 		}
 		return
@@ -465,4 +467,29 @@ func issueOne(ctx, stop context.Context, eng *engine.Engine, st *store.Store, c 
 		return true
 	}
 	return false
+}
+
+func completeIssuance(lockFn func(func() error) error, completeFn func() error, saveOrphanFn func() (string, error), certID string, hasRes bool) error {
+	var committed bool
+	lockErr := lockFn(func() error {
+		if err := completeFn(); err != nil {
+			return err
+		}
+		committed = true
+		return nil
+	})
+	if committed {
+		if lockErr != nil {
+			log.Printf("acme id=%s: certificate committed, apply lock release failed: %v", certID, lockErr)
+		}
+		return nil
+	}
+	if lockErr != nil && hasRes {
+		if dir, oerr := saveOrphanFn(); oerr != nil {
+			log.Printf("acme id=%s: persistence failed after Obtain; orphan PEM save failed: %v", certID, oerr)
+		} else {
+			log.Printf("acme id=%s: persistence failed after Obtain; orphan PEMs kept under %s", certID, dir)
+		}
+	}
+	return lockErr
 }

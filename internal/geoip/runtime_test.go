@@ -359,3 +359,32 @@ func TestResolver_ForeignSettingsOpenOneProvider(t *testing.T) {
 		t.Fatal("release did not close the render's own provider")
 	}
 }
+
+func TestRuntime_LookupRetiresChangedMMDB(t *testing.T) {
+	dbPath := writeTestCountryMMDB(t, "8.8.8.8", "US")
+	dePath := writeTestCountryMMDB(t, "8.8.8.8", "DE")
+	deBytes, err := os.ReadFile(dePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := maxmindSettings(dbPath)
+	rt := NewRuntime(time.Hour)
+	rt.Configure(g)
+	defer rt.InvalidateGeoProvider()
+
+	ctx := context.Background()
+	if cc, _, err := rt.Lookup(ctx, g, "8.8.8.8"); err != nil || cc != "US" {
+		t.Fatalf("initial lookup: %q %v", cc, err)
+	}
+	if err := os.WriteFile(dbPath, deBytes, 0o600); err != nil {
+		t.Skipf("in-place overwrite locked on %s: %v", os.Getenv("OS"), err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(dbPath, future, future); err != nil {
+		t.Fatal(err)
+	}
+	cc, cached, err := rt.Lookup(ctx, g, "8.8.8.8")
+	if err != nil || cc != "DE" || cached {
+		t.Fatalf("after on-disk MMDB replacement: got %q cached=%v err=%v", cc, cached, err)
+	}
+}

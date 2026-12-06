@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,6 +16,7 @@ import (
 	"github.com/easy-waf/easy-waf/internal/acme"
 	"github.com/easy-waf/easy-waf/internal/config"
 	"github.com/easy-waf/easy-waf/internal/engine"
+	"github.com/easy-waf/easy-waf/internal/store"
 )
 
 func TestMain(m *testing.M) {
@@ -232,4 +234,72 @@ func TestParseACMETick(t *testing.T) {
 			t.Errorf("parseACMETick(%q) = %s, want %s", tc.in, got, tc.want)
 		}
 	}
+}
+
+func TestCompleteIssuance_CommittedLockReleaseAndOrphanFallback(t *testing.T) {
+	t.Run("committed with lock release error is non-fatal", func(t *testing.T) {
+		orphanCalled := false
+		err := completeIssuance(
+			func(fn func() error) error {
+				if ferr := fn(); ferr != nil {
+					return ferr
+				}
+				return errors.New("release lock failed")
+			},
+			func() error { return nil },
+			func() (string, error) {
+				orphanCalled = true
+				return "/orphan", nil
+			},
+			"cert-1",
+			true,
+		)
+		if err != nil {
+			t.Fatalf("expected nil error when committed before lock release failure, got %v", err)
+		}
+		if orphanCalled {
+			t.Fatal("did not expect orphan save after successful commit")
+		}
+	})
+
+	t.Run("db error after obtain saves orphan and preserves error", func(t *testing.T) {
+		dbErr := errors.New("db commit failed")
+		orphanCalled := false
+		err := completeIssuance(
+			func(fn func() error) error { return fn() },
+			func() error { return dbErr },
+			func() (string, error) {
+				orphanCalled = true
+				return "/orphan", nil
+			},
+			"cert-2",
+			true,
+		)
+		if !errors.Is(err, dbErr) {
+			t.Fatalf("expected dbErr, got %v", err)
+		}
+		if !orphanCalled {
+			t.Fatal("expected orphan save when DB commit fails after Obtain")
+		}
+	})
+
+	t.Run("claim lost saves orphan and returns ErrACMEClaimLost", func(t *testing.T) {
+		orphanCalled := false
+		err := completeIssuance(
+			func(fn func() error) error { return fn() },
+			func() error { return store.ErrACMEClaimLost },
+			func() (string, error) {
+				orphanCalled = true
+				return "/orphan", nil
+			},
+			"cert-3",
+			true,
+		)
+		if !errors.Is(err, store.ErrACMEClaimLost) {
+			t.Fatalf("expected ErrACMEClaimLost, got %v", err)
+		}
+		if !orphanCalled {
+			t.Fatal("expected orphan save on claim lost")
+		}
+	})
 }

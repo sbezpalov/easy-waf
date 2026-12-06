@@ -174,7 +174,7 @@ var childAllowedEnvPrefixes = []string{
 	"CF_",
 	"CLOUDNS_",
 	"WEBHOOK_",
-	"HTTPRES_",
+	"HTTPREQ_",
 	"EASY_WAF_ACME_PROCESS_TEST",
 	"EASY_WAF_ACME_TEST_",
 }

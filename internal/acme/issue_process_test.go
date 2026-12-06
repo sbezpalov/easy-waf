@@ -326,9 +326,9 @@ func TestIssueChildEnvironmentFiltersAliasesWithoutChangingProviderOptions(t *te
 		"DATABASE_URL=private", "database_url=private", "EASY_WAF_JWT_SECRET=private",
 		"easy_waf_admin_token=private", "EASY_WAF_MCP_API_TOKEN=private", "EASY_WAF_MCP_TOKEN=private",
 		"EASY_WAF_METRICS_TOKEN=private", "CROWDSEC_LAPI_KEY=private", "GEOIP_IPINFO_TOKEN=private",
-		"PGPASSWORD=private", "AWS_REGION=region", "LEGO_CA_CERTIFICATES=roots", "PATH=tools",
+		"PGPASSWORD=private", "AWS_REGION=region", "LEGO_CA_CERTIFICATES=roots", "HTTPREQ_ENDPOINT=https://dns.example", "HTTPRES_BAD=x", "PATH=tools",
 	})
-	if strings.Join(got, "|") != "AWS_REGION=region|LEGO_CA_CERTIFICATES=roots|PATH=tools" {
+	if strings.Join(got, "|") != "AWS_REGION=region|LEGO_CA_CERTIFICATES=roots|HTTPREQ_ENDPOINT=https://dns.example|PATH=tools" {
 		t.Fatalf("control-plane credential alias inherited or required SDK environment lost: %v", got)
 	}
 }

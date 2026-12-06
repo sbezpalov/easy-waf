@@ -88,6 +88,9 @@ func writeEnforceMapCore(ctx context.Context, prov GeoProvider, cache *MemoryCac
 
 	lines := make([]string, 0, len(blacklistCIDRs))
 	for _, cidr := range blacklistCIDRs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		cidr = strings.TrimSpace(cidr)
 		if cidr == "" || strings.HasPrefix(cidr, "#") {
 			continue
@@ -98,6 +101,9 @@ func writeEnforceMapCore(ctx context.Context, prov GeoProvider, cache *MemoryCac
 		}
 		cc, ok := resolveCountry(ctx, prov, cache, host.String())
 		if !ok {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			continue
 		}
 		cc = strings.ToUpper(strings.TrimSpace(cc))

@@ -9,11 +9,13 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/easy-waf/easy-waf/internal/apply"
 	"github.com/go-acme/lego/v4/certcrypto"
 	"github.com/go-acme/lego/v4/certificate"
 	"github.com/go-acme/lego/v4/lego"
@@ -97,11 +99,12 @@ func obtainWithContext(ctx context.Context, client *lego.Client, request certifi
 }
 
 func registerAccount(client *lego.Client, user *LegoUser) error {
-	reg, err := client.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
-	if err != nil {
-		reg, err = client.Registration.ResolveAccountByKey()
-		if err != nil {
-			return err
+	reg, regErr := client.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
+	if regErr != nil {
+		var resolveErr error
+		reg, resolveErr = client.Registration.ResolveAccountByKey()
+		if resolveErr != nil {
+			return errors.Join(regErr, resolveErr)
 		}
 	}
 	user.Registration = reg
@@ -220,5 +223,8 @@ func writeAccountKeyExclusive(path string, data []byte) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Link(f.Name(), path)
+	if err := os.Link(f.Name(), path); err != nil {
+		return err
+	}
+	return apply.SyncDir(filepath.Dir(path))
 }

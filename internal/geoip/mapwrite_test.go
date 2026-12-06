@@ -73,3 +73,30 @@ func TestWriteEnforceMapAllowList(t *testing.T) {
 		t.Fatalf("did not expect 8.8.8.8 in allow-list enforce map:\n%s", s)
 	}
 }
+
+func TestWriteEnforceMap_CanceledCtxPreservesExistingFile(t *testing.T) {
+	td := t.TempDir()
+	out := filepath.Join(td, "geoip_enforce.map")
+	want := "# existing enforce map\n198.51.100.1\n"
+	if err := os.WriteFile(out, []byte(want), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g := config.GlobalSettings{
+		GeoIPDefaultPolicy:  "deny",
+		GeoIPCountryList:    []string{"RU"},
+		GeoIPEnforceMapPath: out,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := WriteEnforceMap(ctx, stubGeo{"1.1.1.1": "RU"}, NewMemoryCache(10, 0), g, td, []string{"1.1.1.1"})
+	if err == nil {
+		t.Fatal("expected cancellation error")
+	}
+	got, rerr := os.ReadFile(out)
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if string(got) != want {
+		t.Fatalf("existing enforce map overwritten: got %q, want %q", string(got), want)
+	}
+}

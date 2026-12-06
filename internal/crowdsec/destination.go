@@ -108,6 +108,9 @@ func ParseOrigin(raw string) (Origin, error) {
 	if u.User != nil {
 		return Origin{}, fmt.Errorf("userinfo is not allowed")
 	}
+	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" {
+		return Origin{}, fmt.Errorf("query and fragment are not allowed")
+	}
 	host := strings.TrimSpace(u.Hostname())
 	if host == "" {
 		return Origin{}, fmt.Errorf("missing host")
@@ -218,9 +221,16 @@ func redactErr(err error) error {
 	s := err.Error()
 	lower := strings.ToLower(s)
 	if strings.Contains(lower, "api-key") || strings.Contains(lower, "apikey") || strings.Contains(lower, "x-api-key") {
-		return errors.New("crowdsec lapi request failed")
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			return fmt.Errorf("crowdsec lapi request failed: %w", context.DeadlineExceeded)
+		case errors.Is(err, context.Canceled):
+			return fmt.Errorf("crowdsec lapi request failed: %w", context.Canceled)
+		default:
+			return errors.New("crowdsec lapi request failed")
+		}
 	}
-	return errors.New(s)
+	return err
 }
 
 func (c Client) allowlist() []Origin {

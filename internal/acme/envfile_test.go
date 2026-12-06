@@ -44,8 +44,11 @@ func TestApplyEnvFromFilePreservesInnerQuotesAndRestoresEnv(t *testing.T) {
 func TestApplyEnvFromFileRejectsForbiddenPathsKeysSizeAndSymlinks(t *testing.T) {
 	for _, p := range []string{
 		"/etc/easy-waf/easy-waf.env",
+		"/tmp/easy-waf.env",
 		"/var/lib/easy-waf/secrets/jwt.secret",
 		"/var/lib/easy-waf/secrets/enrollment.secret",
+		"/var/lib/easy-waf/secrets/custom.secret",
+		"/var/lib/easy-waf/secrets/management.key",
 	} {
 		if _, err := ApplyEnvFromFile(p); err == nil || !strings.Contains(err.Error(), "appliance secrets") {
 			t.Fatalf("expected forbidden path rejection for %s, got %v", p, err)
@@ -53,7 +56,10 @@ func TestApplyEnvFromFileRejectsForbiddenPathsKeysSizeAndSymlinks(t *testing.T) 
 	}
 
 	dir := t.TempDir()
-	for _, key := range []string{"DATABASE_URL", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PATH", "EASY_WAF_METRICS_TOKEN"} {
+	for _, key := range []string{
+		"DATABASE_URL", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PATH", "EASY_WAF_METRICS_TOKEN",
+		"LEGO_CA_CERTIFICATES", "LEGO_CA_SERVER_NAME", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE", "AWS_CA_BUNDLE",
+	} {
 		f := filepath.Join(dir, key+".env")
 		if err := os.WriteFile(f, []byte(key+"=override\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -84,5 +90,20 @@ func TestApplyEnvFromFileRejectsForbiddenPathsKeysSizeAndSymlinks(t *testing.T) 
 	}
 	if _, err := ApplyEnvFromFile(link); err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("expected symlink error, got %v", err)
+	}
+
+	sub := filepath.Join(dir, "realdir")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "dns.env"), []byte("CF_TOKEN=ok\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(dir, "linkdir")
+	if err := os.Symlink(sub, linkDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyEnvFromFile(filepath.Join(linkDir, "dns.env")); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlinked directory error, got %v", err)
 	}
 }

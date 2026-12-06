@@ -6,6 +6,7 @@ package fail2ban
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -76,4 +77,40 @@ func TestClient_UnbanIP_validation(t *testing.T) {
 	if !errors.Is(err, ErrInvalidIP) {
 		t.Fatalf("ip: %v", err)
 	}
+}
+
+func TestClient_Overview_StoppedDaemonVsNotInstalled(t *testing.T) {
+	t.Run("stopped daemon socket missing is installed not running", func(t *testing.T) {
+		c := &Client{Run: func(context.Context, string, ...string) ([]byte, error) {
+			return []byte("Failed to access socket path: /var/run/fail2ban/fail2ban.sock: No such file or directory\n"), errors.New("exit status 255")
+		}}
+		ov, err := c.Overview(context.Background())
+		if err != nil {
+			t.Fatalf("unexpected error for stopped daemon: %v", err)
+		}
+		if !ov.Status.Installed || ov.Status.Running {
+			t.Fatalf("expected Installed=true Running=false, got %+v", ov.Status)
+		}
+	})
+
+	t.Run("missing binary returns ErrNotInstalled", func(t *testing.T) {
+		for _, tc := range []struct {
+			out []byte
+			err error
+		}{
+			{[]byte("fail2ban-client not found"), errors.New("exit status 127")},
+			{nil, exec.ErrNotFound},
+		} {
+			c := &Client{Run: func(context.Context, string, ...string) ([]byte, error) {
+				return tc.out, tc.err
+			}}
+			ov, err := c.Overview(context.Background())
+			if !errors.Is(err, ErrNotInstalled) {
+				t.Fatalf("expected ErrNotInstalled, got %v (status=%+v)", err, ov.Status)
+			}
+			if ov.Status.Installed {
+				t.Fatalf("expected Installed=false, got %+v", ov.Status)
+			}
+		}
+	})
 }

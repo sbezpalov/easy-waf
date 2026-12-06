@@ -5,6 +5,8 @@ package crowdsec
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -293,5 +295,29 @@ func TestClientTransportDisablesKeepAlivesAndPingBoundsBody(t *testing.T) {
 	st := c.Ping(t.Context())
 	if !st.Reachable || st.LastMessage != "http 401" {
 		t.Fatalf("unexpected Ping status: %+v", st)
+	}
+}
+
+func TestParseOrigin_rejectsQueryAndFragment(t *testing.T) {
+	for _, raw := range []string{
+		"http://127.0.0.1:8080/?x=1",
+		"http://127.0.0.1:8080?",
+		"http://127.0.0.1:8080/#frag",
+	} {
+		if _, err := ParseOrigin(raw); err == nil {
+			t.Fatalf("expected query/fragment rejection for %q", raw)
+		}
+	}
+}
+
+func TestRedactErr_preservesWrappedErrors(t *testing.T) {
+	plain := fmt.Errorf("dial failed: %w", context.DeadlineExceeded)
+	if got := redactErr(plain); !errors.Is(got, context.DeadlineExceeded) || got != plain {
+		t.Fatalf("expected plain error preserved intact, got %v", got)
+	}
+	leaked := fmt.Errorf("X-Api-Key=supersecret: %w", context.Canceled)
+	got := redactErr(leaked)
+	if !errors.Is(got, context.Canceled) || strings.Contains(got.Error(), "supersecret") {
+		t.Fatalf("expected wrapped Canceled without secret leak, got %v", got)
 	}
 }

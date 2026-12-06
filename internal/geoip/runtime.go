@@ -145,6 +145,9 @@ func (r *Runtime) ReloadMaxMindDB(dbPath string) error {
 
 // Lookup returns ISO country for ip, using cache then provider.
 func (r *Runtime) Lookup(ctx context.Context, g config.GlobalSettings, ip string) (country string, cached bool, err error) {
+	if r != nil {
+		r.retireIfChanged(providerKey(g))
+	}
 	return r.lookup(ctx, g, ip, nil)
 }
 

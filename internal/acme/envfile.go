@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	pathpkg "path"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -38,8 +39,21 @@ var forbiddenEnvOverrideKeys = map[string]struct{}{
 	"NO_PROXY":               {},
 	"SSL_CERT_FILE":          {},
 	"SSL_CERT_DIR":           {},
-	"GODEBUG":                {},
-	"GOTRACEBACK":            {},
+	"GODEBUG":                             {},
+	"GOTRACEBACK":                         {},
+	"AWS_SHARED_CREDENTIALS_FILE":         {},
+	"AWS_CONFIG_FILE":                     {},
+	"AWS_WEB_IDENTITY_TOKEN_FILE":         {},
+	"AWS_CA_BUNDLE":                       {},
+	"AWS_PROFILE":                         {},
+	"AWS_DEFAULT_PROFILE":                 {},
+	"AWS_ROLE_ARN":                        {},
+	"AWS_ROLE_SESSION_NAME":               {},
+	"AWS_ENDPOINT_URL":                    {},
+	"AWS_ENDPOINT_URL_ROUTE53":            {},
+	"AWS_EC2_METADATA_SERVICE_ENDPOINT":   {},
+	"AWS_CONTAINER_CREDENTIALS_FULL_URI":  {},
+	"AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": {},
 }
 
 func isForbiddenEnvFilePath(p string) bool {
@@ -48,7 +62,9 @@ func isForbiddenEnvFilePath(p string) bool {
 		return true
 	}
 	base := strings.ToLower(pathpkg.Base(cleaned))
-	return base == "jwt.secret" || base == "enrollment.secret"
+	return base == "easy-waf.env" ||
+		strings.HasSuffix(base, ".secret") ||
+		strings.HasPrefix(base, "management.")
 }
 
 func isForbiddenEnvOverrideKey(key string) bool {
@@ -59,7 +75,9 @@ func isForbiddenEnvOverrideKey(key string) bool {
 	if _, ok := forbiddenEnvOverrideKeys[upper]; ok {
 		return true
 	}
-	return strings.HasPrefix(upper, "LD_") || strings.HasPrefix(upper, "DYLD_")
+	return strings.HasPrefix(upper, "LD_") ||
+		strings.HasPrefix(upper, "DYLD_") ||
+		strings.HasPrefix(upper, "LEGO_CA_")
 }
 
 func stripOuterQuotePair(val string) string {
@@ -117,6 +135,12 @@ func restoreOne(k, old string) {
 }
 
 func parseEnvFile(path string) (map[string]string, error) {
+	dir := filepath.Dir(path)
+	if dirInfo, err := os.Lstat(dir); err != nil {
+		return nil, err
+	} else if dirInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("dns: credentials env directory %s must not be a symlink", dir)
+	}
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -135,6 +159,16 @@ func parseEnvFile(path string) (map[string]string, error) {
 		return nil, err
 	}
 	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || !os.SameFile(info, fi) {
+		return nil, fmt.Errorf("dns: credentials env file %s changed during open", path)
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o004 != 0 {
+		return nil, fmt.Errorf("dns: credentials env file %s must not be world-readable", path)
+	}
 
 	raw, err := io.ReadAll(io.LimitReader(f, maxEnvFileBytes+1))
 	if err != nil {

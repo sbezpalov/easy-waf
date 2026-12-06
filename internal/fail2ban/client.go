@@ -5,6 +5,7 @@ package fail2ban
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -73,6 +74,16 @@ func resolveBin() string {
 	return "/usr/bin/fail2ban-client"
 }
 
+func isNotInstalledErr(err error, msg string) bool {
+	if errors.Is(err, exec.ErrNotFound) {
+		return true
+	}
+	low := strings.ToLower(msg)
+	return strings.Contains(low, "fail2ban-client not found") ||
+		strings.Contains(low, "fail2ban-client: not found") ||
+		strings.Contains(low, "executable file not found")
+}
+
 // Ping checks whether the fail2ban daemon responds.
 func (c *Client) Ping(ctx context.Context) Status {
 	out, err := c.run(ctx, "ping")
@@ -81,8 +92,7 @@ func (c *Client) Ping(ctx context.Context) Status {
 		if msg == "" {
 			msg = err.Error()
 		}
-		low := strings.ToLower(msg)
-		if strings.Contains(low, "not found") || strings.Contains(low, "no such file") {
+		if isNotInstalledErr(err, msg) {
 			return Status{Message: ErrNotInstalled.Error()}
 		}
 		return Status{Installed: true, Running: false, Message: msg}
@@ -96,7 +106,7 @@ func (c *Client) Ping(ctx context.Context) Status {
 // Overview collects global status and per-jail banned IP lists.
 func (c *Client) Overview(ctx context.Context) (Overview, error) {
 	st := c.Ping(ctx)
-	if !st.Installed && strings.Contains(st.Message, "not found") {
+	if !st.Installed && st.Message == ErrNotInstalled.Error() {
 		return Overview{Status: st, Jails: []JailSummary{}}, ErrNotInstalled
 	}
 	if !st.Running {
