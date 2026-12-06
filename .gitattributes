@@ -1,3 +1,6 @@
+# Normalize all text files to Unix LF on every OS (aligns with .editorconfig).
+* text=auto eol=lf
+
 # GitHub Actions: CRLF in `run: |` multiline breaks bash (`then\r` → swap never runs).
 .github/**/*.yml text eol=lf
 .github/**/*.yaml text eol=lf
@@ -31,3 +34,14 @@ internal/ipbl/*.pem text eol=lf
 
 # Physical LF carries continuation semantics in diagnostic env masking fixtures.
 internal/diagnostics/testdata/environment-multiline*.example text eol=lf
+
+# Build, packaging, config, and Lua runtime files shipped on Linux.
+Makefile text eol=lf
+VERSION text eol=lf
+*.lua text eol=lf
+packaging/systemd/* text eol=lf
+packaging/polkit/* text eol=lf
+packaging/needrestart/* text eol=lf
+packaging/nfpm.yaml text eol=lf
+configs/** text eol=lf
+scripts/testdata/package-restart/Dockerfile text eol=lf

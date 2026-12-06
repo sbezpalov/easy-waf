@@ -105,6 +105,49 @@ func TestRepoPolicyLFLineEndings(t *testing.T) {
 			recursive: false,
 			match:     func(rel string) bool { return strings.HasSuffix(rel, ".pem") },
 		},
+		{
+			dir:       filepath.Join("internal", "haproxy"),
+			recursive: false,
+			match:     func(rel string) bool { return strings.HasSuffix(rel, ".lua") },
+		},
+		{
+			dir:       filepath.Join("packaging", "systemd"),
+			recursive: false,
+			match:     func(string) bool { return true },
+		},
+		{
+			dir:       filepath.Join("packaging", "polkit"),
+			recursive: false,
+			match:     func(string) bool { return true },
+		},
+		{
+			dir:       filepath.Join("packaging", "needrestart"),
+			recursive: false,
+			match:     func(string) bool { return true },
+		},
+		{
+			dir:       "configs",
+			recursive: true,
+			match:     func(string) bool { return true },
+		},
+	}
+
+	explicitLF := []string{
+		"VERSION",
+		"Makefile",
+		".gitattributes",
+		".editorconfig",
+		filepath.Join("packaging", "nfpm.yaml"),
+		filepath.Join("scripts", "testdata", "package-restart", "Dockerfile"),
+	}
+	for _, path := range explicitLF {
+		data, err := repoRoot.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", filepath.ToSlash(path), err)
+		}
+		if bytes.IndexByte(data, '\r') >= 0 {
+			t.Errorf("CRLF line ending in %s — save with Unix LF (.gitattributes)", filepath.ToSlash(path))
+		}
 	}
 
 	for _, r := range roots {
@@ -137,6 +180,58 @@ func TestRepoPolicyLFLineEndings(t *testing.T) {
 		if err != nil {
 			t.Fatalf("walk %s: %v", r.dir, err)
 		}
+	}
+}
+
+func TestRepoPolicyNoBOM(t *testing.T) {
+	repoRoot, err := os.OpenRoot(".")
+	if err != nil {
+		t.Fatalf("open repo root: %v", err)
+	}
+	defer func() {
+		if closeErr := repoRoot.Close(); closeErr != nil {
+			t.Errorf("close repo root: %v", closeErr)
+		}
+	}()
+
+	skipDirs := map[string]bool{
+		".git":         true,
+		".ai":          true,
+		".antigravity": true,
+		".claude":      true,
+		".cursor":      true,
+		".perplexity":  true,
+		"dist":         true,
+		"vendor":       true,
+	}
+
+	err = filepath.WalkDir(".", func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			if path != "." && skipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		data, err := repoRoot.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel := filepath.ToSlash(path)
+		switch {
+		case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
+			t.Errorf("UTF-8 BOM in %s — save without BOM", rel)
+		case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
+			t.Errorf("UTF-16 LE BOM in %s — save as UTF-8 without BOM", rel)
+		case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+			t.Errorf("UTF-16 BE BOM in %s — save as UTF-8 without BOM", rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk repository files for BOM: %v", err)
 	}
 }
 
