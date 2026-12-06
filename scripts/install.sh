@@ -120,13 +120,25 @@ create_user_and_layout() {
   if [[ -d /etc/haproxy ]]; then
     mkdir -p /etc/haproxy/errors
   fi
-  chmod 0750 "$STATE_DIR" || true
-  chmod 0700 "$SECRETS_DIR" || true
-  chmod 0755 "$ACME_WEBROOT" || true
-  chown -R easy-waf:easy-waf "$STATE_DIR" || true
+  if [[ ! -L "$STATE_DIR" ]]; then
+    chmod 0750 "$STATE_DIR" || true
+  fi
+  if [[ ! -L "$SECRETS_DIR" ]]; then
+    chmod 0700 "$SECRETS_DIR" || true
+  fi
+  if [[ ! -L "$ACME_WEBROOT" ]]; then
+    chmod 0755 "$ACME_WEBROOT" || true
+  fi
+  if [[ ! -L "$STATE_DIR" ]]; then
+    chown -R easy-waf:easy-waf "$STATE_DIR" || true
+  fi
   # geoip/ must stay writable by easy-waf: the API installs uploaded GeoLite2
   # databases there (POST /api/v1/geoip/database) by renaming into this directory.
-  chmod 0750 "${STATE_DIR}/haproxy" "${STATE_DIR}/certs" "${STATE_DIR}/revisions" "${STATE_DIR}/geoip" 2>/dev/null || true
+  for sub in "${STATE_DIR}/haproxy" "${STATE_DIR}/certs" "${STATE_DIR}/revisions" "${STATE_DIR}/geoip"; do
+    if [[ ! -L "$sub" ]]; then
+      chmod 0750 "$sub" 2>/dev/null || true
+    fi
+  done
   if id haproxy &>/dev/null; then
     if ! id -nG haproxy | grep -qw easy-waf; then
       usermod -aG easy-waf haproxy

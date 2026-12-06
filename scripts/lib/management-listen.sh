@@ -50,21 +50,33 @@ easy_waf_fixup_management_listen_addrs() {
     host="${val%:*}"
     port="${val##*:}"
     case "$host" in
-      "" | 0.0.0.0 | 127.0.0.1 | :: | "[::]")
+      "" | 0.0.0.0 | 127.0.0.1 | :: | "[::]" | "[::1]")
         continue
         ;;
     esac
-    if ip -4 addr show 2>/dev/null | grep -qE "inet ${host}/"; then
-      continue
+    if [[ "$host" == \[*\] ]]; then
+      local bare_host="${host#[}"
+      bare_host="${bare_host%]}"
+      local ip6_addrs
+      ip6_addrs="$(ip -6 addr show 2>/dev/null || true)"
+      if grep -qF "inet6 ${bare_host}/" <<<"$ip6_addrs"; then
+        continue
+      fi
+    else
+      local ip4_addrs
+      ip4_addrs="$(ip -4 addr show 2>/dev/null || true)"
+      if grep -qF "inet ${host}/" <<<"$ip4_addrs"; then
+        continue
+      fi
     fi
     if command -v easy_waf_env_upsert_kv &>/dev/null; then
-      easy_waf_env_upsert_kv "$key" "0.0.0.0:${port}"
+      easy_waf_env_upsert_kv "$env_file" "$key" "0.0.0.0:${port}"
     else
       local tmp
       tmp="$(mktemp)"
       grep -vE "^${key}=" "$env_file" >"$tmp" || true
       printf '%s=%s\n' "$key" "0.0.0.0:${port}" >>"$tmp"
-      install -m 0640 "$tmp" "$env_file"
+      install -m 0600 "$tmp" "$env_file"
       rm -f "$tmp"
     fi
     echo "[easy-waf] Fixed ${key}: ${host} is not assigned locally → 0.0.0.0:${port}"

@@ -32,19 +32,28 @@ create_layout() {
 		"${STATE_DIR}/secrets" \
 		"${CFG_DIR}"
 
-	chown -R easy-waf:easy-waf "$STATE_DIR" 2>/dev/null || true
-	chmod 0750 "$STATE_DIR" 2>/dev/null || true
-	chmod 0700 "${STATE_DIR}/secrets" 2>/dev/null || true
-	chmod 0755 "${STATE_DIR}/acme/webroot" 2>/dev/null || true
+	if [ ! -L "$STATE_DIR" ]; then
+		chown -R easy-waf:easy-waf "$STATE_DIR" 2>/dev/null || true
+		chmod 0750 "$STATE_DIR" 2>/dev/null || true
+	fi
+	if [ ! -L "${STATE_DIR}/secrets" ]; then
+		chmod 0700 "${STATE_DIR}/secrets" 2>/dev/null || true
+	fi
+	if [ ! -L "${STATE_DIR}/acme/webroot" ]; then
+		chmod 0755 "${STATE_DIR}/acme/webroot" 2>/dev/null || true
+	fi
 	# geoip/ has to stay writable by easy-waf: the API installs uploaded GeoLite2
 	# databases by renaming into this directory (POST /api/v1/geoip/database).
-	chmod 0750 "${STATE_DIR}/haproxy" "${STATE_DIR}/certs" \
-		"${STATE_DIR}/revisions" "${STATE_DIR}/geoip" 2>/dev/null || true
+	for sub in "${STATE_DIR}/haproxy" "${STATE_DIR}/certs" "${STATE_DIR}/revisions" "${STATE_DIR}/geoip"; do
+		if [ ! -L "$sub" ]; then
+			chmod 0750 "$sub" 2>/dev/null || true
+		fi
+	done
 
 	# Left by old installers; easy-waf reaches every unit but haproxy through the broker.
 	rm -f /etc/polkit-1/rules.d/99-easy-waf-host.rules
 
-	if [ -f "${CFG_DIR}/easy-waf.env" ]; then
+	if [ ! -L "${CFG_DIR}/easy-waf.env" ] && [ -f "${CFG_DIR}/easy-waf.env" ]; then
 		# systemd reads it as root; group easy-waf includes haproxy.
 		chown root:root "${CFG_DIR}/easy-waf.env" 2>/dev/null || true
 		chmod 0600 "${CFG_DIR}/easy-waf.env" 2>/dev/null || true
@@ -88,14 +97,30 @@ install_haproxy_dropin() {
 		return 0
 	fi
 
+	if [ -L "${STATE_DIR}/haproxy" ]; then
+		info "WARNING: ${STATE_DIR}/haproxy is a symlink — refusing to write bootstrap config"
+		return 0
+	fi
 	mkdir -p "${STATE_DIR}/haproxy"
 	if [ -L "$cfg" ]; then
 		info "WARNING: ${cfg} is a symlink — refusing to write bootstrap config"
 	elif [ ! -s "$cfg" ] && [ -f "$boot" ]; then
-		tmp="$(mktemp)"
-		sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$boot" >"$tmp"
-		install -m 0640 -o easy-waf -g easy-waf "$tmp" "$cfg" 2>/dev/null || install -m 0640 "$tmp" "$cfg"
-		rm -f "$tmp"
+		if [ "$(id -u)" -eq 0 ] && getent passwd easy-waf >/dev/null 2>&1; then
+			if command -v runuser >/dev/null 2>&1; then
+				# shellcheck disable=SC2016
+				sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$boot" | \
+					runuser -u easy-waf -- sh -c 'umask 027 && tmp="${1}.tmp.$$" && cat >"$tmp" && chmod 0640 "$tmp" && mv -f "$tmp" "$1"' _ "$cfg"
+			else
+				# shellcheck disable=SC2016
+				sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$boot" | \
+					su -s /bin/sh easy-waf -c 'umask 027 && tmp="${1}.tmp.$$" && cat >"$tmp" && chmod 0640 "$tmp" && mv -f "$tmp" "$1"' _ "$cfg"
+			fi
+		else
+			tmp="$(mktemp)"
+			sed "s|__EASY_WAF_STATE__|${STATE_DIR}|g" "$boot" >"$tmp"
+			install -m 0640 "$tmp" "$cfg"
+			rm -f "$tmp"
+		fi
 		info "Installed bootstrap ${cfg}"
 	fi
 

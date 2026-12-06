@@ -144,9 +144,12 @@ mkdir -p "$ROOT/state" "$ROOT/etc"
 # from the canonical appliance file.
 archived_env="$ROOT/etc/easy-waf.env"
 canonical_env="$CFG/easy-waf.env"
-if [[ -f "$canonical_env" ]]; then
+if [[ -L "$canonical_env" ]]; then
+  echo "ERROR: not a regular config file: $canonical_env" >&2
+  exit 1
+elif [[ -f "$canonical_env" ]]; then
   install -m 0600 -- "$canonical_env" "$archived_env"
-elif [[ -e "$canonical_env" || -L "$canonical_env" ]]; then
+elif [[ -e "$canonical_env" ]]; then
   echo "ERROR: not a regular config file: $canonical_env" >&2
   exit 1
 else

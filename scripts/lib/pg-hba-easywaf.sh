@@ -2,13 +2,32 @@
 # Insert pg_hba.conf rules so easy-waf (TCP 127.0.0.1 + password in DATABASE_URL) does not hit "ident" (FATAL: Ident authentication failed).
 # Idempotent. Run as root after PostgreSQL is up. Reloads postgresql.
 
+easy_waf_pg_query_as_postgres() {
+  local sql="$1"
+  if command -v runuser &>/dev/null; then
+    runuser -u postgres -- psql -tAc "$sql" 2>/dev/null | tr -d '[:space:]'
+  else
+    sudo -u postgres psql -tAc "$sql" 2>/dev/null | tr -d '[:space:]'
+  fi
+}
+
 easy_waf_insert_pg_hba_for_easywaf() {
   local pgdata="${1:-}"
-  if [[ -z "$pgdata" ]]; then
-    pgdata="$(sudo -u postgres psql -tAc 'SHOW data_directory;' 2>/dev/null | tr -d '[:space:]')"
+  local hba=""
+  if [[ -n "$pgdata" ]]; then
+    hba="${pgdata}/pg_hba.conf"
+  else
+    hba="$(easy_waf_pg_query_as_postgres 'SHOW hba_file;' || true)"
+    if [[ -z "$hba" || ! -e "$hba" ]]; then
+      pgdata="$(easy_waf_pg_query_as_postgres 'SHOW data_directory;' || true)"
+      [[ -n "$pgdata" && -e "${pgdata}/pg_hba.conf" ]] || pgdata="/var/lib/pgsql/data"
+      hba="${pgdata}/pg_hba.conf"
+    fi
   fi
-  [[ -n "$pgdata" && -f "${pgdata}/pg_hba.conf" ]] || pgdata="/var/lib/pgsql/data"
-  local hba="${pgdata}/pg_hba.conf"
+  if [[ -L "$hba" ]]; then
+    echo "[easy-waf-pg] ERROR: refusing symlink $hba" >&2
+    return 1
+  fi
   [[ -f "$hba" ]] || {
     echo "[easy-waf-pg] WARNING: no $hba - skip pg_hba tweak" >&2
     return 0
@@ -35,9 +54,12 @@ host    easywaf    easywaf    ::1/128         scram-sha-256
     printf '%s\n' "$block" >>"$tmp"
     tail -n "+${n}" "$hba" >>"$tmp"
   fi
-  install -m 0600 "$tmp" "$hba"
+  if ! install -m 0640 -o postgres -g postgres "$tmp" "$hba"; then
+    rm -f "$tmp"
+    echo "[easy-waf-pg] ERROR: failed to install $hba with postgres:postgres 0640" >&2
+    return 1
+  fi
   rm -f "$tmp"
-  chown postgres:postgres "$hba" 2>/dev/null || true
 
   if systemctl is-active --quiet postgresql 2>/dev/null; then
     systemctl reload postgresql 2>/dev/null || systemctl restart postgresql 2>/dev/null || true

@@ -80,6 +80,12 @@ if grep -qE '^/|(^|/)\.\.(/|$)' <<<"$archive_members"; then
   exit 1
 fi
 unset archive_members
+archive_listing="$(tar -tvzf "$ARCHIVE")"
+if grep -qE '^[^-d]' <<<"$archive_listing"; then
+  echo "ERROR: archive contains unsupported non-file/non-directory member (symlink, hardlink, FIFO, or device) — refusing to extract" >&2
+  exit 1
+fi
+unset archive_listing
 # WORKDIR stays 0700. Preserve archived group read/traverse for HAProxy inside
 # that private parent, while removing group write and all access for others.
 # An extraction-wide 077 mask would permanently strip 0750/0640 edge modes;
@@ -232,7 +238,35 @@ echo "[easy-waf-restore] restoring $CFG from backup…"
 tar -C "$ROOT/etc" -cf - . | tar --no-same-owner -C "$CFG" --no-overwrite-dir -xf -
 
 file_restore_stage='setting file permissions'
+if [[ -L "$STATE" ]]; then
+  echo "ERROR: state directory $STATE must not be a symlink" >&2
+  exit 1
+fi
 chown -R easy-waf:easy-waf "$STATE"
+chmod 0750 "$STATE"
+for subdir in haproxy revisions certs acme staging geoip; do
+  if [[ -L "$STATE/$subdir" ]]; then
+    echo "ERROR: $STATE/$subdir must not be a symlink" >&2
+    exit 1
+  fi
+  if [[ -d "$STATE/$subdir" ]]; then
+    chmod 0750 "$STATE/$subdir"
+  fi
+done
+if [[ -L "$STATE/secrets" ]]; then
+  echo "ERROR: $STATE/secrets must not be a symlink" >&2
+  exit 1
+fi
+if [[ -d "$STATE/secrets" ]]; then
+  chmod 0700 "$STATE/secrets"
+fi
+if [[ -L "$STATE/acme/webroot" ]]; then
+  echo "ERROR: $STATE/acme/webroot must not be a symlink" >&2
+  exit 1
+fi
+if [[ -d "$STATE/acme/webroot" ]]; then
+  chmod 0755 "$STATE/acme/webroot"
+fi
 find "$CFG" -mindepth 1 -type d -exec chmod 0750 {} +
 find "$CFG" -type f ! -name '*.env' -exec chmod 0640 {} +
 find "$CFG" -type f -name '*.env' -exec chmod 0600 {} +
@@ -240,6 +274,10 @@ chown -R root:easy-waf "$CFG"
 # Secrets must not stay readable by group easy-waf, which includes haproxy.
 # DNS credential files are opened by easy-waf-acmed itself, so that account owns them.
 find "$CFG" -type f -name '*.env' ! -path "$CFG/easy-waf.env" -exec chown easy-waf:easy-waf {} +
+if [[ -L "$CFG/easy-waf.env" ]]; then
+  echo "ERROR: $CFG/easy-waf.env must not be a symlink" >&2
+  exit 1
+fi
 if [[ -f "$CFG/easy-waf.env" ]]; then
   easy_waf_secure_env_file "$CFG/easy-waf.env"
 fi
