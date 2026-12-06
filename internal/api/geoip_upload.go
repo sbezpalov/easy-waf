@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -57,8 +58,13 @@ func (s *Server) geoipUploadDatabase(w http.ResponseWriter, r *http.Request) {
 
 	resp, status, err := s.installGeoIPDatabase(r.Body)
 	if err != nil {
-		out := map[string]string{"error": err.Error()}
-		if resp.Path != "" {
+		msg := err.Error()
+		if status >= http.StatusInternalServerError {
+			log.Printf("geoip upload failed (status %d): %v", status, err)
+			msg = "failed to install GeoIP database"
+		}
+		out := map[string]string{"error": msg}
+		if resp.Path != "" && status < http.StatusInternalServerError {
 			out["mmdb_path"] = resp.Path
 		}
 		writeJSON(w, status, out)

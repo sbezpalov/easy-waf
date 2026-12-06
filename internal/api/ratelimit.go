@@ -163,6 +163,10 @@ func (rl *LoginRateLimiter) RecordSuccess(ip string) {
 	delete(rl.ips, ip)
 }
 
+func authActionRateKey(scope, username string) string {
+	return scope + ":" + accountRateKey(username)
+}
+
 func (rl *LoginRateLimiter) cleanup() {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()

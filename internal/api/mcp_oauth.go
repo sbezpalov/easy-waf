@@ -34,7 +34,10 @@ const resourceMeta = "/.well-known/oauth-protected-resource/mcp"
 var verifierPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
 var raw64 = base64.RawURLEncoding
 
-type mcpGrantIDKey struct{}
+type (
+	mcpGrantIDKey  struct{}
+	mcpSourceIPKey struct{}
+)
 
 type registration struct {
 	Name      string   `json:"client_name"`
@@ -91,7 +94,8 @@ func (s *Server) managementMCPTransport() http.Handler {
 	reads.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			grantID, _ := r.Context().Value(mcpGrantIDKey{}).(string)
-			s.serveAuditedDiagnostic(next, w, r, "", grantID)
+			sourceIP, _ := r.Context().Value(mcpSourceIPKey{}).(string)
+			s.serveAuditedDiagnostic(next, w, r, sourceIP, grantID)
 		})
 	})
 	reads.Route("/api/v1/mcp/diagnostics", s.mountDiagnosticReads)
@@ -325,6 +329,9 @@ func (s *Server) oauthResource(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			ctx := context.WithValue(r.Context(), mcpGrantIDKey{}, grantID)
+			if ip, ok := clientIP(r); ok {
+				ctx = context.WithValue(ctx, mcpSourceIPKey{}, ip.Unmap().String())
+			}
 			s.mcpTransport.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}

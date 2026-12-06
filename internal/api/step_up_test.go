@@ -186,3 +186,22 @@ func TestConfirmPasswordRefusesAutomationToken(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
+
+func TestLoginAccountLockoutDoesNotBlockActiveStepUp(t *testing.T) {
+	s, user := changePasswordServer(t)
+	// Simulate pre-auth brute-force exhausting the login account bucket.
+	for range 10 {
+		if allowed, _ := s.LoginRL.Allow(accountRateKey(user)); !allowed {
+			break
+		}
+	}
+	if allowed, _ := s.LoginRL.Allow(accountRateKey(user)); allowed {
+		t.Fatal("expected pre-auth login account bucket to be locked")
+	}
+
+	// Active session from another IP must still be able to confirm its password.
+	rec := confirmPassword(s, &auth.Principal{Username: user, ExpiresAt: time.Now().Add(time.Hour)}, `{"password":"old-password"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("pre-auth lockout blocked active step-up: status %d: %s", rec.Code, rec.Body.String())
+	}
+}

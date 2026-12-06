@@ -57,7 +57,7 @@ func (s *Server) totpSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
-		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(u.Username)); !allowed {
+		if allowed, retryAfter := s.LoginRL.Allow(authActionRateKey("totp", u.Username)); !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
 			return
@@ -94,7 +94,7 @@ func (s *Server) totpEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
-		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(u.Username)); !allowed {
+		if allowed, retryAfter := s.LoginRL.Allow(authActionRateKey("totp", u.Username)); !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
 			return
@@ -122,7 +122,7 @@ func (s *Server) totpEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
-		s.LoginRL.RecordSuccess(accountRateKey(u.Username))
+		s.LoginRL.RecordSuccess(authActionRateKey("totp", u.Username))
 		s.LoginRL.RecordSuccess(clientRateKey(r))
 	}
 	codes, err := auth.GenerateRecoveryCodes(10)
@@ -148,7 +148,7 @@ func (s *Server) totpDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.LoginRL != nil {
-		if allowed, retryAfter := s.LoginRL.Allow(accountRateKey(u.Username)); !allowed {
+		if allowed, retryAfter := s.LoginRL.Allow(authActionRateKey("totp", u.Username)); !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again later"})
 			return

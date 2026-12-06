@@ -71,6 +71,7 @@ func clientRateKey(r *http.Request) string {
 }
 
 func ipAllowed(ip netip.Addr, cidrs []string) bool {
+	ip = ip.Unmap()
 	for _, c := range cidrs {
 		p, err := netip.ParsePrefix(strings.TrimSpace(c))
 		if err != nil {

@@ -4,6 +4,9 @@
 package mgmttls
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -42,5 +45,30 @@ func TestEnsureSelfSignedAndManager(t *testing.T) {
 	cert, err := mgr.GetCertificate(nil)
 	if err != nil || cert == nil {
 		t.Fatalf("GetCertificate after LoadFromFiles failed: %v", err)
+	}
+
+	// If writing keyPath fails (e.g. keyPath points to a directory), Store must
+	// keep the previous certPath intact so cert and key remain paired on disk.
+	origCert, err := os.ReadFile(certPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCertPEM, newKeyPEM, err := selfSigned("new-host", []string{"new-host"}, nil, cert.Leaf.NotAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badKeyDir := filepath.Join(stateDir, "key-is-dir")
+	if err := os.MkdirAll(badKeyDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := mgr.Store(certPath, badKeyDir, newCertPEM, newKeyPEM); err == nil {
+		t.Fatal("expected Store to fail when keyPath is a directory")
+	}
+	afterCert, err := os.ReadFile(certPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(afterCert, origCert) {
+		t.Fatal("Store left overwritten certPath on disk after key write failure")
 	}
 }

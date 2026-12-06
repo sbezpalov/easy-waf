@@ -451,9 +451,7 @@ func (s *Server) hostGetJournal(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := journal.Read(r.Context(), q)
 	if err != nil {
-		// Validation failures are stable short strings; broker/journalctl
-		// detail must not reach the UI.
-		if strings.Contains(err.Error(), "unit") || strings.Contains(err.Error(), "invalid") || strings.Contains(err.Error(), "required") {
+		if errors.Is(err, journal.ErrInvalidQuery) {
 			writeClientError(w, http.StatusBadRequest, err.Error(), nil)
 			return
 		}
@@ -576,17 +574,20 @@ const aptHTTPWriteTimeout = 5 * time.Second
 func (s *Server) streamAptAction(w http.ResponseWriter, r *http.Request, brokerOp, auditEvent, auditDoneEvent string, brokerArgs ...string) {
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})
-	// chi's logging wrapper implements Flush without returning the underlying
-	// FlushError. Writes still pass through it for logging; unwrap only this
-	// known non-buffering wrapper for error-aware flushes.
+	// Unwrap known non-buffering wrappers (*statusCapture, chi's logging wrapper)
+	// so http.ResponseController.Flush calls the underlying FlushError().
 	flushTarget := w
 	for {
-		wrapped, ok := flushTarget.(middleware.WrapResponseWriter)
-		if !ok {
-			break
+		switch wrapped := flushTarget.(type) {
+		case *statusCapture:
+			flushTarget = wrapped.Unwrap()
+		case middleware.WrapResponseWriter:
+			flushTarget = wrapped.Unwrap()
+		default:
+			goto doneUnwrap
 		}
-		flushTarget = wrapped.Unwrap()
 	}
+doneUnwrap:
 	flushController := http.NewResponseController(flushTarget)
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-store")

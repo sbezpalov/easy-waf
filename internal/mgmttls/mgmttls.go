@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/big"
 	"net"
 	"os"
@@ -37,6 +38,7 @@ type Manager struct {
 	v       atomic.Value // *tls.Certificate
 	named   atomic.Pointer[tls.Certificate]
 	namedMu sync.Mutex
+	storeMu sync.Mutex
 }
 
 func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -52,6 +54,8 @@ func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, 
 
 // LoadFromFiles reads PEM pair from disk into the manager.
 func (m *Manager) LoadFromFiles(certPath, keyPath string) error {
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		return err
@@ -65,15 +69,26 @@ func (m *Manager) LoadFromFiles(certPath, keyPath string) error {
 var ErrInvalidPEMPair = errors.New("invalid pem pair")
 
 // Store validates PEM material, persists atomically, and updates the manager.
+// If writing the private key fails after updating the certificate, the prior
+// certificate file is restored so disk state cannot be left mismatched.
 func (m *Manager) Store(certPath, keyPath string, certPEM, keyPEM []byte) error {
 	cert, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidPEMPair, err)
 	}
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	prevCert, readErr := os.ReadFile(certPath)
+	hadPrevCert := readErr == nil
 	if err := writePEMAtomic(certPath, certPEM, 0o644); err != nil {
 		return err
 	}
 	if err := writePEMAtomic(keyPath, keyPEM, 0o600); err != nil {
+		if hadPrevCert {
+			_ = writePEMAtomic(certPath, prevCert, 0o644)
+		} else if errors.Is(readErr, fs.ErrNotExist) {
+			_ = os.Remove(certPath)
+		}
 		return err
 	}
 	m.v.Store(&cert)

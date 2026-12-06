@@ -795,11 +795,11 @@ func (s *Server) putManagementTLS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.MgmtTLS.Store(s.MgmtTLSCertPath, s.MgmtTLSKeyPath, []byte(body.CertificatePEM), []byte(body.PrivateKeyPEM)); err != nil {
-		code := http.StatusInternalServerError
 		if errors.Is(err, mgmttls.ErrInvalidPEMPair) {
-			code = http.StatusBadRequest
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
 		}
-		writeJSON(w, code, map[string]string{"error": err.Error()})
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -1109,11 +1109,19 @@ func (s *Server) geoipLookup(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid ip"})
 		return
 	}
-	if r.URL.Query().Get("nocache") == "1" && s.Eng.GeoIP().Cache != nil {
+	nocache := r.URL.Query().Get("nocache") == "1"
+	probe := strings.TrimSpace(r.URL.Query().Get("probe_mmdb_path"))
+	if nocache || probe != "" {
+		if p, ok := auth.PrincipalFrom(r.Context()); !ok || p.Role != config.RoleAdmin {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "admin role required"})
+			return
+		}
+	}
+	if nocache && s.Eng.GeoIP().Cache != nil {
 		s.Eng.GeoIP().Cache.Delete(ip)
 	}
 	g := s.Eng.Settings()
-	if probe := strings.TrimSpace(r.URL.Query().Get("probe_mmdb_path")); probe != "" {
+	if probe != "" {
 		if err := s.allowlistedGeoIPMMDBPath(probe); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return

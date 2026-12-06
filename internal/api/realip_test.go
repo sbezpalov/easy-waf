@@ -6,6 +6,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 )
 
@@ -58,5 +59,27 @@ func TestClientRateKey_BucketsIPv6ByPrefix64(t *testing.T) {
 	r3.RemoteAddr = "[::ffff:192.0.2.10]:3000"
 	if k3 := clientRateKey(r3); k3 != "192.0.2.10" {
 		t.Fatalf("expected unmapped IPv4 bucket, got %q", k3)
+	}
+}
+
+func TestTrustedRealIP_MalformedXFFFailsClosedAndIPAllowedUnmaps(t *testing.T) {
+	var got string
+	h := TrustedRealIP([]string{"127.0.0.0/8"})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = r.RemoteAddr
+	}))
+
+	// Trusted proxy sends unparseable X-Forwarded-For -> RemoteAddr cleared instead of failing open to proxy loopback.
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	r.RemoteAddr = "127.0.0.1:43210"
+	r.Header.Set("X-Forwarded-For", "unknown")
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	if got != "" {
+		t.Fatalf("malformed XFF from trusted proxy kept %q, want empty RemoteAddr (fail closed)", got)
+	}
+
+	// IPv4-mapped IPv6 address must match IPv4 allowlist prefixes in ipAllowed.
+	mapped := netip.MustParseAddr("::ffff:192.168.1.50")
+	if !ipAllowed(mapped, []string{"192.168.0.0/16"}) {
+		t.Fatal("ipAllowed failed to match unmapped IPv4 prefix against ::ffff:192.168.1.50")
 	}
 }

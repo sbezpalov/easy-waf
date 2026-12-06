@@ -4,8 +4,11 @@
 package api
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"strings"
+	"time"
 )
 
 type statusCapture struct {
@@ -34,12 +37,20 @@ func (s *Server) auditHTTPMutations(next http.Handler) http.Handler {
 		}
 		sw := &statusCapture{ResponseWriter: w, code: http.StatusOK}
 		next.ServeHTTP(sw, r)
-		detail := map[string]any{
-			"http_status": sw.code,
-			"category":    auditHTTPRouteCategory(r.URL.Path),
+		if s.Eng != nil && s.Eng.Store != nil {
+			detail := map[string]any{
+				"http_status": sw.code,
+				"category":    auditHTTPRouteCategory(r.URL.Path),
+			}
+			action := r.Method + " " + r.URL.Path
+			// Detached applies/rollbacks can finish after client disconnect; do
+			// not drop their audit row when r.Context() is already canceled.
+			auditCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+			if err := s.Eng.Store.AppendAudit(auditCtx, action, detail); err != nil {
+				log.Printf("audit %q: %v", auditHTTPRouteCategory(r.URL.Path), err)
+			}
+			cancel()
 		}
-		action := r.Method + " " + r.URL.Path
-		_ = s.Eng.Store.AppendAudit(r.Context(), action, detail)
 	})
 }
 

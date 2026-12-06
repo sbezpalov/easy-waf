@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	pathpkg "path"
 	"strings"
 
 	"github.com/easy-waf/easy-waf/internal/config"
@@ -83,6 +84,15 @@ func (s *Server) allowlistedGeoIPMMDBPath(path string) error {
 	path = strings.TrimSpace(path)
 	if err := config.ValidateAbsoluteConfigFilePath("mmdb_path", path, false); err != nil {
 		return err
+	}
+	cleaned := pathpkg.Clean(strings.ReplaceAll(path, "\\", "/"))
+	base := strings.ToLower(pathpkg.Base(cleaned))
+	if cleaned == "/etc/easy-waf/easy-waf.env" ||
+		strings.HasSuffix(base, ".secret") ||
+		base == "management.key" ||
+		base == "management.crt" ||
+		base == "management-identity.pem" {
+		return fmt.Errorf("mmdb_path cannot target appliance credentials or key files")
 	}
 	for _, dir := range []string{s.geoipDir(), "/etc/easy-waf"} {
 		if config.TargetPathWithin(path, dir) {

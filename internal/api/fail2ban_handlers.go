@@ -20,7 +20,7 @@ func (s *Server) fail2banOverview(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, ov)
 			return
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "status": ov.Status})
+		writeClientError(w, http.StatusBadGateway, "fail2ban status unavailable", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, ov)

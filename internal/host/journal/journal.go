@@ -28,6 +28,9 @@ type Query struct {
 	Priority string
 }
 
+// ErrInvalidQuery marks invalid caller-supplied journal query parameters.
+var ErrInvalidQuery = errors.New("invalid journal query")
+
 var (
 	journalSinceRE = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2}(:[0-9]{2})?)?$|^[0-9]+[smhdw]?$`)
 	journalOutput  = map[string]struct{}{
@@ -61,35 +64,35 @@ func buildJournalArgs(q Query) ([]string, error) {
 	}
 	u := strings.TrimSpace(q.Unit)
 	if u == "" {
-		return nil, fmt.Errorf("unit required")
+		return nil, fmt.Errorf("%w: unit required", ErrInvalidQuery)
 	}
 	if !strings.HasSuffix(u, ".service") {
 		u += ".service"
 	}
 	if !systemdallow.AllowedJournalUnit(u) {
-		return nil, fmt.Errorf("unit not allowed")
+		return nil, fmt.Errorf("%w: unit not allowed", ErrInvalidQuery)
 	}
 	args := []string{"journal", "--no-pager", "-n", strconv.Itoa(lines), "-u", u, "--output", "short-iso"}
 	if s := strings.TrimSpace(q.Since); s != "" {
 		if !journalSinceRE.MatchString(s) {
-			return nil, fmt.Errorf("invalid since")
+			return nil, fmt.Errorf("%w: invalid since", ErrInvalidQuery)
 		}
 		args = append(args, "--since", s)
 	}
 	if u := strings.TrimSpace(q.Until); u != "" {
 		if !journalSinceRE.MatchString(u) {
-			return nil, fmt.Errorf("invalid until")
+			return nil, fmt.Errorf("%w: invalid until", ErrInvalidQuery)
 		}
 		args = append(args, "--until", u)
 	}
 	if p := strings.TrimSpace(q.Priority); p != "" {
 		if _, ok := journalPriority[strings.ToLower(p)]; !ok {
-			return nil, fmt.Errorf("invalid priority")
+			return nil, fmt.Errorf("%w: invalid priority", ErrInvalidQuery)
 		}
 		args = append(args, "-p", p)
 	}
 	if err := hostspec.ValidateJournalArgs(args[1:]); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrInvalidQuery, err)
 	}
 	return args, nil
 }

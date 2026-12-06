@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net"
 	"net/http"
 	"slices"
@@ -76,7 +77,8 @@ func (s *Server) serveEdgeEvents(
 	}
 	sample, err := reader(r.Context(), since, lines)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "reading the HAProxy journal: " + err.Error()})
+		log.Printf("blocked journal read: %v", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "HAProxy journal is temporarily unavailable"})
 		return
 	}
 	events, _ := parser(sample.JSON)
@@ -178,7 +180,8 @@ func (s *Server) listPolicyMatches(w http.ResponseWriter, r *http.Request) {
 	}
 	sample, err := readPolicyJournal(r.Context(), since, journal.PolicyLines)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "reading the HAProxy journal: " + err.Error()})
+		log.Printf("policy journal read: %v", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "HAProxy journal is temporarily unavailable"})
 		return
 	}
 	events, _ := blocklog.ParseRuleJournal(sample.JSON)

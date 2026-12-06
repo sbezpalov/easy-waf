@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/easy-waf/easy-waf/internal/auth"
 	"github.com/easy-waf/easy-waf/internal/config"
 	"github.com/easy-waf/easy-waf/internal/crowdsec"
 	"github.com/easy-waf/easy-waf/internal/engine"
@@ -209,5 +210,32 @@ func TestProfilesUseSnakeCase(t *testing.T) {
 	}
 	if _, ok := p["Description"]; ok {
 		t.Error("PascalCase keys are still present")
+	}
+}
+
+func TestGeoIPLookupViewerCannotInvalidateCacheOrProbeMMDB(t *testing.T) {
+	s := engineServer(t, nil)
+	viewerCtx := auth.WithPrincipal(t.Context(), &auth.Principal{Username: "viewer", Role: config.RoleViewer})
+
+	for _, url := range []string{
+		"/api/v1/geoip/lookup?ip=8.8.8.8&nocache=1",
+		"/api/v1/geoip/lookup?ip=8.8.8.8&probe_mmdb_path=/etc/easy-waf/test.mmdb",
+	} {
+		req := httptest.NewRequest(http.MethodGet, url, nil).WithContext(viewerCtx)
+		rec := httptest.NewRecorder()
+		s.geoipLookup(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: expected 403 for viewer, got %d: %s", url, rec.Code, rec.Body.String())
+		}
+	}
+
+	for _, secretPath := range []string{
+		"/etc/easy-waf/easy-waf.env",
+		"/etc/easy-waf/jwt.secret",
+		"/etc/easy-waf/management.key",
+	} {
+		if err := s.allowlistedGeoIPMMDBPath(secretPath); err == nil {
+			t.Fatalf("allowlistedGeoIPMMDBPath unexpectedly permitted %q", secretPath)
+		}
 	}
 }

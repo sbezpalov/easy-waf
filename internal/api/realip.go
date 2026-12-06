@@ -4,8 +4,8 @@
 package api
 
 import (
-	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strings"
 )
@@ -42,8 +42,10 @@ func TrustedProxyCIDRs() []string {
 }
 
 // clientIPFromForwardingHeaders trusts only X-Forwarded-For and takes the
-// rightmost valid IP from the last header line added by the trusted reverse proxy.
-func clientIPFromForwardingHeaders(r *http.Request) string {
+// rightmost valid IP from the last non-empty header line added by the trusted
+// reverse proxy. It returns (ip, present) where present reports whether a
+// non-empty X-Forwarded-For value was supplied.
+func clientIPFromForwardingHeaders(r *http.Request) (string, bool) {
 	vals := r.Header.Values(xForwardedForHdr)
 	for i := len(vals) - 1; i >= 0; i-- {
 		xff := strings.TrimSpace(vals[i])
@@ -51,25 +53,30 @@ func clientIPFromForwardingHeaders(r *http.Request) string {
 			continue
 		}
 		parts := strings.Split(xff, ",")
-		ip := strings.TrimSpace(parts[len(parts)-1])
-		if ip == "" || net.ParseIP(ip) == nil {
-			return ""
+		raw := strings.TrimSpace(parts[len(parts)-1])
+		addr, err := netip.ParseAddr(raw)
+		if err != nil || !addr.IsValid() {
+			return "", true
 		}
-		return ip
+		return addr.Unmap().String(), true
 	}
-	return ""
+	return "", false
 }
 
 // TrustedRealIP rewrites Request.RemoteAddr from forwarding headers only when the TCP peer
 // (connection source) is in trustedProxyCIDRs. Otherwise RemoteAddr stays the direct peer,
-// preventing management ACL bypass via spoofed X-Forwarded-For.
+// preventing management ACL bypass via spoofed X-Forwarded-For. If a trusted proxy sends an
+// unparseable X-Forwarded-For, RemoteAddr is cleared so ACLs fail closed rather than falling
+// back to the proxy's loopback/LAN address.
 func TrustedRealIP(trustedProxyCIDRs []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			peer, peerOK := clientIP(r)
 			if peerOK && ipAllowed(peer, trustedProxyCIDRs) {
-				if rip := clientIPFromForwardingHeaders(r); rip != "" {
+				if rip, present := clientIPFromForwardingHeaders(r); rip != "" {
 					r.RemoteAddr = rip
+				} else if present {
+					r.RemoteAddr = ""
 				}
 			}
 			next.ServeHTTP(w, r)
