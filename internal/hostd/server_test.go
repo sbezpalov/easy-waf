@@ -51,3 +51,14 @@ func TestSocketRoundTrip_nftList(t *testing.T) {
 		t.Fatalf("unexpected empty failure: %+v", resp)
 	}
 }
+
+func TestSyncRPCDeadlineExtendsForAPTActions(t *testing.T) {
+	for _, op := range []string{"apt-update", "apt-upgrade", "apt-clean"} {
+		if got := syncRPCDeadline(op); got != aptStreamLifetime {
+			t.Fatalf("syncRPCDeadline(%q) = %s, want %s", op, got, aptStreamLifetime)
+		}
+	}
+	if got := syncRPCDeadline("nft-list"); got != 0 {
+		t.Fatalf("syncRPCDeadline(nft-list) = %s, want 0", got)
+	}
+}

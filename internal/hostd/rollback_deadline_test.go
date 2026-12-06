@@ -15,7 +15,7 @@ func TestConfirmedChangePreservesTimerDeadline(t *testing.T) {
 			m, _ := rollbackTestEnv(t)
 			var armed, finished time.Time
 			m.onRun = func(name string, _ []string) {
-				if name == "systemd-run" {
+				if name == binSystemdRun {
 					armed = time.Now()
 					time.Sleep(30 * time.Millisecond)
 					finished = time.Now()

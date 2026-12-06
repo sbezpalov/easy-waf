@@ -218,16 +218,34 @@ func wipeApplianceData(ctx context.Context, st *store.Store, stateDir string) er
 }
 
 func wipeStateSubdirs(stateDir string) error {
-	sub := []string{"haproxy", "revisions", "certs", "acme", "secrets", "rollback", "staging", "geoip", "apt"}
+	sub := []struct {
+		rel  string
+		perm os.FileMode
+	}{
+		{rel: "haproxy", perm: 0o750},
+		{rel: "revisions", perm: 0o750},
+		{rel: "certs", perm: 0o750},
+		{rel: "acme", perm: 0o750},
+		{rel: filepath.Join("acme", "webroot"), perm: 0o755},
+		{rel: "secrets", perm: 0o700},
+		{rel: "staging", perm: 0o750},
+		{rel: "geoip", perm: 0o750},
+	}
 	var errs []error
-	for _, name := range sub {
-		p := filepath.Join(stateDir, name)
+	for _, entry := range sub {
+		p := filepath.Join(stateDir, entry.rel)
 		if err := os.RemoveAll(p); err != nil {
 			errs = append(errs, fmt.Errorf("remove %s: %w", p, err))
 			continue
 		}
-		if err := os.MkdirAll(p, 0o750); err != nil {
+		if err := os.MkdirAll(p, entry.perm); err != nil {
 			errs = append(errs, fmt.Errorf("mkdir %s: %w", p, err))
+			continue
+		}
+		if runtime.GOOS != "windows" {
+			if err := os.Chmod(p, entry.perm); err != nil {
+				errs = append(errs, fmt.Errorf("chmod %s: %w", p, err))
+			}
 		}
 	}
 	return errors.Join(errs...)

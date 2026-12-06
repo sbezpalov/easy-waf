@@ -7,6 +7,7 @@ package hostd
 // writable PATH entry would otherwise become root RCE outside the opcode allowlist.
 const (
 	binSystemctl  = "/usr/bin/systemctl"
+	binSystemdRun = "/usr/bin/systemd-run"
 	binNetplan    = "/usr/sbin/netplan"
 	binAptGet     = "/usr/bin/apt-get"
 	binJournalctl = "/usr/bin/journalctl"

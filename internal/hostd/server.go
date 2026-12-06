@@ -208,6 +208,10 @@ func handleConnRole(ctx context.Context, c net.Conn, d *Dispatcher, role socketR
 	case "apt-upgrade-status", "apt-action-status":
 		_ = writeResponse(c, dispatchAptActionStatus())
 		return
+	default:
+		if deadline := syncRPCDeadline(req.Argv[0]); deadline > 0 {
+			_ = c.SetDeadline(time.Now().Add(deadline))
+		}
 	}
 	resp := d.Dispatch(ctx, req.Argv)
 	_ = writeResponse(c, resp)
@@ -216,6 +220,15 @@ func handleConnRole(ctx context.Context, c net.Conn, d *Dispatcher, role socketR
 func writeResponse(w io.Writer, resp Response) error {
 	enc := json.NewEncoder(w)
 	return enc.Encode(resp)
+}
+
+func syncRPCDeadline(op string) time.Duration {
+	switch op {
+	case "apt-update", "apt-upgrade", "apt-clean":
+		return aptStreamLifetime
+	default:
+		return 0
+	}
 }
 
 // ServeDefault starts the broker on DefaultSocket until SIGTERM (used by main).

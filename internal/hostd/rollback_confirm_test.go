@@ -154,9 +154,9 @@ func TestNetplanRevertReportsLiveFileRemovalFailure(t *testing.T) {
 
 func TestTimerFailureReportsBackupCleanupFailure(t *testing.T) {
 	m, _ := rollbackTestEnv(t)
-	m.failOn["systemd-run"] = true
+	m.failOn[binSystemdRun] = true
 	m.onRun = func(name string, _ []string) {
-		if name == "systemd-run" {
+		if name == binSystemdRun {
 			replaceBackupWithNonemptyDirectory(t, rollbackBackupPath("netplan", testToken))
 		}
 	}
@@ -280,7 +280,7 @@ func TestBeginConfirmedChangeArmsTimerAndRefusesReusedToken(t *testing.T) {
 	if _, err := beginConfirmedChange(ctx, m, "nft", testToken, nftRulesPath, nftRulesMode, 90); err != nil {
 		t.Fatal(err)
 	}
-	if indexOf(m.calls, "systemd-run") < 0 {
+	if indexOf(m.calls, binSystemdRun) < 0 {
 		t.Fatalf("revert timer not armed: %v", m.calls)
 	}
 	if _, err := beginConfirmedChange(ctx, m, "nft", testToken, nftRulesPath, nftRulesMode, 90); err == nil {
@@ -368,7 +368,7 @@ func TestPendingChangesAreIndependentBySubsystem(t *testing.T) {
 
 func TestBeginConfirmedChangeTimerFailureLeavesNothingPending(t *testing.T) {
 	m, _ := rollbackTestEnv(t)
-	m.failOn["systemd-run"] = true
+	m.failOn[binSystemdRun] = true
 	if _, err := beginConfirmedChange(context.Background(), m, "netplan", testToken, netplanPath, netplanMode, 90); err == nil {
 		t.Fatal("expected systemd-run failure")
 	}
@@ -590,5 +590,30 @@ func TestRevertPendingChangesAtStartup(t *testing.T) {
 	}
 	if indexOf(m.calls, binNetplan+" apply") < 0 {
 		t.Fatalf("netplan not re-applied: %v", m.calls)
+	}
+}
+
+func TestRevertNftEmptyBaselineSucceedsWhenLiveFileMissing(t *testing.T) {
+	m, _ := rollbackTestEnv(t)
+	backup := rollbackBackupPath("nft", testToken)
+	if err := stateWriteFile(backup, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// nftRulesPath does not exist: empty-baseline revert must not wedge waiting for it.
+	if err := RunRevert("nft", testToken); err != nil {
+		t.Fatalf("empty-baseline revert with missing live file failed: %v", err)
+	}
+	if len(m.nftSeen) != 0 {
+		t.Fatalf("unexpected nft invocation when live ruleset did not exist: %v", m.calls)
+	}
+	got, err := os.ReadFile(nftRulesPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != nftEmptyRuleset {
+		t.Fatalf("live ruleset = %q, want %q", string(got), nftEmptyRuleset)
+	}
+	if _, err := os.Stat(backup); !os.IsNotExist(err) {
+		t.Fatalf("pending backup remained after empty-baseline revert: %v", err)
 	}
 }

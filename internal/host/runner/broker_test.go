@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPrivileged_noSocket(t *testing.T) {
@@ -18,5 +19,18 @@ func TestPrivileged_noSocket(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unavailable") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestPrivilegedTimeout_UsesExtendedDeadlineForSyncAPT(t *testing.T) {
+	for _, op := range []string{"apt-update", "apt-upgrade", "apt-clean"} {
+		if got := privilegedTimeout(op); got != 35*time.Minute {
+			t.Fatalf("privilegedTimeout(%q) = %s, want 35m", op, got)
+		}
+	}
+	for _, op := range []string{"nft-list", "apt-simulate", "service-status"} {
+		if got := privilegedTimeout(op); got != 2*time.Minute {
+			t.Fatalf("privilegedTimeout(%q) = %s, want 2m", op, got)
+		}
 	}
 }

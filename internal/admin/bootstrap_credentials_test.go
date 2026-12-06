@@ -5,6 +5,9 @@ package admin
 
 import (
 	"io"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -62,5 +65,35 @@ func TestParseAndBuildPostgresURL_roundTrip(t *testing.T) {
 	}
 	if p2.User != "easywaf" {
 		t.Fatalf("%+v", p2)
+	}
+}
+
+func TestParseAndBuildPostgresURL_PreservesQueryParams(t *testing.T) {
+	raw := "postgres://easywaf:oldpass@127.0.0.1:5432/easywaf?sslmode=verify-full&connect_timeout=5&application_name=easy-waf"
+	parts, err := ParsePostgresURL(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := BuildPostgresURL(parts.User, "newpass", parts)
+	if !strings.Contains(out, "connect_timeout=5") || !strings.Contains(out, "application_name=easy-waf") || !strings.Contains(out, "sslmode=verify-full") {
+		t.Fatalf("lost query params in BuildPostgresURL: %s", out)
+	}
+}
+
+func TestWriteBootstrapReport_RejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	realFile := filepath.Join(dir, "real.txt")
+	if err := os.WriteFile(realFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.txt")
+	if err := os.Symlink(realFile, link); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink creation unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if err := WriteBootstrapReport(link, "secret"); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink rejection, got %v", err)
 	}
 }

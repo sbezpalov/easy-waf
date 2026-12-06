@@ -6,13 +6,63 @@ package admin
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
+	"unicode"
+
+	"github.com/easy-waf/easy-waf/internal/apply"
 )
+
+func validateEnvAssignment(key, value string) error {
+	if key == "" {
+		return fmt.Errorf("env key cannot be empty")
+	}
+	for _, r := range key {
+		if r == '=' || unicode.IsSpace(r) || r == '\r' || r == '\n' || r == 0 {
+			return fmt.Errorf("env key %q contains invalid characters", key)
+		}
+	}
+	if strings.ContainsAny(value, "\r\n\x00") {
+		return fmt.Errorf("env value for %q cannot contain newlines or NUL bytes", key)
+	}
+	return nil
+}
+
+func writeFileNoSymlinkAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	if dirInfo, err := os.Lstat(dir); err == nil && dirInfo.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing symlink parent directory %s", dir)
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink target %s", path)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing non-regular target %s", path)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return apply.WriteAtomic(path, data, perm)
+}
 
 // UpsertEnvKey sets or replaces KEY=value in a line-oriented env file (e.g. /etc/easy-waf/easy-waf.env).
 // Preserves comments and blank lines. Creates the file if missing.
 func UpsertEnvKey(path, key, value string) error {
+	if err := validateEnvAssignment(key, value); err != nil {
+		return err
+	}
 	var lines []string
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink target %s", path)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing non-regular target %s", path)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	b, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -41,7 +91,7 @@ func UpsertEnvKey(path, key, value string) error {
 	if out != "" && !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
-	return os.WriteFile(path, []byte(out), 0o600)
+	return writeFileNoSymlinkAtomic(path, []byte(out), 0o600)
 }
 
 // LookupEnvKey reads the last KEY=value entry from a line-oriented appliance
@@ -93,6 +143,16 @@ func ResolveDatabaseURL(envFile, override string) (string, error) {
 
 // RemoveEnvKey drops KEY=value lines (e.g. deprecated EASY_WAF_LISTEN after split HTTP/HTTPS).
 func RemoveEnvKey(path, key string) error {
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink target %s", path)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing non-regular target %s", path)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -118,5 +178,5 @@ func RemoveEnvKey(path, key string) error {
 	if out != "" && !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
-	return os.WriteFile(path, []byte(out), 0o600)
+	return writeFileNoSymlinkAtomic(path, []byte(out), 0o600)
 }

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"os/exec"
 	"strings"
 	"unicode"
@@ -41,6 +40,7 @@ type PostgresConnParts struct {
 	Port    string
 	DBName  string
 	SSLMode string
+	Query   url.Values
 }
 
 // ParsePostgresURL parses postgres:// or postgresql:// DSN (password may be empty).
@@ -84,6 +84,7 @@ func ParsePostgresURL(dsn string) (PostgresConnParts, error) {
 	if z.SSLMode == "" {
 		z.SSLMode = "disable"
 	}
+	z.Query = q
 	return z, nil
 }
 
@@ -109,6 +110,9 @@ func BuildPostgresURL(user, password string, parts PostgresConnParts) string {
 		Path:   "/" + parts.DBName,
 	}
 	q := url.Values{}
+	for k, vs := range parts.Query {
+		q[k] = append([]string(nil), vs...)
+	}
 	q.Set("sslmode", parts.SSLMode)
 	u.RawQuery = q.Encode()
 	return u.String()
@@ -152,5 +156,5 @@ func WriteBootstrapReport(path, content string) error {
 	if path == "" {
 		path = DefaultBootstrapReportPath
 	}
-	return os.WriteFile(path, []byte(content), 0o600)
+	return writeFileNoSymlinkAtomic(path, []byte(content), 0o600)
 }

@@ -39,6 +39,20 @@ func PrivilegedWithRollback(ctx context.Context, window time.Duration, args ...s
 	return fallback, nil
 }
 
+const (
+	defaultBrokerTimeout = 2 * time.Minute
+	aptBrokerTimeout     = 35 * time.Minute
+)
+
+func privilegedTimeout(op string) time.Duration {
+	switch op {
+	case "apt-update", "apt-upgrade", "apt-clean":
+		return aptBrokerTimeout
+	default:
+		return defaultBrokerTimeout
+	}
+}
+
 func privileged(ctx context.Context, args ...string) (brokerResponse, error) {
 	if len(args) == 0 {
 		return brokerResponse{}, fmt.Errorf("privileged: empty args")
@@ -46,7 +60,7 @@ func privileged(ctx context.Context, args ...string) (brokerResponse, error) {
 	if !BrokerAvailable() {
 		return brokerResponse{}, fmt.Errorf("privileged: host broker unavailable at %s (is easy-waf-hostd running?)", BrokerSocket())
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, privilegedTimeout(args[0]))
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", BrokerSocket())
 	if err != nil {

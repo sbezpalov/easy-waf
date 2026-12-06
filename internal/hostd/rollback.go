@@ -53,7 +53,7 @@ func scheduleRevert(ctx context.Context, r CommandRunner, kind, token string, ti
 	// Capture before arming: neither systemd-run latency nor the subsequent
 	// apply may extend the time the API advertises for confirmation.
 	deadline := time.Now().UTC().Add(time.Duration(timeoutSec) * time.Second)
-	_, stderr, code, err := runCmd(ctx, r, "systemd-run", "--collect",
+	_, stderr, code, err := runCmd(ctx, r, binSystemdRun, "--collect",
 		"--unit="+unit,
 		fmt.Sprintf("--on-active=%ds", timeoutSec),
 		hostdBin, "revert", kind, token)
@@ -234,12 +234,13 @@ func revertNft(token string) error {
 		// same meaning on later apply/revert cycles. Never globally flush:
 		// fail2ban, CrowdSec and Docker may own other tables.
 		current, err := os.ReadFile(nftRulesPath)
-		if err != nil {
+		if err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("read current managed ruleset: %w", err)
 		}
 		// Cleanup or guard reload may have failed after the previous attempt
-		// removed the tables and wrote the marker. Retry the remaining steps.
-		if string(current) != nftEmptyRuleset {
+		// removed the tables and wrote the marker, or the live file may never
+		// have been written if baseline removal raced/was absent. Retry remaining steps.
+		if len(current) > 0 && string(current) != nftEmptyRuleset {
 			script := nftDestroyScript(current)
 			if script == "" {
 				return fmt.Errorf("nft revert: managed ruleset declares no table to destroy (refusing global flush)")

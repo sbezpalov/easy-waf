@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -31,5 +32,42 @@ func TestWipeStateSubdirsReturnsErrorWhenFileBlocksMkdir(t *testing.T) {
 	}
 	if err := wipeStateSubdirs(stateFile); err == nil {
 		t.Fatal("expected error wiping subdirs under a regular file")
+	}
+}
+
+func TestWipeStateSubdirsPermissionsAndSkippedRootDirs(t *testing.T) {
+	state := t.TempDir()
+	staleFile := filepath.Join(state, "haproxy", "stale.cfg")
+	if err := os.MkdirAll(filepath.Dir(staleFile), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(staleFile, []byte("stale"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := wipeStateSubdirs(state); err != nil {
+		t.Fatalf("wipeStateSubdirs: %v", err)
+	}
+	if _, err := os.Stat(staleFile); !os.IsNotExist(err) {
+		t.Fatalf("stale file in haproxy survived wipe: %v", err)
+	}
+	for _, absent := range []string{"rollback", "apt"} {
+		if _, err := os.Stat(filepath.Join(state, absent)); !os.IsNotExist(err) {
+			t.Fatalf("%s must not be created by wipeStateSubdirs", absent)
+		}
+	}
+	wantPerms := map[string]os.FileMode{
+		"secrets":                         0o700,
+		filepath.Join("acme", "webroot"):  0o755,
+		"haproxy":                         0o750,
+		"geoip":                           0o750,
+	}
+	for rel, want := range wantPerms {
+		st, err := os.Stat(filepath.Join(state, rel))
+		if err != nil {
+			t.Fatalf("stat %s: %v", rel, err)
+		}
+		if runtime.GOOS != "windows" && st.Mode().Perm() != want {
+			t.Fatalf("%s mode = %o, want %o", rel, st.Mode().Perm(), want)
+		}
 	}
 }

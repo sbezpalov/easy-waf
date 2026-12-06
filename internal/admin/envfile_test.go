@@ -6,6 +6,7 @@ package admin
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -49,5 +50,55 @@ func TestResolveDatabaseURL(t *testing.T) {
 				t.Fatal("resolved a different database URL than expected")
 			}
 		})
+	}
+}
+
+func TestUpsertAndRemoveEnvKeyRejectsInjectionAndSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, "easy-waf.env")
+	if err := os.WriteFile(envPath, []byte("# comment\nKEEP=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []struct{ k, v string }{
+		{"", "v"},
+		{"BAD=KEY", "v"},
+		{"BAD KEY", "v"},
+		{"BAD\nKEY", "v"},
+		{"GOOD_KEY", "bad\nINJECT=1"},
+		{"GOOD_KEY", "bad\rvalue"},
+	} {
+		if err := UpsertEnvKey(envPath, bad.k, bad.v); err == nil {
+			t.Fatalf("expected injection rejection for (%q, %q)", bad.k, bad.v)
+		}
+	}
+	if err := UpsertEnvKey(envPath, "KEEP", "2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertEnvKey(envPath, "ADDED", "val"); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveEnvKey(envPath, "KEEP"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# comment\n\nADDED=val\n" {
+		t.Fatalf("unexpected env content: %q", string(got))
+	}
+
+	link := filepath.Join(dir, "link.env")
+	if err := os.Symlink(envPath, link); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink creation unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if err := UpsertEnvKey(link, "ADDED", "x"); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink rejection on UpsertEnvKey, got %v", err)
+	}
+	if err := RemoveEnvKey(link, "ADDED"); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink rejection on RemoveEnvKey, got %v", err)
 	}
 }
