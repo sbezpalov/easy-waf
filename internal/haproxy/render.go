@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -80,13 +81,14 @@ func appServers(app config.Application) []ServerRender {
 
 // RenderInput is passed to the HAProxy template.
 type RenderInput struct {
-	Settings         config.GlobalSettings
-	Applications     []config.Application
-	BackendApps      []AppRender `json:"-"` // every enabled app (backend definitions)
-	HTTPSApps        []AppRender `json:"-"` // fe_https: TLS edge (https_only, redirect_to_https, http_and_https)
-	HTTPApps         []AppRender `json:"-"` // fe_http: plain routing (http_only, http_and_https)
-	RedirectApps     []AppRender `json:"-"` // fe_http: per-host redirect to HTTPS
-	HasHTTPSFrontend bool        `json:"-"` // false when no :443 TLS vhosts (crt-list may still list unused PEMs)
+	Settings            config.GlobalSettings
+	Applications        []config.Application
+	BackendApps         []AppRender `json:"-"` // every enabled app (backend definitions)
+	HTTPSApps           []AppRender `json:"-"` // fe_https: TLS edge (https_only, redirect_to_https, http_and_https)
+	HTTPApps            []AppRender `json:"-"` // fe_http: plain routing (http_only, http_and_https)
+	RedirectApps        []AppRender `json:"-"` // fe_http: per-host redirect to HTTPS
+	HasHTTPSFrontend    bool        `json:"-"` // false when no :443 TLS vhosts (crt-list may still list unused PEMs)
+	UseURINormalization bool        `json:"-"` // a rendered frontend uses normalize-uri
 	// HTTPClientTimeout and HTTPSClientTimeout are the longest timeout client
 	// any app on that frontend asked for. HAProxy 2.8 cannot change it per
 	// request, so the frontend uses one value. Zero keeps the 50s default.
@@ -340,6 +342,9 @@ func Render(in RenderInput) (Rendered, error) {
 
 	crtLines := buildCRTList(in)
 	in.HasHTTPSFrontend = len(httpsApps) > 0 && len(crtLines) > 0
+	normalizesURI := func(app AppRender) bool { return app.Application.Security.NormalizeURI }
+	in.UseURINormalization = slices.ContainsFunc(httpApps, normalizesURI) ||
+		(in.HasHTTPSFrontend && slices.ContainsFunc(httpsApps, normalizesURI))
 	in.HTTPSChainSocket = ""
 	if len(in.TLSPassthrough) > 0 && in.HasHTTPSFrontend {
 		in.HTTPSChainSocket = httpsChainSocketPath(in.Settings.HAProxyStatsSocketPath)
@@ -518,6 +523,10 @@ const haproxyTemplate = `{{/* Easy Home WAF — generated; do not edit by hand *
 global
 	log stdout {{if .PolicyCaptureSlots}}len 2048 {{end}}format raw local0
 	maxconn 50000
+{{- if .UseURINormalization}}
+	# HAProxy 2.8 and 3.4 require this for normalize-uri.
+	expose-experimental-directives
+{{- end}}
 {{- if and .Settings.HTTP3 .HasHTTPSFrontend}}
 	# Ubuntu builds HAProxy QUIC on the OpenSSL compatibility layer, which needs this (no 0-RTT).
 	limited-quic
@@ -939,7 +948,7 @@ backend {{backendName $a.Application.PublicHost}}
 {{- end}}
 {{- end}}
 	http-request normalize-uri path-strip-dotdot if {{$normHost}}{{$acme}}
-{{- end}}
+{{end}}
 {{- define "appSecurity"}}
 {{- $root := .Root -}}
 {{- $a := .App -}}

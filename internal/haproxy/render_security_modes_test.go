@@ -133,14 +133,15 @@ func TestRenderMonitorOnlyAndNormalizeURI(t *testing.T) {
 
 	// URI normalization directives and url_dec ACLs appear when normalize_uri is true.
 	for _, norm := range []string{
+		"\n\texpose-experimental-directives\n",
 		"http-request normalize-uri percent-decode-unreserved if http_app_app-mon_host !acme",
 		"http-request normalize-uri path-merge-slashes if http_app_app-mon_host !acme",
 		"http-request normalize-uri path-strip-dot if http_app_app-mon_host !acme",
-		"http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme",
+		"http-request normalize-uri path-strip-dotdot if http_app_app-mon_host !acme\n",
 		"http-request normalize-uri percent-decode-unreserved if app_app-mon_norm_host",
 		"http-request normalize-uri path-merge-slashes if app_app-mon_norm_host",
 		"http-request normalize-uri path-strip-dot if app_app-mon_norm_host",
-		"http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host",
+		"http-request normalize-uri path-strip-dotdot if app_app-mon_norm_host\n",
 		"acl app_app-mon_sqli query,url_dec(1) -m reg -i",
 		"acl app_app-mon_sqli_path path,url_dec -m reg -i",
 		"acl app_app-mon_xss query,url_dec(1) -m reg -i",

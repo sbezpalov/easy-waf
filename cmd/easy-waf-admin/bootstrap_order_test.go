@@ -56,10 +56,10 @@ func TestWipeStateSubdirsPermissionsAndSkippedRootDirs(t *testing.T) {
 		}
 	}
 	wantPerms := map[string]os.FileMode{
-		"secrets":                         0o700,
-		filepath.Join("acme", "webroot"):  0o755,
-		"haproxy":                         0o750,
-		"geoip":                           0o750,
+		"secrets":                        0o700,
+		filepath.Join("acme", "webroot"): 0o755,
+		"haproxy":                        0o750,
+		"geoip":                          0o750,
 	}
 	for rel, want := range wantPerms {
 		st, err := os.Stat(filepath.Join(state, rel))
