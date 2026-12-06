@@ -72,5 +72,9 @@ func backendTLSOptions(app config.Application, host string) string {
 	if verifyHost == "" {
 		verifyHost = strings.Trim(host, "[]")
 	}
-	return fmt.Sprintf(" ssl verify required ca-file %s sni str(%s) verifyhost %s%s", ca, verifyHost, verifyHost, h2)
+	if backendHostIsLiteralIP(verifyHost) {
+		// RFC 6066 §3 forbids IP literals in SNI; verifyhost still validates the certificate SAN/CN.
+		return fmt.Sprintf(" ssl verify required ca-file %s verifyhost %s%s", ca, verifyHost, h2)
+	}
+	return fmt.Sprintf(" ssl verify required ca-file %s sni str(%s) check-sni %s verifyhost %s%s", ca, verifyHost, verifyHost, verifyHost, h2)
 }

@@ -69,7 +69,10 @@ func ParseLine(msg string) (Event, bool) {
 	if !(strings.HasPrefix(term, "PR") || (strings.HasPrefix(term, "LR") && ev.Status >= 400 && ev.Status < 500)) {
 		return Event{}, false
 	}
-	if ev.Rule == "" {
+	// A monitor:* capture comes from a non-blocking heuristic earlier in the
+	// frontend; when a later rule (e.g. ForwardAuth or rate limit) denies
+	// without overwriting slot 1, fall back to status/backend inference.
+	if ev.Rule == "" || strings.HasPrefix(ev.Rule, "monitor:") {
 		ev.Rule = fallbackRule(ev)
 	}
 	return ev, true

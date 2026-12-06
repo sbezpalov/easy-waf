@@ -51,3 +51,34 @@ func TestHTTPSChainSocketPathUsesTargetSeparators(t *testing.T) {
 		t.Fatalf("httpsChainSocketPath() = %q, want %q", got, want)
 	}
 }
+
+func TestTLSPassthroughOrderingAndHTTP3Guard(t *testing.T) {
+	st := config.DefaultSettings("/var/lib/easy-waf")
+	st.HTTP3 = true
+	st.TLSPassthrough = []config.TLSPassthrough{
+		{ServerName: "*.example.com", BackendHost: "10.0.0.5", BackendPort: 443, Enabled: true},
+		{ServerName: "*.sub.example.com", BackendHost: "10.0.0.6", BackendPort: 443, Enabled: true},
+		{ServerName: "vpn.example.com", BackendHost: "10.0.0.7", BackendPort: 443, Enabled: true},
+	}
+	r, err := Render(RenderInput{
+		Settings:    st,
+		CRTListPath: "/tmp/crt-list.txt",
+		Applications: []config.Application{
+			{ID: "web", Name: "Web", PublicHost: "other.org", BackendHost: "10.0.0.8", BackendPort: 80, Profile: "balanced", ListenMode: "https_only", CertificateID: "c1", Enabled: true},
+		},
+		Certificates: map[string]config.Certificate{"c1": {ID: "c1", BundlePath: "/tmp/c1.pem"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := r.HAProxyConfig
+	exactIdx := strings.Index(cfg, "use_backend pt_vpn_example_com ")
+	subWildIdx := strings.Index(cfg, "use_backend ptw_sub_example_com ")
+	broadWildIdx := strings.Index(cfg, "use_backend ptw_example_com ")
+	if exactIdx < 0 || subWildIdx < 0 || broadWildIdx < 0 || !(exactIdx < subWildIdx && subWildIdx < broadWildIdx) {
+		t.Fatalf("expected exact < *.sub < *.example order, got %d %d %d\n%s", exactIdx, subWildIdx, broadWildIdx, cfg)
+	}
+	if strings.Contains(cfg, "quic4@:443") || strings.Contains(cfg, "Alt-Svc") {
+		t.Fatalf("HTTP/3 QUIC bind/Alt-Svc must be suppressed when HTTPSChainSocket handles :443:\n%s", cfg)
+	}
+}

@@ -186,4 +186,13 @@ func TestParseMonitorLineAndJournal(t *testing.T) {
 	if events[0].Rule != "monitor:sqli" || events[1].Rule != "monitor:crowdsec" {
 		t.Fatalf("unexpected journal monitor rules: %+v", events)
 	}
+
+	// If a blocking backend rule (e.g. ForwardAuth 401 or rate limit 429) refuses
+	// after a frontend monitor capture without overwriting slot 1, ParseLine must
+	// not misattribute the refusal to monitor:sqli.
+	lineMonitorThen429 := `172.17.0.1:49598 [11/Nov/2026:19:47:42.000] fe_https~ bk_app_example/<NOSRV> 0/-1/-1/-1/0 429 192 - - PR-- 1/1/0/0/0 0/0 {app.example|monitor:sqli} "GET /rl HTTP/1.1"`
+	ev, ok = ParseLine(lineMonitorThen429)
+	if !ok || ev.Rule != "rate_limit" {
+		t.Fatalf("ParseLine leaked monitor rule on backend deny: ok=%t ev=%+v", ok, ev)
+	}
 }

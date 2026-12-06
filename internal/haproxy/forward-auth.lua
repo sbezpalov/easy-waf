@@ -9,6 +9,24 @@
 local forwarded = { "cookie", "authorization", "proxy-authorization", "user-agent", "accept" }
 local identity = { "remote-user", "remote-groups", "remote-email", "remote-name" }
 
+local function joined(headers, name, sep)
+  local v = headers and headers[name]
+  if type(v) ~= "table" then
+    return v
+  end
+  local parts = {}
+  if v[0] ~= nil then
+    parts[#parts + 1] = v[0]
+  end
+  for _, item in ipairs(v) do
+    parts[#parts + 1] = item
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return table.concat(parts, sep)
+end
+
 local function first(headers, name)
   local v = headers and headers[name]
   if type(v) ~= "table" then
@@ -22,7 +40,8 @@ core.register_action("easywaf_auth", { "http-req" }, function(txn, url)
   local hdrs = txn.http:req_get_headers()
   local req = {}
   for _, h in ipairs(forwarded) do
-    local v = first(hdrs, h)
+    local sep = (h == "cookie") and "; " or ", "
+    local v = joined(hdrs, h, sep)
     if v then
       req[h] = { v }
     end
@@ -46,7 +65,7 @@ core.register_action("easywaf_auth", { "http-req" }, function(txn, url)
   if res.status >= 200 and res.status < 300 then
     txn:set_var("txn.auth_ok", true)
     for _, h in ipairs(identity) do
-      local v = first(res.headers, h)
+      local v = joined(res.headers, h, ", ")
       if v then
         txn:set_var("txn.auth_" .. (h:gsub("-", "_")), v)
       end

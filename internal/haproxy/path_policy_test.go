@@ -37,7 +37,7 @@ func TestRenderHAMCPPreset(t *testing.T) {
 	for _, needle := range []string{
 		"deny deny_status 404",
 		"path -m str /api/mcp /mcp_server/sse /auth /.well-known/oauth-authorization-server",
-		`req.hdr(Authorization) -m beg "Bearer "`,
+		`req.fhdr(Authorization) -m beg -- "Bearer "`,
 		"deny deny_status 401",
 		"timeout client 3600s",
 		"timeout http-request 10s",

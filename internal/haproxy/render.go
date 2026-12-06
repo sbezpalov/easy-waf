@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/template"
 	"time"
@@ -278,6 +279,19 @@ func Render(in RenderInput) (Rendered, error) {
 		in.NeedsDNSResolver = in.NeedsDNSResolver || pr.UsesDNS
 		in.TLSPassthrough = append(in.TLSPassthrough, pr)
 	}
+	// Exact hostnames must match before *.domain wildcards, and more-specific
+	// wildcards before broader ones regardless of settings slice order.
+	sort.SliceStable(in.TLSPassthrough, func(i, j int) bool {
+		a, b := in.TLSPassthrough[i].ServerName, in.TLSPassthrough[j].ServerName
+		aWild, bWild := strings.HasPrefix(a, "*."), strings.HasPrefix(b, "*.")
+		if aWild != bWild {
+			return !aWild
+		}
+		if aWild && len(a) != len(b) {
+			return len(a) > len(b)
+		}
+		return false
+	})
 	for _, a := range apps {
 		if a.BackendUsesDNS {
 			in.NeedsDNSResolver = true
@@ -647,7 +661,7 @@ frontend fe_https
 	bind :::443 v6only ssl crt-list {{.CRTListPath}} alpn h2,http/1.1
 {{- end}}
 {{- end}}
-{{- if .Settings.HTTP3}}
+{{- if and .Settings.HTTP3 (not .HTTPSChainSocket)}}
 	bind quic4@:443 ssl crt-list {{.CRTListPath}} alpn h3
 {{- if .Settings.ListenIPv6}}
 	bind quic6@:::443 v6only ssl crt-list {{.CRTListPath}} alpn h3
@@ -677,11 +691,12 @@ frontend fe_https
 	http-request set-header X-Forwarded-Proto https
 {{- if .HSTSExemptHosts}}
 	acl hsts_exempt hdr(host) -i {{.HSTSExemptHosts}}
-	http-response set-header Strict-Transport-Security "max-age=15552000{{if .Settings.HSTSIncludeSubdomains}}; includeSubDomains{{end}}" if { ssl_fc } !hsts_exempt
+	http-request set-var(txn.hsts_exempt) int(1) if hsts_exempt
+	http-response set-header Strict-Transport-Security "max-age=15552000{{if .Settings.HSTSIncludeSubdomains}}; includeSubDomains{{end}}" if { ssl_fc } !{ var(txn.hsts_exempt) -m found }
 {{- else}}
 	http-response set-header Strict-Transport-Security "max-age=15552000{{if .Settings.HSTSIncludeSubdomains}}; includeSubDomains{{end}}" if { ssl_fc }
 {{- end}}
-{{- if .Settings.HTTP3}}
+{{- if and .Settings.HTTP3 (not .HTTPSChainSocket)}}
 	http-response set-header Alt-Svc "h3=\":443\"; ma=86400"
 {{- end}}
 {{range $a := .HTTPSApps}}{{if $a.Application.Security.NormalizeURI}}{{template "appNormalizeURI" (appSec $ $a (printf "app_%s_norm_host" $a.ACLTag) false)}}{{end}}{{end}}	# Universal blocks (all vhosts)
@@ -828,6 +843,7 @@ backend {{backendName $a.Application.PublicHost}}
 	http-request del-header Remote-Name
 	http-request lua.easywaf_auth "{{$a.Application.ForwardAuthURL}}"{{if $a.ForwardAuthBypassSrc}} if !{ src {{$a.ForwardAuthBypassSrc}} }{{end}}
 	http-request redirect location %[var(txn.auth_location)] code 302 if !{ var(txn.auth_ok) -m bool } { var(txn.auth_location) -m found }{{if $a.ForwardAuthBypassSrc}} !{ src {{$a.ForwardAuthBypassSrc}} }{{end}}
+	http-request capture str(forward_auth) id 1 if !{ var(txn.auth_ok) -m bool }{{if $a.ForwardAuthBypassSrc}} !{ src {{$a.ForwardAuthBypassSrc}} }{{end}}
 	http-request deny deny_status 401 if !{ var(txn.auth_ok) -m bool }{{if $a.ForwardAuthBypassSrc}} !{ src {{$a.ForwardAuthBypassSrc}} }{{end}}
 	http-request set-header Remote-User %[var(txn.auth_remote_user)] if { var(txn.auth_remote_user) -m found }
 	http-request set-header Remote-Groups %[var(txn.auth_remote_groups)] if { var(txn.auth_remote_groups) -m found }
@@ -839,6 +855,7 @@ backend {{backendName $a.Application.PublicHost}}
 	acl {{$p.Name}} path_beg {{$p.Dir}}{{end}}{{range $t := $a.Exposure.Timeouts}}
 	http-request set-timeout server {{$t.Server}}s if {{$t.PathName}}{{end}}{{range $r := $a.Exposure.Rates}}
 	http-request track-sc1 src table {{$r.Stick}} if {{$r.PathName}}{{if $r.Unless}} {{$r.Unless}}{{end}}
+	http-request capture str(rate_limit) id 1 if {{$r.PathName}}{{if $r.Unless}} {{$r.Unless}}{{end}} { sc1_http_req_rate({{$r.Stick}}) gt {{$r.Limit}} }
 	http-request deny deny_status 429 if {{$r.PathName}}{{if $r.Unless}} {{$r.Unless}}{{end}} { sc1_http_req_rate({{$r.Stick}}) gt {{$r.Limit}} }{{end}}{{range $h := $a.Exposure.Strip}}
 	# Removed before the backend sees the request. Not captured in httplog.
 	http-request del-header {{$h}}{{end}}
@@ -941,9 +958,9 @@ backend {{backendName $a.Application.PublicHost}}
 	acl {{$p.Name}} path -m str {{$p.Exact}}
 	acl {{$p.Name}} path_beg {{$p.Dir}}
 {{end}}{{range $h := $a.Exposure.Headers}}
-{{if eq $h.Mode "found"}}	acl {{$h.CheckName}} req.hdr({{$h.Header}}) -m found
-{{else if eq $h.Mode "prefix"}}	acl {{$h.CheckName}} req.hdr({{$h.Header}}) -m beg "{{$h.Prefix}}"
-{{else if eq $h.Mode "file"}}	acl {{$h.CheckName}} req.hdr({{$h.Header}}) -m str -f {{$h.File}}
+{{if eq $h.Mode "found"}}	acl {{$h.CheckName}} req.fhdr({{$h.Header}}) -m found
+{{else if eq $h.Mode "prefix"}}	acl {{$h.CheckName}} req.fhdr({{$h.Header}}) -m beg -- "{{$h.Prefix}}"
+{{else if eq $h.Mode "file"}}	acl {{$h.CheckName}} req.fhdr({{$h.Header}}) -m str -f {{$h.File}}
 {{end}}	# httplog stays on the request line; this header is not captured.
 	http-request capture str(path_header) id 1 if {{$host}} {{$h.PathName}} !{{$h.CheckName}}{{$acme}}
 	http-request deny deny_status 401 if {{$host}} {{$h.PathName}} !{{$h.CheckName}}{{$acme}}
@@ -971,7 +988,8 @@ backend {{backendName $a.Application.PublicHost}}
 {{- end}}
 {{- end}}
 {{- if and $root.Settings.BlockEmptyUA $a.Application.Security.BotProtectionEnabled}}
-	acl app_{{$a.ACLTag}}_empty_ua req.hdr(User-Agent) -m len 0
+	acl app_{{$a.ACLTag}}_empty_ua req.hdr_cnt(User-Agent) eq 0
+	acl app_{{$a.ACLTag}}_empty_ua req.fhdr(User-Agent) -m len 0
 	http-request capture str({{$mon}}empty_ua) id 1 if {{$host}} app_{{$a.ACLTag}}_empty_ua{{$acme}}
 {{- if not $a.Application.Security.MonitorOnly}}
 	http-request deny deny_status 403 if {{$host}} app_{{$a.ACLTag}}_empty_ua{{$acme}}

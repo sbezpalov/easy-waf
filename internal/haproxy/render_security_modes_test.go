@@ -328,3 +328,56 @@ func TestRenderModernEdgePrimitives(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderEdgeSecurityHardening(t *testing.T) {
+	sec := config.DefaultApplicationSecurity()
+	gs := config.DefaultSettings("/var/lib/easy-waf")
+	gs.BlockEmptyUA = true
+	res, err := Render(RenderInput{
+		Settings: gs,
+		Applications: []config.Application{
+			{
+				ID:             "dual",
+				Name:           "Dual",
+				PublicHost:     "dual.example.com",
+				BackendHost:    "10.0.0.5",
+				BackendPort:    8080,
+				ForwardAuthURL: "http://127.0.0.1:9091/api/verify",
+				Profile:        "balanced",
+				ListenMode:     "http_and_https",
+				CertificateID:  "cert-1",
+				Enabled:        true,
+				Security:       sec,
+				PathPolicy: &config.PathPolicy{
+					Rules: []config.PathRule{{
+						PathPrefix:         "/api",
+						RequireHeader:      "X-Token",
+						RequireValuePrefix: "-flag-prefix",
+						RatePer10s:         50,
+					}},
+				},
+			},
+		},
+		Certificates: map[string]config.Certificate{
+			"cert-1": {ID: "cert-1", PrimaryDomain: "dual.example.com", BundlePath: "/var/lib/easy-waf/certs/dual.pem"},
+		},
+		CRTListPath: "/var/lib/easy-waf/haproxy/crt-list.txt",
+	})
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	cfg := res.HAProxyConfig
+	for _, want := range []string{
+		"http-request set-var(txn.hsts_exempt) int(1) if hsts_exempt",
+		"!{ var(txn.hsts_exempt) -m found }",
+		"acl app_dual_empty_ua req.hdr_cnt(User-Agent) eq 0",
+		"acl app_dual_empty_ua req.fhdr(User-Agent) -m len 0",
+		`req.fhdr(X-Token) -m beg -- "-flag-prefix"`,
+		"http-request capture str(forward_auth) id 1 if !{ var(txn.auth_ok) -m bool }",
+		"http-request capture str(rate_limit) id 1 if",
+	} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("expected hardened directive %q in config", want)
+		}
+	}
+}

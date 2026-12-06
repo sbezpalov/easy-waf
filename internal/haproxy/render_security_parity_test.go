@@ -85,6 +85,9 @@ func TestBackendTLSRenderModes(t *testing.T) {
 		if !strings.Contains(r.HAProxyConfig, "verifyhost 10.0.9.9") {
 			t.Fatal("expected verifyhost on backend IP")
 		}
+		if strings.Contains(r.HAProxyConfig, "sni str(10.0.9.9)") {
+			t.Fatal("RFC 6066 forbids IP literals in SNI")
+		}
 	})
 	t.Run("custom CA", func(t *testing.T) {
 		in := goldenListenModeFullSec("https_only", "customca.example.local", "testdata/golden/certs/bundle-a.pem", true)
@@ -97,8 +100,8 @@ func TestBackendTLSRenderModes(t *testing.T) {
 		if !strings.Contains(r.HAProxyConfig, "ca-file /etc/easy-waf/ca/lab.pem") {
 			t.Fatal("custom CA")
 		}
-		if !strings.Contains(r.HAProxyConfig, "sni str(backend.lab.internal) verifyhost backend.lab.internal") {
-			t.Fatal("SNI/verifyhost override")
+		if !strings.Contains(r.HAProxyConfig, "sni str(backend.lab.internal) check-sni backend.lab.internal verifyhost backend.lab.internal") {
+			t.Fatal("SNI/check-sni/verifyhost override")
 		}
 	})
 	t.Run("insecure override", func(t *testing.T) {
