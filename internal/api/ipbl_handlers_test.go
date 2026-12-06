@@ -146,9 +146,10 @@ func TestIPBLSourceTokenLifecycle(t *testing.T) {
 		s.upsertIPBLSource(rec, httptest.NewRequest(http.MethodPost, "/api/v1/ipbl/sources", strings.NewReader(body)))
 		return rec.Code, rec.Body.String()
 	}
+	const feedURL = "https://203.0.113.10/feeds/ip"
 	name := fmt.Sprintf("tok%d", time.Now().UnixNano())
 
-	code, resp := post(fmt.Sprintf(`{"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"first-token","drop_private":true}`, name))
+	code, resp := post(fmt.Sprintf(`{"name":%q,"url":%q,"auth_token":"first-token","drop_private":true}`, name, feedURL))
 	if code != http.StatusOK {
 		t.Fatalf("create: %d %s", code, resp)
 	}
@@ -170,7 +171,7 @@ func TestIPBLSourceTokenLifecycle(t *testing.T) {
 	}
 
 	// Omitted field keeps the stored token; drop_private edits apply.
-	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","drop_private":false}`, created.ID, name))
+	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":%q,"drop_private":false}`, created.ID, name, feedURL))
 	if code != http.StatusOK || strings.Contains(resp, `"auth_token_set":false`) || strings.Contains(resp, `"drop_private":true`) {
 		t.Fatalf("keep: %d %s", code, resp)
 	}
@@ -179,7 +180,7 @@ func TestIPBLSourceTokenLifecycle(t *testing.T) {
 	}
 
 	// A new value replaces it.
-	if code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"second-token"}`, created.ID, name)); code != http.StatusOK {
+	if code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":%q,"auth_token":"second-token"}`, created.ID, name, feedURL)); code != http.StatusOK {
 		t.Fatalf("replace: %d %s", code, resp)
 	}
 	if stored().AuthToken != "second-token" {
@@ -187,7 +188,7 @@ func TestIPBLSourceTokenLifecycle(t *testing.T) {
 	}
 
 	// Explicit empty clears it.
-	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":"https://hub.example/feeds/ip","auth_token":""}`, created.ID, name))
+	code, resp = post(fmt.Sprintf(`{"id":%q,"name":%q,"url":%q,"auth_token":""}`, created.ID, name, feedURL))
 	if code != http.StatusOK || !strings.Contains(resp, `"auth_token_set":false`) {
 		t.Fatalf("clear: %d %s", code, resp)
 	}
@@ -196,8 +197,8 @@ func TestIPBLSourceTokenLifecycle(t *testing.T) {
 	}
 
 	// A token that cannot travel in a header is rejected.
-	if code, _ = post(fmt.Sprintf(`{"name":%q,"url":"https://hub.example/feeds/ip","auth_token":"bad token"}`, name)); code != http.StatusBadRequest {
-		t.Fatalf("invalid token accepted: %d", code)
+	if code, resp = post(fmt.Sprintf(`{"name":%q,"url":%q,"auth_token":"bad token"}`, name, feedURL)); code != http.StatusBadRequest || !strings.Contains(resp, "auth_token") {
+		t.Fatalf("invalid token accepted: %d %s", code, resp)
 	}
 
 	// The list endpoint reports state without the secret.
