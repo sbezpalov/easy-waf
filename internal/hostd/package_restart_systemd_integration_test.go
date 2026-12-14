@@ -75,8 +75,12 @@ func TestAPTWorkerPeerProbe(t *testing.T) {
 	if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.NewEncoder(conn).Encode(Request{Argv: []string{"apt-action-status"}}); err != nil {
-		t.Fatal(err)
+	// The worker rejects this UID before reading a request. Writing after
+	// it closes races with the denial and can return EPIPE.
+	if target == "broker" {
+		if err := json.NewEncoder(conn).Encode(Request{Argv: []string{"apt-action-status"}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var response Response
 	if err := json.NewDecoder(conn).Decode(&response); err != nil {
