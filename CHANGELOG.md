@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Update Go to 1.27.5 and golang.org/x/net to v0.64.0 to address excessive CPU use during IDNA conversion (GO-2026-7051). Source builds now require Go 1.27.5 or newer.
+
 ## [1.6.1] - Unreleased
 
 ### Upgrade notes

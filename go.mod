@@ -1,6 +1,6 @@
 module github.com/easy-waf/easy-waf
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/go-acme/lego/v4 v4.35.2

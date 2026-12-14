@@ -34,27 +34,25 @@ easy_waf_pkg_installed() {
   esac
 }
 
-# Minimum Go major.minor (e.g. 1 22) for this repo (see go.mod).
+# Minimum Go major.minor.patch for this repo (see go.mod).
 easy_waf_go_version_meets() {
   local want_maj="$1"
-  local want_min="$2"
+  local want_min="$2" want_patch="${3:-0}"
   command -v go &>/dev/null || return 1
-  local raw gv maj min rest
-  raw="$(go env GOVERSION 2>/dev/null || true)"
-  [[ -n "$raw" ]] || raw="$(go version 2>/dev/null | awk '{print $3}')"
+  local raw gv maj min patch
+  raw="$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null || true)"
+  [[ -n "$raw" ]] || raw="$(GOTOOLCHAIN=local go version 2>/dev/null | awk '{print $3}')"
   gv="${raw#go}"
   gv="${gv%%-*}"
-  maj="${gv%%.*}"
-  rest="${gv#*.}"
-  min="${rest%%.*}"
-  [[ "$maj" =~ ^[0-9]+$ ]] && [[ "$min" =~ ^[0-9]+$ ]] || return 1
+  [[ "$gv" =~ ^([0-9]+)[.]([0-9]+)([.]([0-9]+))?$ ]] || return 1
+  maj="${BASH_REMATCH[1]}"
+  min="${BASH_REMATCH[2]}"
+  patch="${BASH_REMATCH[4]:-0}"
   if [[ "$maj" -gt "$want_maj" ]]; then
     return 0
   fi
-  if [[ "$maj" -eq "$want_maj" ]] && [[ "$min" -ge "$want_min" ]]; then
-    return 0
-  fi
-  return 1
+  [[ "$maj" -eq "$want_maj" ]] || return 1
+  (( min > want_min || (min == want_min && patch >= want_patch) ))
 }
 
 # Idempotent apt-get update for this shell (install.sh runs once).
@@ -75,7 +73,7 @@ easy_waf_apt_get_update() {
 # Install upstream Go toolchain to /usr/local/go when distro packages are too old.
 easy_waf_bootstrap_go_toolchain() {
   # A different version needs its checksum too: EASY_WAF_BOOTSTRAP_GO_SHA256 (go.dev/dl).
-  local ver="${EASY_WAF_BOOTSTRAP_GO_VERSION:-1.27.4}"
+  local ver="${EASY_WAF_BOOTSTRAP_GO_VERSION:-1.27.5}"
   local arch raw_arch sha256 tarball
   raw_arch="$(uname -m)"
   case "$raw_arch" in
@@ -92,10 +90,10 @@ easy_waf_bootstrap_go_toolchain() {
     return 1
   }
   sha256="${EASY_WAF_BOOTSTRAP_GO_SHA256:-}"
-  if [[ -z "$sha256" && "$ver" == "1.27.4" ]]; then
+  if [[ -z "$sha256" && "$ver" == "1.27.5" ]]; then
     case "$arch" in
-      amd64) sha256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 ;;
-      arm64) sha256=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92 ;;
+      amd64) sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;;
+      arm64) sha256=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;;
     esac
   fi
   if [[ -z "$sha256" ]]; then
