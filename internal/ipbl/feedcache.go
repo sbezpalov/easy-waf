@@ -44,6 +44,7 @@ const (
 	feedCacheURL         = "# url: "
 	feedCacheFetched     = "# fetched: "
 	feedCacheDropPrivate = "# drop_private: "
+	feedCacheCount       = "# entries: "
 )
 
 // FeedCacheDir holds one last-known-good file per external source.
@@ -84,10 +85,20 @@ func feedFromCacheOnly(src config.IPBLExternalSource, cacheDir string, now time.
 // ago. cacheDir == "" disables the fallback.
 func refreshFeed(ctx context.Context, src config.IPBLExternalSource, fetch func(context.Context, config.IPBLExternalSource) ([]string, error), cacheDir string, now time.Time) feedOutcome {
 	raw, err := fetch(ctx, src)
+	var attribution string
+	if err == nil && isDrop(src.URL) {
+		raw, attribution, err = parseDrop(raw, src.URL == config.DropV4URL)
+	}
+	var lines []string
 	if err == nil {
-		lines := NormalizeFeedLines(raw, src.DropPrivate)
+		lines = NormalizeFeedLines(raw, src.DropPrivate)
+		if len(lines) == 0 && (isDrop(src.URL) || src.URL == config.TIFURL) {
+			err = errors.New("preset feed contains no usable addresses")
+		}
+	}
+	if err == nil {
 		if cacheDir != "" {
-			if werr := writeFeedCache(cacheDir, src, lines, now); werr != nil {
+			if werr := writeFeedCache(cacheDir, src, lines, now, attribution); werr != nil {
 				// The fresh list is still used; only the fallback is degraded.
 				return feedOutcome{lines: lines, lastError: "fetched, but saving the last-good copy failed: " + werr.Error()}
 			}
@@ -122,7 +133,7 @@ func feedCachePath(cacheDir string, src config.IPBLExternalSource) (string, erro
 	return filepath.Join(cacheDir, src.ID+".list"), nil
 }
 
-func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []string, now time.Time) error {
+func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []string, now time.Time, attribution string) error {
 	path, err := feedCachePath(cacheDir, src)
 	if err != nil {
 		return err
@@ -135,6 +146,10 @@ func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []stri
 	b.WriteString(feedCacheURL + src.URL + "\n")
 	b.WriteString(feedCacheFetched + now.UTC().Format(time.RFC3339) + "\n")
 	b.WriteString(feedCacheDropPrivate + strconv.FormatBool(src.DropPrivate) + "\n")
+	b.WriteString(feedCacheCount + strconv.Itoa(len(lines)) + "\n")
+	if attribution != "" {
+		b.WriteString("# " + attribution + "\n")
+	}
 	for _, ln := range lines {
 		b.WriteString(ln)
 		b.WriteByte('\n')
@@ -143,6 +158,33 @@ func writeFeedCache(cacheDir string, src config.IPBLExternalSource, lines []stri
 }
 
 var errFeedCacheOtherURL = errors.New("cached copy belongs to a different URL")
+
+// CachedEntryCount reads only the header, even for large custom feeds.
+// Older caches have no count until their next successful refresh.
+func CachedEntryCount(stateDir string, src config.IPBLExternalSource) *int {
+	path, err := feedCachePath(FeedCacheDir(stateDir), src)
+	if err != nil || stateDir == "" {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	if !sc.Scan() || sc.Text() != feedCacheHeader || !sc.Scan() || sc.Text() != feedCacheURL+src.URL {
+		return nil
+	}
+	for sc.Scan() && strings.HasPrefix(sc.Text(), "#") {
+		if value, ok := strings.CutPrefix(sc.Text(), feedCacheCount); ok {
+			if n, err := strconv.Atoi(value); err == nil && n >= 0 {
+				return &n
+			}
+			break
+		}
+	}
+	return nil
+}
 
 type cachedFeed struct {
 	lines          []string

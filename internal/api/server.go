@@ -956,6 +956,7 @@ type ipblSourceRequest struct {
 // ipblSourceResponse is the read contract: auth_token_set reports whether a
 // token is stored; the token itself never leaves the server.
 type ipblSourceResponse struct {
+	CachedEntries  *int       `json:"cached_entries,omitempty"`
 	ID             string     `json:"id"`
 	Name           string     `json:"name"`
 	URL            string     `json:"url"`
@@ -992,8 +993,17 @@ func (s *Server) listIPBLSources(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]ipblSourceResponse, 0, len(list))
+	catalog := r.URL.Query().Get("catalog") == "1"
 	for _, e := range list {
-		out = append(out, ipblSourceView(e))
+		view := ipblSourceView(e)
+		if catalog {
+			view.CachedEntries = ipbl.CachedEntryCount(s.Eng.StateDir, e)
+		}
+		out = append(out, view)
+	}
+	if catalog {
+		writeJSON(w, http.StatusOK, map[string]any{"sources": out, "presets": config.FeedPresets()})
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }

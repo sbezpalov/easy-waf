@@ -231,6 +231,21 @@ func (s *Store) ConsumeEnrollmentAndCreateUser(ctx context.Context, secret, user
 		u.ID, u.Username, u.PasswordHash, u.MustChangePassword, u.SessionVersion, u.CreatedAt, u.UpdatedAt); err != nil {
 		return err
 	}
+	// Only the first operator gets defaults. Respect preconfigured feeds.
+	var hasFeeds bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ipbl_external_sources)`).Scan(&hasFeeds); err != nil {
+		return err
+	}
+	if !hasFeeds {
+		for _, p := range config.FeedPresets() {
+			if p.Enabled {
+				src := config.IPBLExternalSource{Name: p.Name, URL: p.URL, Enabled: true, RefreshSeconds: p.RefreshSeconds, DropPrivate: p.DropPrivate}
+				if err := upsertIPBLExternalSourceExec(ctx, tx, &src); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return tx.Commit()
 }
 

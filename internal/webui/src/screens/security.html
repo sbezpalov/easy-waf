@@ -122,7 +122,7 @@
 
         <div class="panel panel--narrow panel--spaced">
           <h4>External blocklist feeds</h4>
-          <p class="dash-note dash-note--flush">Plain-text IP/CIDR lists pulled over HTTP(S) — for example the hub.mscs.ru <code>/feeds/ip-blocklist</code> aggregate. Address ranges (<code>10.0.0.5-10.0.0.9</code>) expand to CIDRs on import. A feed that stops answering keeps its last good copy for up to 7 days.</p>
+          <p class="dash-note dash-note--flush">Use the official Spamhaus DROP JSON feeds or plain-text IP, CIDR and range lists. Failed downloads keep the last good copy for up to 7 days.</p>
           <div class="form-stack">
             <div class="form-field">
               <label class="form-check" for="ipbl-external-enabled"><input id="ipbl-external-enabled" type="checkbox" checked aria-describedby="ipbl-external-enabled-hint ipbl-feeds-msg" /> <span>Enable external blocklist feeds</span></label>
@@ -133,6 +133,10 @@
               <button type="button" class="secondary" id="btn-ipbl-feeds-load">Load feeds</button>
             </div>
           </div>
+          <h4>Feed catalog</h4>
+          <p class="dash-note">New installations start with both DROP feeds. Presets refresh every 12 hours and exclude private addresses. The global switch controls all feeds.</p>
+          <div id="ipbl-catalog" class="table-scroll"></div>
+          <h4>Configured feeds</h4>
           <div id="ipbl-feeds-table" class="table-scroll"></div>
           <div class="form-stack">
             <div class="form-grid">

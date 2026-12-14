@@ -31,7 +31,7 @@ func testStore(t *testing.T) *Store {
 }
 
 func TestEnrollmentFreshInstallRestartAndConsume(t *testing.T) {
-	st := testStore(t)
+	st := openFresh(t, freshSchemaDSN(t))
 	ctx := context.Background()
 	n, err := st.CountUsers(ctx)
 	if err != nil {
@@ -89,6 +89,15 @@ func TestEnrollmentFreshInstallRestartAndConsume(t *testing.T) {
 	}
 	if err := st.ConsumeEnrollmentAndCreateUser(ctx, secret, "operator", string(hash)); err != nil {
 		t.Fatal(err)
+	}
+	feeds, err := st.ListIPBLExternalSources(ctx)
+	if err != nil || len(feeds) != 2 || feeds[0].URL != config.DropV4URL || feeds[1].URL != config.DropV6URL {
+		t.Fatalf("unexpected default feeds: %v %v", feeds, err)
+	}
+	for _, f := range feeds {
+		if !f.Enabled || !f.DropPrivate || f.RefreshSeconds != 43200 {
+			t.Fatalf("incorrect defaults for %s", f.Name)
+		}
 	}
 	if err := enroll.RemoveFile(dir); err != nil {
 		t.Fatal(err)

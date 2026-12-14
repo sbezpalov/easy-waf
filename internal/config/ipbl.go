@@ -18,7 +18,30 @@ type IPBLLocalEntry struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// IPBLExternalSource is a downloadable blocklist (plain text, one IP/CIDR per line).
+const (
+	DropV4URL = "https://www.spamhaus.org/drop/drop_v4.json"
+	DropV6URL = "https://www.spamhaus.org/drop/drop_v6.json"
+	TIFURL    = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/ips/tif.txt"
+)
+
+type FeedPreset struct {
+	Name           string `json:"name"`
+	URL            string `json:"url"`
+	Description    string `json:"description"`
+	Enabled        bool   `json:"enabled"`
+	RefreshSeconds int    `json:"refresh_seconds"`
+	DropPrivate    bool   `json:"drop_private"`
+}
+
+func FeedPresets() []FeedPreset {
+	return []FeedPreset{
+		{"Spamhaus DROP IPv4", DropV4URL, "High-risk IPv4 networks · The Spamhaus Project", true, 43200, true},
+		{"Spamhaus DROP IPv6", DropV6URL, "High-risk IPv6 networks · The Spamhaus Project", true, 43200, true},
+		{"HaGeZi TIF IPs", TIFURL, "Additional IPv4 threat intelligence · Review for false positives", false, 43200, true},
+	}
+}
+
+// IPBLExternalSource is a downloadable text or Spamhaus DROP feed.
 type IPBLExternalSource struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`

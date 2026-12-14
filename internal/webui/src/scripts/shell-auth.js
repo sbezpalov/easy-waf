@@ -146,6 +146,7 @@
         })();
         break;
       case 'security':
+        void loadIpblFeeds();
         void (async () => {
           await loadSettingsPanel();
           loadProfilesDoc();

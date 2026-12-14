@@ -88,6 +88,10 @@ func prefetchSources(ctx context.Context, srcs []config.IPBLExternalSource, fetc
 		if !src.Enabled {
 			continue
 		}
+		// Respect DROP's hourly automatic download limit even on failed fetches.
+		if !force && isDrop(src.URL) && src.LastFetchAt != nil && now.Sub(*src.LastFetchAt) < time.Hour {
+			continue
+		}
 		if !force && feedCacheFresh(cacheDir, src, now) {
 			continue
 		}
@@ -279,7 +283,10 @@ func fetchPlainList(ctx context.Context, client *http.Client, src config.IPBLExt
 	buf := make([]byte, 0, 64*1024)
 	sc.Buffer(buf, maxLineBytes)
 	for sc.Scan() {
-		line := stripFeedComment(sc.Text())
+		line := strings.TrimSpace(sc.Text())
+		if !isDrop(src.URL) {
+			line = stripFeedComment(line)
+		}
 		if line == "" {
 			continue
 		}

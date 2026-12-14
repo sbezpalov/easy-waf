@@ -4,6 +4,12 @@
 
 ### Blacklist
 
+**Feed catalog.** On first operator enrollment with no configured sources, Easy WAF enables the [Spamhaus Project DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) IPv4 and IPv6 feeds. Upgrades keep existing choices. Under **Security → IP Blacklist → Feed catalog**, add missing feeds or opt into [HaGeZi TIF IPs](https://github.com/hagezi/dns-blocklists) for additional IPv4 filtering. Review potential false positives before enabling it. Presets exclude non-public addresses and refresh every 12 hours. The global external feeds switch applies to all of them. Use **Configured feeds** to disable, edit or remove a source, then apply HAProxy.
+
+The official Spamhaus URLs for [IPv4](https://www.spamhaus.org/drop/drop_v4.json) and [IPv6](https://www.spamhaus.org/drop/drop_v6.json) use newline-delimited JSON. The importer validates the address family and final record count, preserves the timestamp and copyright in the feed cache, and falls back to the last good copy on invalid data. See the [DROP terms](https://www.spamhaus.org/blocklists/drop-fair-use-policy/). Other URLs use plain text.
+
+The GUI requests `GET /api/v1/ipbl/sources?catalog=1` for `presets` and `sources`. Each source can include `cached_entries`, the normalized count before merging feeds. The ordinary GET still returns an array.
+
 - **Local entries** (`ipbl_local`): administrator-defined IPv4/IPv6 or CIDR strings, editable via API (`/api/v1/ipbl/local`).
 - **External sources** (`ipbl_external_sources`): HTTP(S) URLs pointing to plain-text lists (one IP, CIDR, or range per line; `#` and `;` full-line or inline comments supported). Fetched on **`POST /api/v1/ipbl/sync`** (forced download), on HAProxy apply when due, and by a background scheduler checking every minute against each source's **`refresh_seconds`** TTL (default `3600`). When due feeds are refreshed by the background scheduler and the live edge has no unrelated pending DB changes (with `EASY_WAF_NO_AUTO_APPLY` unset), the edge reconciles via `ApplyIfChanged`; otherwise updated maps are written without prematurely applying pending edits.
 

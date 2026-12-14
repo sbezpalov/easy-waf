@@ -250,6 +250,31 @@
     document.getElementById('ipbl-feed-clear-token').checked = false;
   }
 
+  function renderIpblCatalog(presets) {
+    const box = document.getElementById('ipbl-catalog');
+    const rows = presets.map((p, index) => {
+      const saved = ipblFeeds.find(f => f.url === p.url);
+      const action = saved ? statusBadge(saved.enabled ? 'Enabled' : 'Disabled', saved.enabled ? 'success' : 'neutral')
+        : '<button type="button" class="secondary" data-preset="' + index + '">Add and enable</button>';
+      return '<tr><td><strong>' + escFeed(p.name) + '</strong><br>' + escFeed(p.description) +
+        '</td><td>' + (p.enabled ? 'Default' : 'Optional') + '</td><td>' + action + '</td></tr>';
+    });
+    box.innerHTML = '<table><thead><tr><th>Source</th><th>Profile</th><th>Status</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+    box.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.onclick = () => withFocusableBusy(btn, async () => {
+        const p = presets[Number(btn.getAttribute('data-preset'))];
+        const body = {name: p.name, url: p.url, enabled: true, refresh_seconds: p.refresh_seconds, drop_private: p.drop_private};
+        try {
+          const r = await fetch('/api/v1/ipbl/sources', {method: 'POST', headers: hdr(), body: JSON.stringify(body)});
+          if (!r.ok) { ipblFeedsMsg(await apiMessage(r), 'error'); return; }
+          markPendingApply(true);
+          ipblFeedsMsg('Feed added. Apply HAProxy to activate changes.', 'success');
+          await loadIpblFeeds();
+        } catch (e) { ipblFeedsMsg(e.message || 'Could not add feed.', 'error'); }
+      });
+    });
+  }
+
   function renderIpblFeeds() {
     const box = document.getElementById('ipbl-feeds-table');
     if (!ipblFeeds.length) {
@@ -261,7 +286,8 @@
         ? statusBadge('error', 'danger') + ' ' + escFeed(f.last_error)
         : (f.last_fetch_at ? statusBadge('fetched ' + new Date(f.last_fetch_at).toLocaleString(), 'success') : statusBadge('never fetched', 'neutral'));
       const opts = [f.enabled ? 'enabled' : 'disabled', f.drop_private ? 'drop private' : 'keep private', f.auth_token_set ? 'token set' : 'no token'].join(' · ');
-      return '<tr><td>' + escFeed(f.name) + '</td><td><code>' + escFeed(f.url) + '</code></td><td>' + escFeed(opts) + '</td><td>' + status + '</td>' +
+      const count = Number.isInteger(f.cached_entries) ? '<br>' + f.cached_entries.toLocaleString() + ' cached entries' : '';
+      return '<tr><td>' + escFeed(f.name) + '</td><td><code>' + escFeed(f.url) + '</code></td><td>' + escFeed(opts) + '</td><td>' + status + count + '</td>' +
         '<td><button type="button" class="secondary" data-feed-edit="' + escFeed(f.id) + '">Edit</button> ' +
         '<button type="button" class="secondary" data-feed-toggle="' + escFeed(f.id) + '">' + (f.enabled ? 'Disable' : 'Enable') + '</button> ' +
         '<button type="button" class="danger" data-feed-del="' + escFeed(f.id) + '" data-feed-name="' + escFeed(f.name) + '">Delete</button></td></tr>';
@@ -310,12 +336,14 @@
     const box = document.getElementById('ipbl-feeds-table');
     tableState(box, 'loading');
     try {
-      const r = await fetch('/api/v1/ipbl/sources', { headers: hdr() });
+      document.getElementById('ipbl-catalog').innerHTML = '';
+      const r = await fetch('/api/v1/ipbl/sources?catalog=1', { headers: hdr() });
       if (!r.ok) { tableState(box, 'error', { message: await apiMessage(r) }); return; }
       const txt = await r.text();
-      let j = null;
-      try { j = JSON.parse(txt); } catch (_) { j = null; }
-      ipblFeeds = Array.isArray(j) ? j : [];
+      const j = JSON.parse(txt);
+      if (!Array.isArray(j.sources) || !Array.isArray(j.presets)) throw new Error('Invalid feed catalog.');
+      ipblFeeds = j.sources;
+      renderIpblCatalog(j.presets);
       ipblFeedsLoaded = true;
       renderIpblFeeds();
     } catch (e) {

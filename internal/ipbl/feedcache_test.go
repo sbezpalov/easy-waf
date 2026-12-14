@@ -32,6 +32,61 @@ func failingFeed(context.Context, config.IPBLExternalSource) ([]string, error) {
 
 var testSrc = config.IPBLExternalSource{ID: "src-1", URL: "https://feed.example/list", Enabled: true}
 
+func TestLiveFeedPresets(t *testing.T) {
+	if os.Getenv("EASY_WAF_TEST_LIVE_FEEDS") != "1" {
+		t.Skip("set EASY_WAF_TEST_LIVE_FEEDS=1 to fetch public feeds")
+	}
+	for _, p := range config.FeedPresets() {
+		t.Run(p.Name, func(t *testing.T) {
+			src := config.IPBLExternalSource{ID: "preset", URL: p.URL, DropPrivate: p.DropPrivate}
+			got := refreshFeed(t.Context(), src, guardedFetch(nil), t.TempDir(), time.Now())
+			if got.lastError != "" || len(got.lines) == 0 {
+				t.Fatalf("feed import failed: %s", got.lastError)
+			}
+			t.Logf("%d normalized entries", len(got.lines))
+		})
+	}
+}
+
+func TestDropFeed(t *testing.T) {
+	const metadata = `{"type":"metadata","records":1,"timestamp":1796916404,"copyright":"(c) Spamhaus; #1"}`
+	for url, cidr := range map[string]string{config.DropV4URL: "1.10.16.0/20", config.DropV6URL: "2001:678:254::/48"} {
+		src := config.IPBLExternalSource{ID: "drop", URL: url, Enabled: true, DropPrivate: true}
+		state := t.TempDir()
+		dir := FeedCacheDir(state)
+		now := time.Now()
+		record := fmt.Sprintf(`{"cidr":%q,"sblid":"SBL1"}`, cidr)
+		raw, err := fetchPlainList(t.Context(), feedClient(record+"\n"+metadata+"\n"), src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := refreshFeed(t.Context(), src, okFeed(raw...), dir, now)
+		if got.lastError != "" || !reflect.DeepEqual(got.lines, []string{cidr}) {
+			t.Fatalf("fresh: %+v", got)
+		}
+		if n := CachedEntryCount(state, src); n == nil || *n != 1 {
+			t.Fatal("missing count")
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "drop.list"))
+		if err != nil || !strings.Contains(string(data), metadata) {
+			t.Fatal("missing attribution", err)
+		}
+		for _, bad := range [][]string{{record}, {record, record, metadata}, {"bogus", metadata}, {`{"cidr":"0.0.0.0/0"}`, metadata}, {record, "{}"}} {
+			got = refreshFeed(t.Context(), src, okFeed(bad...), dir, now.Add(time.Hour))
+			if !strings.Contains(got.lastError, "using last-good") || !reflect.DeepEqual(got.lines, []string{cidr}) {
+				t.Fatalf("fallback: %+v", got)
+			}
+		}
+		if _, _, err := parseDrop(raw, url != config.DropV4URL); err == nil {
+			t.Fatal("accepted wrong family")
+		}
+		src.LastFetchAt = &now
+		if len(prefetchSources(t.Context(), []config.IPBLExternalSource{src}, failingFeed, "", now.Add(time.Minute), false)) != 0 {
+			t.Fatal("retried too soon")
+		}
+	}
+}
+
 // R5: a successful download followed by a failing one keeps the previous
 // protection instead of dropping the feed's entries.
 func TestRefreshFeed_FailureKeepsLastGood(t *testing.T) {

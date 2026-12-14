@@ -46,12 +46,14 @@ const ipblDelButtons = [makeDelBtn('data-ipbl-del', 'bl-1', '10.0.0.0/8')];
 const uaDelButtons = [makeDelBtn('data-ua-del', 'ua-1', 'curl/8')];
 const makeFeedEditBtn = id => ({getAttribute: n => n === 'data-feed-edit' ? id : '', onclick: null});
 const feedEditButtons = [makeFeedEditBtn('f-disabled')];
+const presetButton = {getAttribute: () => '1'};
 const el = id => elements[id] ||= {textContent: '', value: '', innerHTML: '', className: '',
   disabled: false, checked: false,
   setAttribute(key, value){this[key] = value;}, removeAttribute(key){delete this[key];},
   click: () => clicks.push(id), focus: () => focuses.push(id),
   querySelectorAll: sel => sel === '[data-ipbl-del]' ? ipblDelButtons
     : sel === '[data-ua-del]' ? uaDelButtons
+    : sel === '[data-preset]' ? [presetButton]
     : sel === '[data-feed-edit]' ? feedEditButtons : []};
 const context = {
   cachedSettings: null,
@@ -227,8 +229,19 @@ async function run() {
   const feedsList = [
     {id: 'f-disabled', name: 'Disabled Feed', url: 'https://feeds.example/disabled.txt', enabled: false, drop_private: true, auth_token_set: false, refresh_seconds: 1800},
   ];
-  responder = async () => ({ok: true, status: 200, text: async () => JSON.stringify(feedsList)});
+  feedsList[0].cached_entries = 42;
+  const catalog = {sources: feedsList, presets: [
+    {name:'DROP', url:feedsList[0].url, enabled:true},
+    {name:'HaGeZi TIF IPs', url:'https://feeds.example/tif.txt', enabled:false, refresh_seconds:43200, drop_private:true}
+  ]};
+  responder = async () => ({ok: true, status: 200, text: async () => JSON.stringify(catalog)});
   await el('btn-ipbl-feeds-load').onclick();
+  assert.ok(el('ipbl-feeds-table').innerHTML.includes('42 cached entries'));
+  assert.equal(el('ipbl-catalog').innerHTML.match(/Add and enable/g).length, 1);
+  assert.ok(el('ipbl-catalog').innerHTML.includes('Disabled'));
+  requests.length = 0;
+  await presetButton.onclick();
+  assert.deepEqual(JSON.parse(requests[0].body), {...catalog.presets[1], enabled:true});
   assert.ok(el('ipbl-feeds-table').innerHTML.includes('Disabled Feed'));
   assert.ok(feedEditButtons[0].onclick, 'feed edit button handler bound');
 
@@ -240,7 +253,7 @@ async function run() {
   assert.equal(requests[0].url, '/api/v1/ipbl/sources');
   assert.equal(JSON.parse(requests[0].body).enabled, false, 'editing a disabled feed must preserve enabled=false');
   assert.equal(JSON.parse(requests[0].body).name, 'Renamed Disabled Feed');
-  assert.equal(requests[1].url, '/api/v1/ipbl/sources', 'saving feed reloads feeds table');
+  assert.equal(requests[1].url, '/api/v1/ipbl/sources?catalog=1', 'saving feed reloads feeds table');
 
   // New feed after reset defaults enabled to true.
   el('btn-ipbl-feed-reset').onclick();
@@ -252,14 +265,14 @@ async function run() {
 
   // Sync after feeds are loaded triggers background reload of feeds table.
   requests.length = 0;
-  responder = async (url) => url === '/api/v1/ipbl/sources'
-    ? ({ok: true, status: 200, text: async () => JSON.stringify(feedsList)})
+  responder = async (url) => url === '/api/v1/ipbl/sources?catalog=1'
+    ? ({ok: true, status: 200, text: async () => JSON.stringify(catalog)})
     : ({ok: true, status: 200, text: async () => ''});
   await el('btn-ipbl-sync').onclick();
   assert.equal(el('ipbl-msg').textContent, 'Sync OK (map updated).');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(requests[0].url, '/api/v1/ipbl/sync');
-  assert.equal(requests[1].url, '/api/v1/ipbl/sources');
+  assert.equal(requests[1].url, '/api/v1/ipbl/sources?catalog=1');
 
   // Sync network error surfaces gracefully on ipbl-msg.
   responder = async () => { throw new Error('network down'); };
