@@ -187,6 +187,8 @@ chmod 0711 "$TEMP_DIR"
 mkdir -m 0755 -- "${TEMP_DIR}/lists" "${TEMP_DIR}/empty"
 # The air-gapped host clock can predate the checksum-verified ISO.
 printf 'deb [trusted=yes check-date=no] %s ./\n' "$(apt_repository_uri "${SCRIPT_DIR}/repository")" >"${TEMP_DIR}/sources.list"
+# The host broker checks the dpkg frontend lock after a package restart.
+# Give the next install the same bounded wait as the appliance APT worker.
 cat >"${TEMP_DIR}/apt.conf" <<EOF
 Dir::Etc::main "/dev/null";
 Dir::Etc::parts "${TEMP_DIR}/empty";
@@ -197,6 +199,7 @@ Dir::Cache::pkgcache "";
 Dir::Cache::srcpkgcache "";
 Acquire::Languages "none";
 APT::Install-Recommends "false";
+DPkg::Lock::Timeout "120";
 EOF
 
 echo "[offline-install] using only the verified local repository"

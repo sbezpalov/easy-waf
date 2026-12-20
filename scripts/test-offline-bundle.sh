@@ -472,6 +472,7 @@ if [[ "${CHECK_APT_REPOSITORY:-0}" == 1 ]]; then
   printf '%s\n' "$apt_dir" >"$APT_WORKSPACE"
   grep -Fq '/stage%20%231%25/repository ./' "$apt_dir/sources.list"
   apt-config dump >"$apt_dir/effective.conf"
+  [[ "$(apt-config shell seconds DPkg::Lock::Timeout)" == "seconds='120'" ]]
   grep -Fxq "Dir::State::lists \"$apt_dir/lists\";" "$apt_dir/effective.conf"
   grep -Fxq 'Dir::Etc::main "/dev/null";' "$apt_dir/effective.conf"
   grep -Fxq "Dir::Etc::parts \"$apt_dir/empty\";" "$apt_dir/effective.conf"
