@@ -32,7 +32,7 @@ keyless signature against the exact release tag and then verify the checksum.
 The certificate identity follows the policy in [SECURITY.md](SECURITY.md#supply-chain).
 
 ```bash
-VERSION=1.6.1
+VERSION=1.7.0
 ARCH=amd64
 ISO="easy-waf_${VERSION}_offline_ubuntu24.04_${ARCH}.iso"
 cosign verify-blob \
@@ -47,7 +47,7 @@ On Windows, run the following in PowerShell from the download directory, with
 Cosign on `PATH`. Use the version and architecture of the appliance media.
 
 ```powershell
-$version = '1.6.1'
+$version = '1.7.0'
 $arch = 'amd64'
 $iso = "easy-waf_${version}_offline_ubuntu24.04_${arch}.iso"
 $identity = "https://github.com/sbezpalov/easy-waf/.github/workflows/release.yml@refs/tags/v${version}"
@@ -72,12 +72,12 @@ or use a checksum delivered through another trusted channel.
 ## Install
 
 Use an ISO built for the appliance's Ubuntu release and architecture. Published
-1.6.1 images target Ubuntu 24.04. Locally built 26.04 candidate images have
+1.7.0 images target Ubuntu 24.04. Locally built 26.04 candidate images have
 `ubuntu26.04` in the filename. For an ISO copied to disk, substitute its exact
 path in the example:
 
 ```bash
-ISO="./easy-waf_1.6.1_offline_ubuntu24.04_amd64.iso"
+ISO="./easy-waf_1.7.0_offline_ubuntu24.04_amd64.iso"
 sudo mkdir -p /mnt/easy-waf-offline
 sudo mount -o loop,ro "$ISO" /mnt/easy-waf-offline
 ```
@@ -147,7 +147,7 @@ After installation, follow the enrollment and smoke-test steps in
 Build on a host matching the target Ubuntu release and architecture. For the
 26.04 migration candidate, configure the signed HAProxy 3.4 repository on the
 builder (see `scripts/testdata/install-haproxy-34-ci.sh`). The ISO filename
-includes `ubuntu26.04`. The published 1.6.1 images target 24.04.
+includes `ubuntu26.04`. The published 1.7.0 images target 24.04.
 Configure the pinned CrowdSec repository using `scripts/lib/crowdsec-install.sh`,
 then install the build tools:
 
@@ -215,7 +215,7 @@ Hub configuration during this step.
 
 The newest verified bundle delivers updates for Easy WAF, HAProxy, PostgreSQL
 and the security stack together. Ubuntu 24.04 is the published baseline for
-1.6.1. The installer also accepts locally built Ubuntu 26.04 candidates on
+1.7.0. The installer also accepts locally built Ubuntu 26.04 candidates on
 matching hosts. Each bundle requires its recorded Ubuntu release and
 architecture. A 26.04 candidate requests HAProxy 3.4 from its local APT
 repository during installation and updates, including when another HAProxy

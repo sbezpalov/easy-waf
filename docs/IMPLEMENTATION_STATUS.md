@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-27
 
-**Current VERSION:** 1.6.1 (see root `VERSION` file)
+**Current VERSION:** 1.7.0 (see root `VERSION` file)
 
 **Next appliance platform.** The migration target is Ubuntu Server 26.04.1
 LTS (Resolute) with HAProxy 3.4 LTS. The `haproxy-34` CI job validates

@@ -63,7 +63,7 @@ Self-hosted **WAF и защищённый reverse proxy** для публика�
 
 ## Требования
 
-- **Ubuntu 24.04 LTS** — поддерживаемая платформа опубликованного релиза 1.6.1.
+- **Ubuntu 24.04 LTS** — поддерживаемая платформа для релизных ISO.
   Ubuntu Server 26.04.1 LTS с HAProxy 3.4 — следующая целевая платформа. См.
   [результаты испытаний](docs/IMPLEMENTATION_STATUS.md#implementation-status-easy-home-waf).
 - root на appliance, systemd, nftables
@@ -73,6 +73,8 @@ Self-hosted **WAF и защищённый reverse proxy** для публика�
   [docs/VM-REQUIREMENTS.md](docs/VM-REQUIREMENTS.md)
 
 ## Установка
+
+**Офлайн-установка на Ubuntu 24.04 LTS** — скачайте ISO для amd64 или arm64, файл SHA-256 и подпись Sigstore со [страницы последнего стабильного релиза](https://github.com/sbezpalov/easy-waf/releases/latest). [Проверьте и подключите образ](docs/OFFLINE_BUNDLE.md#download-and-verify) в уже установленной Ubuntu.
 
 На чистой виртуальной машине с Ubuntu 24.04:
 

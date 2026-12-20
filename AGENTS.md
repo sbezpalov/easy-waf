@@ -48,7 +48,7 @@
 | `docker-compose.yml` | Только dev-PostgreSQL |
 
 ## 4. Статус / текущий приоритет
-- **Версия:** `1.6.1` (файл `VERSION` задаёт номер релиза и документов; релизы — по тегу `v*` через `release.yml`).
+- **Версия:** `1.7.0` (файл `VERSION` задаёт номер релиза и документов; релизы — по тегу `v*` через `release.yml`).
 - **Architecture C:** PostgreSQL is the application source of truth; `easy-waf-api` (API/UI/render/apply), `easy-waf-acmed` (ACME), `easy-waf-hostd` (root broker), and internal `easy-waf-apt.service` (same hostd binary, root-only APT execution outside the broker cgroup). See `docs/adr/0008-apt-execution-service.md`.
 - Следующая целевая платформа — **Ubuntu Server 26.04.1 LTS** с HAProxy 3.4 LTS. Прогоны миграции и статус платформы описаны в `docs/IMPLEMENTATION_STATUS.md`.
 - Статус реализации требований и критериев приёмки AC-01 … AC-10 — `docs/IMPLEMENTATION_STATUS.md`.

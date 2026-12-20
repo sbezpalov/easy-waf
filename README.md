@@ -61,7 +61,7 @@ Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Requirements
 
-- **Ubuntu 24.04 LTS** is the supported platform for the published 1.6.1 release.
+- **Ubuntu 24.04 LTS** is the supported platform for the release ISOs.
   Ubuntu Server 26.04.1 LTS with HAProxy 3.4 is the next deployment target. See
   [migration testing](docs/IMPLEMENTATION_STATUS.md#implementation-status-easy-home-waf).
 - root on the appliance, systemd, nftables
@@ -69,6 +69,8 @@ Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 - 2 vCPU / 4 GB RAM recommended for the all-in-one stack; 2 GB is a light-lab minimum. See [docs/VM-REQUIREMENTS.md](docs/VM-REQUIREMENTS.md).
 
 ## Install
+
+**Offline installation on Ubuntu 24.04 LTS** — download the amd64 or arm64 ISO, its SHA-256 file and Sigstore bundle from the [latest stable release](https://github.com/sbezpalov/easy-waf/releases/latest). [Verify and mount the ISO](docs/OFFLINE_BUNDLE.md#download-and-verify) on an existing Ubuntu system.
 
 On a fresh Ubuntu 24.04 VM:
 

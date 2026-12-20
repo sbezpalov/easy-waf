@@ -7,11 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-20
+
+### Installation and upgrades
+
+- **VERSION** is `1.7.0` on `main` for this release.
+- The offline ISOs install Easy Home WAF on an existing Ubuntu 24.04 LTS
+  system. Choose amd64 or arm64 and verify the checksum and Sigstore bundle
+  before mounting. Ubuntu 26.04 images remain development candidates.
+- Back up the appliance before upgrading. New enrollments enable Spamhaus
+  DROP by default. Review external feeds under Security.
+
+### Added
+
+- Connect MCP clients over management HTTPS with OAuth, time-limited or
+  persistent approvals, revocation and a LAN-only default.
+- Preview per-application detections in Monitor only mode, inspect events,
+  and configure response headers and URI normalization.
+- Export declarative configuration, preview imports, and monitor HAProxy
+  response classes, denials and backend latency.
+- Select external blocklists from a catalog and configure authenticated feeds.
+
+### Changed
+
+- Offline installs use isolated APT indexes and skip host APT hooks.
+- Feed downloads also trust the bundled INCO Enterprise Root. This trust
+  applies only to the feed client.
+
 ### Security
 
 - Update Go to 1.27.5 and golang.org/x/net to v0.64.0 to address excessive CPU use during IDNA conversion (GO-2026-7051). Source builds now require Go 1.27.5 or newer.
 
-## [1.6.1] - Unreleased
+## [1.6.1] - 2026-11-24
 
 ### Upgrade notes
 
