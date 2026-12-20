@@ -209,6 +209,11 @@ func TestAptLiveQueueBoundsCountAndBytesAndReportsOverflow(t *testing.T) {
 func TestAptLiveOverflowPreservesFullLogAndActualCommandResult(t *testing.T) {
 	overrideAptActionLogForTest(t)
 	resetAptUpgradeState()
+	// Each saved line calls Sync. Overflow the byte budget in a few writes
+	// so the blocked-client deadline doesn't measure over a thousand syncs.
+	// The queue test above exercises the line limit independently.
+	const lineCount = maxAptLiveBytes/maxAptOutputLineBytes + 1
+	line := strings.Repeat("x", maxAptOutputLineBytes-1) // leave room for the newline
 	writer := &aptBlockedWriter{entered: make(chan struct{}), release: make(chan struct{})}
 	done := make(chan struct{})
 	SetAptUpgradeStreamHookForTest(func(ctx context.Context, emit func(string) error) (int, error) {
@@ -217,8 +222,8 @@ func TestAptLiveOverflowPreservesFullLogAndActualCommandResult(t *testing.T) {
 		case <-ctx.Done():
 			return 1, ctx.Err()
 		}
-		for range maxAptLiveLines + 1 {
-			_ = emit("regular package line")
+		for range lineCount {
+			_ = emit(line)
 		}
 		_ = emit("final package output")
 		return 0, nil
@@ -240,7 +245,7 @@ func TestAptLiveOverflowPreservesFullLogAndActualCommandResult(t *testing.T) {
 	}
 	waitAptCompletion(t, 0, "")
 	log := dispatchAptActionLog()
-	if strings.Count(log.Stdout, "regular package line\n") != maxAptLiveLines+1 || !strings.HasSuffix(log.Stdout, "final package output\n") {
+	if strings.Count(log.Stdout, line+"\n") != lineCount || !strings.HasSuffix(log.Stdout, "final package output\n") {
 		t.Fatal("client backpressure truncated or failed durable package output")
 	}
 	writer.unblock()
