@@ -325,6 +325,38 @@ if [[ "$EUID" == 0 ]] && (
   printf 'Package: easy-waf\nVersion: 9.9.9\nArchitecture: %s\nMaintainer: Fixture <fixture@example.invalid>\nDescription: Offline bundle fixture\n' \
     "$ARCH" >"$builder/fixture/DEBIAN/control"
   dpkg-deb --build "$builder/fixture" "$builder/$package" >/dev/null
+  # A valid checksum manifest alone does not establish the target platform.
+  test_resolute_media() {
+    local STAGE="$TEMP_DIR/resolute"
+    local PAYLOAD="$STAGE/payload"
+    mkdir -p "$PAYLOAD/dist" "$STAGE/repository" "$TEMP_DIR/component/DEBIAN"
+    cp "$SCRIPT_DIR/install-offline-bundle.sh" "$STAGE/install.sh"
+    cp "$builder/$package" "$PAYLOAD/dist/"
+    cp "$builder/$package" "$STAGE/repository/"
+    printf '%s\n' EASY_WAF_BUNDLE_VERSION=9.9.9 EASY_WAF_BUNDLE_UBUNTU=26.04 \
+      "EASY_WAF_BUNDLE_ARCH=$ARCH" EASY_WAF_BUNDLE_CROWDSEC=1 >"$STAGE/BUNDLE.env"
+    fixture_deb() {
+      sed -e "s/^Package:.*/Package: $1/" -e "s/^Version:.*/Version: $2/" \
+        "$builder/fixture/DEBIAN/control" >"$TEMP_DIR/component/DEBIAN/control"
+      dpkg-deb --build "$TEMP_DIR/component" "$STAGE/repository/${1}_fixture.deb" >/dev/null
+    }
+    verify_media() {
+      bash "$SCRIPT_DIR/verify-resolute-media.sh" "$STAGE" "$builder/$package" 9.9.9 "$ARCH"
+    }
+    fixture_deb crowdsec 1.8.2
+    fixture_deb crowdsec-haproxy-spoa-bouncer 0.4.0
+    fixture_deb haproxy 3.4.8
+    write_bundle_checksums
+    verify_media
+    fixture_deb haproxy 2.8.0
+    write_bundle_checksums
+    if verify_media >"$TEMP_DIR/media-error" 2>&1; then
+      echo 'test-offline-bundle: accepted a 26.04 candidate with HAProxy 2.8' >&2
+      exit 1
+    fi
+    grep -Fq 'expected HAProxy 3.4' "$TEMP_DIR/media-error"
+  }
+  test_resolute_media
   cat >"$TEMP_DIR/apt-path-fixture.env" <<'FIXTURE'
 git() { :; }
 apt-ftparchive() { return 91; }

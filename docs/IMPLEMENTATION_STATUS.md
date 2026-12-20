@@ -9,6 +9,31 @@ Release verification and the amd64 package upgrade passed. The management
 panel, MCP diagnostics and Home Assistant checks passed. The final access log
 confirmed an external WebSocket upgrade (HTTP 101) and a 76-minute session.
 
+## Ubuntu 26.04.1 support and release gates
+
+Ubuntu 26.04.1 with HAProxy 3.4 is a candidate platform. The evidence below
+comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
+
+1. **Build both candidates.** Check the two native `haproxy-34` jobs for the
+   same commit and retain the [candidate media](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
+   and digests. A passing container test alone does not demonstrate guest boot.
+2. **Repeat guest acceptance on the release candidate.** On fresh amd64 and
+   arm64 Ubuntu Server 26.04.1 disks without networking, verify installation,
+   reboot, service health, HAProxy 3.4 routing, management TLS, CrowdSec and
+   reinstall with configuration preserved. Record backup/restore and package
+   upgrade results per architecture. Keep OS migration evidence separate.
+3. **Align online provisioning.** The 3.4 PPA setup currently belongs to the
+   CI builder. The online installer requests the distribution's HAProxy package.
+   Define and test the supported repository and upgrade policy for online
+   installations before claiming the same 3.4 baseline there.
+4. **Publish separately versioned media.** Extend the release workflow and
+   publication checks to require both 26.04 architectures alongside 24.04,
+   with distinct names, matching DEBs, SHA-256 files and exact-tag signatures.
+   Test missing and mixed-platform inputs before tagging. Verify the downloaded
+   release assets and update the support matrix. Leave v1.7.0 unchanged.
+
+### Existing platform evidence
+
 **Next appliance platform.** The migration target is Ubuntu Server 26.04.1
 LTS (Resolute) with HAProxy 3.4 LTS. The `haproxy-34` CI job validates
 rendered configurations and live routing on amd64 and arm64 using the
@@ -103,6 +128,8 @@ configuration, `systemctl reboot` produced a new boot ID. Ubuntu mounted
 `/boot` and `/boot/efi` on both boots. The same appliance checks passed
 after the reboot, and the guest powered down cleanly. The initial failure
 occurred with QEMU's `max` CPU model.
+
+## Earlier release and development checkpoints
 
 **Published 1.6.1 acceptance:** [b6b6721](release-evidence/1.6.1-release-acceptance.md).
 After the upgrade with the published package, mobile data access passed with

@@ -142,6 +142,23 @@ sudo EASY_WAF_INSTALL_POSTGRES=0 bash install.sh
 After installation, follow the enrollment and smoke-test steps in
 [`QUICKSTART.md`](QUICKSTART.md) and [`ACCEPTANCE.md`](ACCEPTANCE.md).
 
+## Ubuntu 26.04 candidates
+
+For a successful push to `main`, the two native `haproxy-34` CI jobs stage
+`candidate-ubuntu26.04-<arch>-<full-commit-sha>` artifacts for three days.
+Each contains an unsigned ISO and a checksum for isolated VM testing.
+Select both architectures from the same green run. The checksum detects
+transfer errors. Only signed release media should be used for deployment.
+
+The build checks the Git revision of all five packaged executables, solves
+dependencies against the local APT repository and extracts the ISO. The
+media check verifies the internal manifest, both DEB copies, Ubuntu version,
+architecture, HAProxy 3.4 and the CrowdSec agent and bouncer. An embedded
+operator snapshot fails the check. Supply a separate compatible snapshot
+for full offline installation as described above.
+
+See [remaining support checks](IMPLEMENTATION_STATUS.md#ubuntu-26041-support-and-release-gates).
+
 ## Build locally
 
 Build on a host matching the target Ubuntu release and architecture. For the
