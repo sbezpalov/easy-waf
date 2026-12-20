@@ -14,9 +14,10 @@ confirmed an external WebSocket upgrade (HTTP 101) and a 76-minute session.
 Ubuntu 26.04.1 with HAProxy 3.4 is a candidate platform. The evidence below
 comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
 
-1. **Build both candidates.** Check the two native `haproxy-34` jobs for the
-   same commit and retain the [candidate media](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
-   and digests. A passing container test alone does not demonstrate guest boot.
+1. **Candidate build and clean boot passed at `0085098`.** Both native
+   `haproxy-34` jobs passed. The two [candidate ISOs](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
+   passed full offline installation and reboot on separate network-isolated
+   amd64 and arm64 guests. See [checksums and guest results](release-evidence/1.7.0-ubuntu-26.04-0085098.md).
 2. **Repeat guest acceptance on the release candidate.** On fresh amd64 and
    arm64 Ubuntu Server 26.04.1 disks without networking, verify installation,
    reboot, service health, HAProxy 3.4 routing, management TLS, CrowdSec and
