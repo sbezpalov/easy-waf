@@ -144,6 +144,25 @@ crowdsec_install_agent_package() {
   fi
 }
 
+# From SPOA 0.4.1 the DEB leaves fresh HAProxy configuration to the operator.
+crowdsec_ensure_spoe_config() {
+  local source="$1" target="$2" tmp
+  if [[ -s "$target" && -f "$target" ]]; then
+    return 0
+  fi
+  if [[ -e "$target" || -L "$target" || ! -s "$source" || ! -f "$source" ]]; then
+    echo "[easy-waf] CrowdSec: check $target and the packaged example $source" >&2
+    return 1
+  fi
+  # Publish the complete file without replacing a concurrent operator edit.
+  tmp="$(mktemp "$target.XXXXXX")" || return 1
+  if ! install -m 0644 "$source" "$tmp" || ! ln -T "$tmp" "$target"; then
+    rm -f -- "$tmp"
+    return 1
+  fi
+  rm -f -- "$tmp"
+}
+
 crowdsec_install_spoa_bouncer_package() {
   mkdir -p /etc/haproxy/errors
   if command -v dnf &>/dev/null; then
@@ -156,7 +175,10 @@ crowdsec_install_spoa_bouncer_package() {
     # Its color probe also fails on terminals with reset but no color support.
     NO_COLOR=1 apt-get -o Dpkg::Options::=--force-confold \
       -o Dpkg::Options::=--path-include=/usr/share/doc/crowdsec-haproxy-spoa-bouncer/examples/crowdsec.cfg \
-      install -y crowdsec-haproxy-spoa-bouncer
+      install -y crowdsec-haproxy-spoa-bouncer || return 1
+    crowdsec_ensure_spoe_config \
+      /usr/share/doc/crowdsec-haproxy-spoa-bouncer/examples/crowdsec.cfg \
+      /etc/haproxy/crowdsec.cfg || return 1
   else
     return 1
   fi

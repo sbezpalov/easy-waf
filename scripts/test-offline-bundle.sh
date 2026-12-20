@@ -344,8 +344,19 @@ if [[ "$EUID" == 0 ]] && (
       bash "$SCRIPT_DIR/verify-resolute-media.sh" "$STAGE" "$builder/$package" 9.9.9 "$ARCH"
     }
     fixture_deb crowdsec 1.8.2
-    fixture_deb crowdsec-haproxy-spoa-bouncer 0.4.0
     fixture_deb haproxy 3.4.8
+    fixture_deb crowdsec-haproxy-spoa-bouncer 0.4.1
+    write_bundle_checksums
+    if verify_media >"$TEMP_DIR/media-error" 2>&1; then
+      echo 'test-offline-bundle: accepted a bouncer without the SPOE example' >&2
+      exit 1
+    fi
+    grep -Fq 'missing or invalid CrowdSec SPOE example' "$TEMP_DIR/media-error"
+    local examples="$TEMP_DIR/component/usr/share/doc/crowdsec-haproxy-spoa-bouncer/examples"
+    mkdir -p "$examples"
+    printf '[crowdsec]\n' >"$examples/crowdsec.cfg"
+    fixture_deb crowdsec-haproxy-spoa-bouncer 0.4.1
+    rm -- "$examples/crowdsec.cfg"
     write_bundle_checksums
     verify_media
     fixture_deb haproxy 2.8.0

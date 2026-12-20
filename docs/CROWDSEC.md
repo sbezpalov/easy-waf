@@ -57,7 +57,11 @@ Non-interactive hints for **`install-interactive.sh`**: see `scripts/install-int
 
 ## SPOE paths and naming
 
-Vendor SPOE configuration is installed as **`/etc/haproxy/crowdsec.cfg`** when `/etc/haproxy` exists before package install. The generated HAProxy config uses:
+On Ubuntu, the Easy WAF installer copies the packaged SPOE example to
+**`/etc/haproxy/crowdsec.cfg`** if missing. The SPOA 0.4.1 package leaves
+this step to the installer on fresh systems. Reinstallation preserves an
+existing nonempty file. Check an empty file or dangling link manually before
+retrying. The generated HAProxy config uses:
 
 ```text
 filter spoe engine crowdsec config /etc/haproxy/crowdsec.cfg

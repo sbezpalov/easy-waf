@@ -31,6 +31,10 @@ for package in haproxy crowdsec crowdsec-haproxy-spoa-bouncer; do
   if [[ $package == haproxy ]]; then
     edge=$(dpkg-deb -f "$file" Version)
     [[ "$edge" == 3.4.* ]] || fail "expected HAProxy 3.4, got $edge"
+  elif [[ $package == crowdsec-haproxy-spoa-bouncer ]]; then
+    dpkg-deb --fsys-tarfile "$file" |
+      tar -xOf - ./usr/share/doc/crowdsec-haproxy-spoa-bouncer/examples/crowdsec.cfg |
+      grep -Fx '[crowdsec]' >/dev/null || fail "missing or invalid CrowdSec SPOE example"
   fi
 done
 bash "$here/verify-offline-release-package.sh" "$root" "$deb"

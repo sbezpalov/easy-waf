@@ -123,7 +123,13 @@ echo 'OK: CrowdSec installer key preservation and recovery'
     fi
     printf '%s\n' "$@" >>"$ROOT/spoa-apt-arguments"
   }
+  crowdsec_ensure_spoe_config() {
+    [[ "$1" == /usr/share/doc/crowdsec-haproxy-spoa-bouncer/examples/crowdsec.cfg &&
+       "$2" == /etc/haproxy/crowdsec.cfg ]] || fail 'wrong SPOE example or destination'
+    touch "$ROOT/configured"
+  }
   crowdsec_install_spoa_bouncer_package
+  [[ -f "$ROOT/configured" ]] || fail 'SPOE configuration skipped'
   cat >"$ROOT/spoa-apt-expected" <<'EOF'
 update
 -qq
@@ -138,6 +144,22 @@ EOF
   cmp "$ROOT/spoa-apt-expected" "$ROOT/spoa-apt-arguments"
 )
 echo 'OK: SPOA keeps the required vendor file on hosts that exclude documentation'
+
+(
+  example="$ROOT/example.cfg"
+  target="$ROOT/crowdsec.cfg"
+  if crowdsec_ensure_spoe_config "$example" "$target"; then fail 'missing example accepted'; fi
+  printf '[crowdsec]\n' >"$example"
+  crowdsec_ensure_spoe_config "$example" "$target"
+  cmp "$example" "$target"
+  [[ "$(stat -c %a "$target")" == 644 ]] || fail 'wrong SPOE permissions'
+  printf 'custom\n' >"$target"
+  crowdsec_ensure_spoe_config "$example" "$target"
+  grep -qx custom "$target" || fail 'operator settings overwritten'
+  : >"$target"
+  if crowdsec_ensure_spoe_config "$example" "$target"; then fail 'empty config accepted'; fi
+  [[ ! -s "$target" ]] || fail 'empty operator file overwritten'
+)
 
 (
   systemctl() { return 0; }

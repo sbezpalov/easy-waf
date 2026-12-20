@@ -255,6 +255,7 @@ new_root spoa
 printf 'fixture-spoa-operator-value\n' >"$CONFFILE_TEST_ROOT/etc/easy-waf/easy-waf.env"
 chmod 0600 "$CONFFILE_TEST_ROOT/etc/easy-waf/easy-waf.env"
 # Actual APT/dpkg still runs; only its package-selection input is local/dummy.
+crowdsec_ensure_spoe_config() { :; } # The dummy DEB ships no SPOE example.
 crowdsec_install_spoa_bouncer_package >"$ROOT/spoa.log" 2>&1 </dev/null
 check_installed 1.6.2 fixture-spoa-operator-value
 echo 'OK: real APT preserves conffiles, blocks partial fallback and reinstalls the verified same-version DEB offline'
