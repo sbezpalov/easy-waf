@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Credit Sergey Bezpalov in NOTICE, documentation and CLI output. Add `--about` and keep the machine-readable version line unchanged.
+- Check the license and notices in both release tarballs and Debian packages against their source files.
+
 ## [1.7.0] - 2026-12-20
 
 ### Installation and upgrades

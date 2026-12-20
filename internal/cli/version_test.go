@@ -29,3 +29,11 @@ func TestPrintVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestAbout(t *testing.T) {
+	var output bytes.Buffer
+	if !PrintVersion([]string{"--about"}, &output, "easy-waf-admin") ||
+		output.String() != easywaf.NoticeText() || !strings.Contains(output.String(), "Created by Sergey Bezpalov") {
+		t.Fatal("missing attribution")
+	}
+}

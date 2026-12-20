@@ -249,7 +249,8 @@ cannot afford to lose, and keep backups (`scripts/backup.sh`).
 
 ## License
 
-[Apache-2.0](LICENSE). Keep the `LICENSE` and `NOTICE` files with any copy or
-derivative, and mark the files you change — that is all the licence asks of you
-(§4). It does not grant rights to the project's name: a fork is welcome, a fork
-called *Easy Home WAF* is not (§6).
+Created by [Sergey Bezpalov](https://blog.bezpalov.com/) and Easy Home WAF contributors. [Discuss a deployment](https://t.me/m/CKOqP9m5OWMy).
+
+[Apache License 2.0](LICENSE) · [Attribution and third-party notices](NOTICE). When redistributing, include the license, mark modified files and retain applicable notices under section 4. See section 6 for trademark terms.
+
+Use `easy-waf-admin --about` for attribution. The version line on stdout remains script-compatible.

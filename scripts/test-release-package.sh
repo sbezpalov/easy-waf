@@ -48,6 +48,10 @@ if [[ "$(stat -c %a "$work/input/dist/easy-waf-hostd")" != 755 ]]; then
   echo 'SKIP: filesystem does not preserve executable modes'
   exit 0
 fi
+for doc in LICENSE NOTICE; do
+  install -m 0644 "$script_dir/../$doc" "$work/input/$doc"
+  install -D -m 0644 "$script_dir/../$doc" "$FIXTURE_DEB_TREE/usr/share/doc/easy-waf/$doc"
+done
 pack_fixture() { tar -czf "$work/fixture.tar.gz" -C "$work/input" .; }
 pack_fixture
 guide="$FIXTURE_DEB_TREE/usr/share/doc/easy-waf/BACKUP_RESTORE.md"
@@ -68,6 +72,11 @@ reject() {
 }
 
 check
+echo changed >"$work/input/NOTICE"
+pack_fixture
+reject 'mismatched NOTICE'
+cp "$script_dir/../NOTICE" "$work/input/NOTICE"
+pack_fixture
 printf 'stale guide\n' >"$guide"
 reject 'packaged recovery guide differs from the source'
 install -m 0644 "$script_dir/../docs/BACKUP_RESTORE.md" "$guide"

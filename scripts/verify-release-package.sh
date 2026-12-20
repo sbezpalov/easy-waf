@@ -30,7 +30,7 @@ cmp -s "$source_guide" "$guide" || fail 'packaged recovery guide differs from th
 bins=(easy-waf-hostd easy-waf-api easy-waf-acmed easy-waf-admin easy-wafd easy-waf-mcpd)
 units=(easy-waf-hostd.service easy-waf-api.service easy-waf-acmed.service easy-waf-mcpd.service
   easy-waf-apt.service easy-waf-hostd-restart.service easy-waf-backup.service easy-waf-backup.timer)
-entries=()
+entries=(./LICENSE ./NOTICE)
 for unit in "${units[@]}"; do
   entries+=("./packaging/systemd/$unit")
 done
@@ -38,6 +38,13 @@ for bin in "${bins[@]}"; do
   entries+=("./dist/$bin")
 done
 tar -xzpf "$archive" -C "$work/archive" -- "${entries[@]}"
+
+for doc in LICENSE NOTICE; do
+  for packaged in "$work/archive/$doc" "$work/deb/usr/share/doc/easy-waf/$doc"; do
+    [[ -f "$packaged" && ! -L "$packaged" ]] || fail "missing regular $doc"
+    cmp -s "$(dirname -- "${BASH_SOURCE[0]}")/../$doc" "$packaged" || fail "mismatched $doc"
+  done
+done
 
 for unit in "${units[@]}"; do
   tar_unit="$work/archive/packaging/systemd/$unit"
