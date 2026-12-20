@@ -1,6 +1,6 @@
 # Implementation status (Easy Home WAF)
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 **Current VERSION:** 1.7.0 (see root `VERSION` file)
 
@@ -18,11 +18,12 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
    `haproxy-34` jobs passed. The two [candidate ISOs](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
    passed full offline installation and reboot on separate network-isolated
    amd64 and arm64 guests. See [checksums and guest results](release-evidence/1.7.0-ubuntu-26.04-0085098.md).
-2. **Repeat guest acceptance on the release candidate.** On fresh amd64 and
-   arm64 Ubuntu Server 26.04.1 disks without networking, verify installation,
-   reboot, service health, HAProxy 3.4 routing, management TLS, CrowdSec and
-   reinstall with configuration preserved. Record backup/restore and package
-   upgrade results per architecture. Keep OS migration evidence separate.
+2. **Routing, reinstall, recovery and package upgrade passed on both guests**
+   with [locally corrected media](release-evidence/1.7.0-ubuntu-26.04-0085098.md#offline-lifecycle-checks).
+   The original ISO left the SPOE configuration missing with bouncer 0.4.1.
+   A repeat install also exposed dpkg lock contention. Require fresh CI
+   images containing `1deb6b3` and `4cfdd9d`. Repeat clean installation,
+   reboot and the guest checks on the final release inputs before promotion.
 3. **Align online provisioning.** The 3.4 PPA setup currently belongs to the
    CI builder. The online installer requests the distribution's HAProxy package.
    Define and test the supported repository and upgrade policy for online
