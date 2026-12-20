@@ -1,8 +1,13 @@
 # Implementation status (Easy Home WAF)
 
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-20
 
 **Current VERSION:** 1.7.0 (see root `VERSION` file)
+
+**[Published 1.7.0 acceptance](release-evidence/1.7.0-release-acceptance.md).**
+Release verification and the amd64 package upgrade passed. The management
+panel, MCP diagnostics and Home Assistant checks passed. The record distinguishes
+the live external WebSocket upgrade from the access log written at disconnect.
 
 **Next appliance platform.** The migration target is Ubuntu Server 26.04.1
 LTS (Resolute) with HAProxy 3.4 LTS. The `haproxy-34` CI job validates
