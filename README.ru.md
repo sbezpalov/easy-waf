@@ -25,6 +25,8 @@ Self-hosted **WAF и защищённый reverse proxy** для публика�
   разрешённых и заблокированных IP с внешними фидами, GeoIP-фильтрация по
   странам, блокировка ботов и User-Agent, ограничения методов и путей, пути
   только для LAN. Пресеты — от *полной защиты* до *чистого reverse proxy*.
+- **Проверка политик.** В режиме Monitor only можно изучить срабатывания в Events
+  до включения блокировок. Нормализация URI настраивается для каждого приложения.
 - **Сертификаты без церемоний.** ACME HTTP-01 и DNS-01 (Cloudflare, CloudNS,
   Route53, webhook), автоматическое продление, проверка TLS у HTTPS-бэкендов.
 - **Управление хостом из той же панели:** сеть и nftables с **откатом по
@@ -79,7 +81,7 @@ Self-hosted **WAF и защищённый reverse proxy** для публика�
 На чистой виртуальной машине с Ubuntu 24.04:
 
 ```bash
-git clone https://github.com/sbezpalov/easy-waf.git
+git clone --branch v1.7.0 --depth 1 https://github.com/sbezpalov/easy-waf.git
 cd easy-waf
 sudo bash scripts/install.sh
 ```
@@ -129,6 +131,7 @@ sudo apt install ./easy-waf_<version>_amd64.deb
 |----------|------------|
 | [SECURITY](docs/SECURITY.ru.md) 🇷🇺 | Hardening, модель привилегий, цепочка поставок, чеклист |
 | [APPLICATION_SECURITY](docs/APPLICATION_SECURITY.md) · [SECURITY_PROFILES](docs/SECURITY_PROFILES.md) | Слои защиты приложения и пресеты |
+| [MCP](docs/MCP.md) | Диагностика Easy Home WAF через HTTPS, подключение по OAuth и отзыв доступа |
 | [HA-MCP](docs/HA-MCP.ru.md) 🇷🇺 | Публикация Home Assistant MCP без остального интерфейса |
 | [CROWDSEC](docs/CROWDSEC.md) · [FAIL2BAN](docs/FAIL2BAN.md) | Поведенческая блокировка |
 | [IPBL](docs/IPBL.md) · [GEOIP](docs/GEOIP.md) | Списки IP, внешние фиды, фильтрация по странам |
@@ -152,6 +155,7 @@ sudo apt install ./easy-waf_<version>_amd64.deb
 cmd/easy-waf-api/     Management API + встроенный UI, рендер и apply HAProxy
 cmd/easy-waf-acmed/   ACME-воркер (Lego)
 cmd/easy-waf-hostd/   Root-брокер: разрешённые привилегированные операции на хосте
+cmd/easy-waf-mcpd/    Локальная служба MCP для диагностики без изменения конфигурации
 cmd/easy-waf-admin/   CLI: диагностика, enrollment, аварийное восстановление доступа
 internal/             store (PostgreSQL), haproxy, api, auth, acme, ipbl, geoip, …
 scripts/              install, upgrade, backup/restore, smoke-тест appliance
@@ -219,11 +223,12 @@ PostgreSQL — единый source of truth. API рендерит из него 
 
 ## Статус
 
-**Бета.** Автор использует проект в домашней сети и ведёт его один. Приёмка
-1.6.1 охватывает чистую установку в VM и обновление с 1.6.0. С опубликованным
-пакетом amd64 также прошли обновление аплаенса и внешние проверки HTTPS и
-WebSocket через Home Assistant Companion. См. [статус реализации](docs/IMPLEMENTATION_STATUS.md)
-и [приёмку опубликованного релиза](docs/release-evidence/1.6.1-release-acceptance.md).
+**Бета.** Для [v1.7.0](https://github.com/sbezpalov/easy-waf/releases/tag/v1.7.0)
+проверены все 12 файлов релиза. После обновления пакетом amd64 на Ubuntu
+26.04.1 прошли проверки панели, MCP и Home Assistant по HTTPS и WebSocket.
+Офлайн-образы предназначены для Ubuntu 24.04. См. [отчёт о приёмке](docs/release-evidence/1.7.0-release-acceptance.md)
+и [статус реализации](docs/IMPLEMENTATION_STATUS.md).
+
 Описанные интерфейсы на этапе бета могут меняться. Для несовместимых изменений
 инструкции по обновлению приводятся в `CHANGELOG.md`.
 
@@ -256,4 +261,4 @@ WebSocket через Home Assistant Companion. См. [статус реализ�
 
 [Apache License 2.0](LICENSE) и [сведения об авторстве](NOTICE). При распространении передайте копию лицензии, отметьте изменения в изменённых файлах и сохраните применимые уведомления в соответствии с разделом 4. Условия для товарных знаков описаны в разделе 6.
 
-Команда `easy-waf-admin --about` показывает авторство. Формат строки версии в stdout сохранён для скриптов.
+В сборках из `main` после v1.7.0 команда `easy-waf-admin --about` показывает авторство. В v1.7.0 используйте `easy-waf-admin --version` для проверки версии.

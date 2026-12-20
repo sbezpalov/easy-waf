@@ -119,10 +119,9 @@ See [packaging/ovf/README.md](../packaging/ovf/README.md) for a minimal checklis
 Automated GitHub Release build and publish: workflow **[`.github/workflows/release.yml`](../.github/workflows/release.yml)** (trigger — push of tag `v*`: `make build`, `make deb`, tarball, `SHA256SUMS` signed with cosign, release notes from the matching [`CHANGELOG.md`](../CHANGELOG.md) section).
 
 Before tagging, prepare exactly one nonempty changelog section for the version
-in `VERSION`. Preview it with `bash scripts/release-notes.sh 1.6.1 CHANGELOG.md`
-for the current candidate. The named `[1.6.1] - Unreleased` section is prepared
-for review; set its release date only when final acceptance is approved, before
-creating the release tag. Preparing notes does not publish a release.
+in `VERSION`. Preview the notes from the repository root with
+`bash scripts/release-notes.sh "$(cat VERSION)" CHANGELOG.md`. Date the
+versioned section before tagging. Previewing notes does not publish a release.
 The extractor does not fall back to `[Unreleased]`;
 missing, blank or duplicate sections fail. The release job checks the tag/version
 and prepares this same notes file before Go setup, package builds or signing.
@@ -150,8 +149,7 @@ The workflow publishes **12 assets**:
   [offline bundle verification](OFFLINE_BUNDLE.md#download-and-verify).
 
 The architectures are `amd64` and `arm64`. A tag such as `v1.7.0-rc.1`
-publishes a pre-release. The existing **1.6.0** release contains the amd64
-DEB and tarball with their signed manifest.
+publishes a pre-release. See the [published assets](https://github.com/sbezpalov/easy-waf/releases/latest) for the latest stable build.
 
 Both tarballs contain the same layout:
 
@@ -161,7 +159,9 @@ dist/easy-waf-acmed
 dist/easy-waf-hostd
 dist/easy-wafd
 dist/easy-waf-admin
+dist/easy-waf-mcpd
 packaging/systemd/*.service
+packaging/systemd/easy-waf-backup.timer
 packaging/systemd/haproxy-easy-waf-dropin.conf
 configs/defaults/easy-waf.env.example
 configs/defaults/haproxy-bootstrap.cfg

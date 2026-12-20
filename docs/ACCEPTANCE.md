@@ -88,7 +88,7 @@ exact database/state recovery is required. Record cleanup and independent checks
   each active Easy WAF daemon, it compares the running process executable
   with the installed file to catch a restart that has yet to take effect.
 - After an upgrade, set `EASY_WAF_SMOKE_EXPECTED_VERSION` to the target
-  release, for example `sudo EASY_WAF_SMOKE_EXPECTED_VERSION=1.6.1 bash
+  release, for example `sudo EASY_WAF_SMOKE_EXPECTED_VERSION=1.7.0 bash
   scripts/smoke-appliance.sh`. This also rejects missing daemons or an older
   set of binaries that still matches the running processes.
 - Smoke checks the daily backup timer when it is enabled. The timer must be
@@ -106,14 +106,14 @@ exact database/state recovery is required. Record cleanup and independent checks
   unset smoke_user smoke_password
   ```
 
-- Upgrade an appliance that is actually running 1.6.0. Record its API version,
+- Upgrade an appliance that is actually running 1.6.1. Record its API version,
   installed binary hashes and, for package installations, dpkg version before
   starting. Authenticate the candidate input and retain a matched backup.
   Use the method matching that installation:
 
   - Package-managed appliance: install the verified candidate DEB with APT,
-    for example `sudo apt-get -o Dpkg::Options::=--force-confold install ./easy-waf_1.6.1_amd64.deb`
-    for the amd64 1.6.1 candidate. Select the actual candidate version and host
+    for example `sudo apt-get -o Dpkg::Options::=--force-confold install ./easy-waf_1.7.0_amd64.deb`
+    for the amd64 1.7.0 candidate. Select the actual candidate version and host
     architecture. Confirm both dpkg and API report the target version.
   - Installation without a package: run
     `sudo bash scripts/upgrade.sh /path/to/verified-binaries-or.tar.gz`.
@@ -124,7 +124,7 @@ exact database/state recovery is required. Record cleanup and independent checks
   migrations reached the current set, configuration/certificate files were
   preserved, and HAProxy reloaded with healthy runtime stats and a working
   published service. A tarball overwrite followed by package alignment does
-  not prove the package's migration path from the original 1.6.0 schema.
+  not prove the package's migration path from the original 1.6.1 schema.
 
 ## AC-08 — an actual reboot
 

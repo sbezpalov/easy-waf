@@ -39,6 +39,14 @@ func TestOpenAPICoversAllMountedRoutes(t *testing.T) {
 		t.Fatalf("openapi version = %q, want 3.1.x", doc.OpenAPI)
 	}
 
+	version, err := os.ReadFile(filepath.Join("..", "..", "VERSION"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.TrimSpace(string(version)); doc.Info["version"] != want {
+		t.Errorf("OpenAPI info.version = %v, want %q from VERSION", doc.Info["version"], want)
+	}
+
 	specRoutes := map[string]struct{}{}
 	httpMethods := map[string]struct{}{
 		"get": {}, "post": {}, "put": {}, "patch": {}, "delete": {}, "head": {}, "options": {},

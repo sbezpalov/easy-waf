@@ -25,6 +25,8 @@ get certificates, geo-filtering and bot blocking right.
   external feeds, GeoIP country filtering, bot/User-Agent blocking, method and
   path restrictions, LAN-only paths. Presets range from *full protection* to
   *reverse-proxy-only*.
+- **Policy testing.** Use Monitor only to review detections in Events before
+  enforcing a policy. Enable URI normalization per application.
 - **Certificates without ceremony.** ACME HTTP-01 and DNS-01 (Cloudflare, CloudNS,
   Route53, webhook), automatic renewal, TLS verification for HTTPS backends.
 - **Host management from the same UI:** network and nftables with a **timed
@@ -75,7 +77,7 @@ Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 On a fresh Ubuntu 24.04 VM:
 
 ```bash
-git clone https://github.com/sbezpalov/easy-waf.git
+git clone --branch v1.7.0 --depth 1 https://github.com/sbezpalov/easy-waf.git
 cd easy-waf
 sudo bash scripts/install.sh
 ```
@@ -121,6 +123,7 @@ this way: [ADR 0001](docs/adr/0001-packaging-and-installer.md).
 |-----|---------------|
 | [SECURITY](docs/SECURITY.md) | Hardening, privilege model, supply chain, checklist |
 | [APPLICATION_SECURITY](docs/APPLICATION_SECURITY.md) · [SECURITY_PROFILES](docs/SECURITY_PROFILES.md) | Per-application layers and presets |
+| [Management MCP](docs/MCP.md) | Read-only WAF diagnostics over HTTPS, OAuth approval and revocation |
 | [HA-MCP](docs/HA-MCP.md) | Publish a Home Assistant MCP endpoint without the rest of the UI |
 | [OpenClaw](docs/OPENCLAW.md) | Publish the Gateway Control UI over HTTPS with WebSocket support |
 | [CROWDSEC](docs/CROWDSEC.md) · [FAIL2BAN](docs/FAIL2BAN.md) | Behavioural blocking |
@@ -216,12 +219,12 @@ a code change.
 
 ## Status
 
-**Beta.** Used by its author on a home network and maintained by one person.
-The 1.6.1 acceptance record covers clean VM installation and upgrade from
-1.6.0. The published amd64 package also passed an appliance upgrade and
-external HTTPS and WebSocket checks with Home Assistant Companion. See the
-[implementation status](docs/IMPLEMENTATION_STATUS.md) and
-[published release acceptance](docs/release-evidence/1.6.1-release-acceptance.md).
+**Beta.** All 12 [v1.7.0 release assets](https://github.com/sbezpalov/easy-waf/releases/tag/v1.7.0)
+passed verification. After the amd64 package upgrade on Ubuntu 26.04.1,
+the management panel, MCP and Home Assistant HTTPS and WebSocket checks passed.
+The offline ISOs target Ubuntu 24.04. See the [acceptance report](docs/release-evidence/1.7.0-release-acceptance.md)
+and [implementation status](docs/IMPLEMENTATION_STATUS.md).
+
 Documented interfaces may change during beta. Breaking changes include an
 upgrade note in `CHANGELOG.md`.
 
@@ -253,4 +256,4 @@ Created by [Sergey Bezpalov](https://blog.bezpalov.com/) and Easy Home WAF contr
 
 [Apache License 2.0](LICENSE) · [Attribution and third-party notices](NOTICE). When redistributing, include the license, mark modified files and retain applicable notices under section 4. See section 6 for trademark terms.
 
-Use `easy-waf-admin --about` for attribution. The version line on stdout remains script-compatible.
+Builds from `main` after v1.7.0 support `easy-waf-admin --about` for attribution. On v1.7.0, use `easy-waf-admin --version` to check the installed version.

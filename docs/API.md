@@ -301,7 +301,7 @@ Optional per user (ADR 0004, option C). When it is on, `POST /api/v1/auth/login`
 
 ### `GET /api/v1/status`
 Minimal status for the control plane.
-- **Response:** `200` `{"state_dir": "/var/lib/easy-waf", "version": "1.6.1", "timezone": "Etc/UTC"}`. `version` comes from root `VERSION` embedded in the running binary. The panel uses the system IANA `timezone` to display event times, while API timestamps retain their existing format.
+- **Response:** `200` `{"state_dir": "/var/lib/easy-waf", "version": "1.7.0", "timezone": "Etc/UTC"}`. `version` comes from root `VERSION` embedded in the running binary. The panel uses the system IANA `timezone` to display event times, while API timestamps retain their existing format.
 
 ### `GET /api/v1/about`
 Provides the data for **Overview → About** to authenticated viewers and administrators.

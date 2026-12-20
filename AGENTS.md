@@ -25,7 +25,7 @@
 - **GeoIP:** MaxMind MMDB (`oschwald/maxminddb-golang`, `maxmind/mmdbwriter`).
 - **Метрики:** Prometheus (`prometheus/client_golang`), дашборд Grafana в `configs/grafana`.
 - **Edge/инфра:** HAProxy 2.8 LTS на Ubuntu 24.04, HAProxy 3.4 LTS на целевой Ubuntu 26.04.1, CrowdSec + SPOA, Fail2Ban, nftables, systemd, netplan.
-- **Платформа:** опубликованный релиз 1.6.1 рассчитан на **Ubuntu 24.04 LTS**. Разработка часто на Windows 11 / WSL.
+- **Платформа:** опубликованный релиз 1.7.0 рассчитан на **Ubuntu 24.04 LTS**. Разработка часто на Windows 11 / WSL.
 - **Сборка/CI:** Makefile (`make ci` = lint + test + verify), GitHub Actions (`ci.yml`, `e2e.yml` — ночной контейнерный прогон, `release.yml`), golangci-lint, Docker Compose (только dev-PostgreSQL).
 
 ## 3. Структура

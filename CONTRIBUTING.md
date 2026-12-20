@@ -9,7 +9,7 @@ reporting. Participation is covered by the
 
 ## What this project is (and is not)
 
-Easy Home WAF is an **appliance**. The published 1.6.1 release targets
+Easy Home WAF is an **appliance**. The published 1.7.0 release targets
 **Ubuntu 24.04 LTS**. The next deployment target is
 [Ubuntu Server 26.04.1 LTS with HAProxy 3.4](docs/IMPLEMENTATION_STATUS.md).
 The appliance manages HAProxy, nftables and its own PostgreSQL schema on the
@@ -215,8 +215,8 @@ version is equal. Installing an untagged build requires operator approval.
 
 Before offering automatic package updates from an untagged channel, assign its
 packages an increasing Debian version distinct from the stable release. For
-example, when the next release is 1.6.2, order candidates as
-`1.6.2~main.42.gabcdef0`, `1.6.2~main.43.g1234567`, then `1.6.2`. Use a
+example, when the next release is 1.7.1, order candidates as
+`1.7.1~main.42.gabcdef0`, `1.7.1~main.43.g1234567`, then `1.7.1`. Use a
 monotonic channel build number and the abbreviated source SHA. Verify upgrades
 and the transition to the final release with `dpkg --compare-versions`.
 

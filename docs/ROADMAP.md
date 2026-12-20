@@ -1,6 +1,6 @@
 # Product Roadmap
 
-This roadmap tracks planned product milestones for **Easy Home WAF** beyond the published **1.6.1** appliance baseline. Implemented capabilities and acceptance evidence are tracked separately in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+This roadmap tracks planned product milestones for **Easy Home WAF** beyond the published **1.7.0** appliance baseline. Implemented capabilities and acceptance evidence are tracked separately in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Tier 1 — High-ROI Quick Wins (1.7.x)
 
