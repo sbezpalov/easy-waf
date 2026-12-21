@@ -14,16 +14,15 @@ confirmed an external WebSocket upgrade (HTTP 101) and a 76-minute session.
 Ubuntu 26.04.1 with HAProxy 3.4 is a candidate platform. The evidence below
 comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
 
-1. **Candidate build and clean boot passed at `0085098`.** Both native
-   `haproxy-34` jobs passed. The two [candidate ISOs](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
-   passed full offline installation and reboot on separate network-isolated
-   amd64 and arm64 guests. See [checksums and guest results](release-evidence/1.7.0-ubuntu-26.04-0085098.md).
-2. **Routing, reinstall, recovery and package upgrade passed on both guests**
-   with [locally corrected media](release-evidence/1.7.0-ubuntu-26.04-0085098.md#offline-lifecycle-checks).
-   The original ISO left the SPOE configuration missing with bouncer 0.4.1.
-   A repeat install also exposed dpkg lock contention. Require fresh CI
-   images containing `1deb6b3` and `4cfdd9d`. Repeat clean installation,
-   reboot and the guest checks on the final release inputs before promotion.
+1. **Both CI images passed clean offline acceptance at `3a674f6`.**
+   The [unmodified candidate ISOs](release-evidence/ubuntu-26.04-3a674f6.md)
+   passed installation, reboot, routing, reinstall, backup and restore,
+   and a package upgrade on isolated amd64 and arm64 guests. Both installed
+   the SPOE file automatically. The amd64 run also verified lock contention.
+2. **Repeat on the final release inputs.** Keep the
+   [earlier failures and local fixes](release-evidence/1.7.0-ubuntu-26.04-0085098.md#offline-lifecycle-checks)
+   as regression cases. The [CI candidates](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
+   are unsigned and have a different build identity from a future release.
 3. **Align online provisioning.** The 3.4 PPA setup currently belongs to the
    CI builder. The online installer requests the distribution's HAProxy package.
    Define and test the supported repository and upgrade policy for online
