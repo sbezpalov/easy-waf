@@ -47,6 +47,41 @@ source "$SOURCE_DIR/lib/crowdsec-install.sh"
   done
 )
 
+# Failed downloads must not trigger dpkg repair or hide behind an old LAPI.
+(
+  # Called by the sourced installer.
+  # shellcheck disable=SC2317,SC2329
+  command() {
+    [[ "$*" != '-v dnf' ]] && builtin command "$@"
+  }
+  mkdir() { :; }
+  apt-get() {
+    if [[ "$1" == update ]]; then
+      [[ "$*" == 'update -qq --error-on=any' ]] || exit 95
+      [[ "$state" != stale ]]
+      return
+    fi
+    [[ "$state" != stale ]] || exit 96
+    return 100
+  }
+  dpkg-query() {
+    [[ "$state" != absent ]] || return 1
+    echo "$state"
+  }
+  crowdsec_apt_probe_healthy() { exit 97; }
+  crowdsec_apt_recover_crowdsec_until_healthy() {
+    [[ "$state" == half-configured || "$state" == unpacked ]] || exit 98
+    if [[ "$state" == half-configured ]]; then state=installed; fi
+  }
+  export EASY_WAF_CROWDSEC_AGENT_ALREADY_INSTALLED=0
+  for state in stale absent config-files installed unpacked; do
+    if crowdsec_install_agent_package 2>"$ROOT/error"; then exit 99; fi
+  done
+  state=half-configured
+  crowdsec_install_agent_package
+  [[ "$state" == installed ]]
+)
+
 # This test can run without root privileges.
 easy_waf_secure_env_file() { :; }
 sleep() { :; }

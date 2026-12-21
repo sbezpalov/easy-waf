@@ -35,6 +35,24 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
 
 ### Existing platform evidence
 
+**Online Ubuntu 26.04.1 (amd64), partial acceptance.** Clean VMware guests
+used the candidate installer and the published v1.7.0 DEB. The first run
+stopped because the guest lacked cosign. With the Ubuntu verifier installed,
+the next two runs authenticated the release checksums and installed the DEB.
+The third guest's package log confirmed cosign 2.6.2-1, HAProxy
+`3.4.10-1ppa1~resolute`, a valid checksum signature, a matching DEB SHA-256
+and Easy WAF 1.7.0. Repeating the HAProxy install in a separate Ubuntu 26.04
+container kept the same version.
+
+The second guest lost the TLS connection while fetching the CrowdSec key.
+With the retry changes in `4ead13e`, the third guest reached the signed APT
+index but the CDN closed TLS while downloading CrowdSec 1.8.3, including
+three retries. The installer stopped before completing provisioning.
+The subsequent package-state regression tests cover early failure and
+post-install recovery. Repeat on clean amd64 and arm64 guests with working
+access to the package CDN. Verify the installed versions, SPOA, LAPI,
+management HTTPS and a live route before marking this gate complete.
+
 **PVE edge upgrade on Ubuntu 26.04.1 (amd64).** The guest running the
 Easy WAF build from `3a674f6` received HAProxy 3.4.10, CrowdSec 1.8.3 and
 SPOA bouncer 0.4.1. Package hashes matched both the accepted ISO and the

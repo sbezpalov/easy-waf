@@ -122,15 +122,29 @@ crowdsec_apt_recover_crowdsec_until_healthy() {
 }
 
 crowdsec_install_agent_package() {
+  local status
   mkdir -p /etc/haproxy/errors
   if command -v dnf &>/dev/null; then
     dnf install -y crowdsec
   elif command -v apt-get &>/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq
-    # apt may exit non-zero if postinst's systemctl start hits a transient LAPI error — recover, don't ask the operator to re-run.
+    apt-get update -qq --error-on=any || return 1
+    # Only an incomplete configuration can be repaired by retrying postinst.
+    # A missing archive or a healthy older service must not mask APT failure.
     if ! apt-get -o Dpkg::Options::=--force-confold install -y crowdsec; then
-      echo "[easy-waf] CrowdSec: apt install crowdsec returned non-zero — finishing dpkg and stabilizing LAPI" >&2
+      status="$(dpkg-query -W -f='${db:Status-Status}' crowdsec 2>/dev/null || true)"
+      case "$status" in
+        unpacked|half-configured)
+          [[ "${EASY_WAF_CROWDSEC_AGENT_ALREADY_INSTALLED:-0}" != 1 ]] || return 1
+          crowdsec_apt_recover_crowdsec_until_healthy || return 1
+          [[ "$(dpkg-query -W -f='${db:Status-Status}' crowdsec)" == installed ]] || return 1
+          return 0
+          ;;
+        *)
+          echo "[easy-waf] CrowdSec: APT failed (package state: ${status:-absent}). Check the APT error above before retrying." >&2
+          return 1
+          ;;
+      esac
     fi
     if crowdsec_apt_probe_healthy 50; then
       return 0
