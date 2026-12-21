@@ -23,10 +23,12 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
    [earlier failures and local fixes](release-evidence/1.7.0-ubuntu-26.04-0085098.md#offline-lifecycle-checks)
    as regression cases. The [CI candidates](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
    are unsigned and have a different build identity from a future release.
-3. **Verify online provisioning.** The online installer and both native CI
+3. **Complete online ARM64 provisioning.** The online installer and both native CI
    builders share the [signed HAProxy 3.4 repository policy](DEPLOYMENT.md#online-ubuntu-26041-candidate).
-   Confirm full installation on both architectures with the final release
-   inputs, including CrowdSec, routing and the management API.
+   [Online acceptance at `ea729dc`](release-evidence/ubuntu-26.04-online-ea729dc.md)
+   passed on amd64. On emulated arm64, service discovery timed out during
+   CrowdSec configuration. Repeat on a clean arm64 guest with the installer
+   timeout fix, then confirm both architectures with final release inputs.
 4. **Publish separately versioned media.** Extend the release workflow and
    publication checks to require both 26.04 architectures alongside 24.04,
    with distinct names, matching DEBs, SHA-256 files and exact-tag signatures.
@@ -35,7 +37,7 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
 
 ### Existing platform evidence
 
-**Online Ubuntu 26.04.1 (amd64), partial acceptance.** Clean VMware guests
+**Earlier online Ubuntu 26.04.1 (amd64) failures.** Clean VMware guests
 used the candidate installer and the published v1.7.0 DEB. The first run
 stopped because the guest lacked cosign. With the Ubuntu verifier installed,
 the next two runs authenticated the release checksums and installed the DEB.
@@ -49,9 +51,7 @@ With the retry changes in `4ead13e`, the third guest reached the signed APT
 index but the CDN closed TLS while downloading CrowdSec 1.8.3, including
 three retries. The installer stopped before completing provisioning.
 The subsequent package-state regression tests cover early failure and
-post-install recovery. Repeat on clean amd64 and arm64 guests with working
-access to the package CDN. Verify the installed versions, SPOA, LAPI,
-management HTTPS and a live route before marking this gate complete.
+post-install recovery. The next clean amd64 run passed at `ea729dc`.
 
 **PVE edge upgrade on Ubuntu 26.04.1 (amd64).** The guest running the
 Easy WAF build from `3a674f6` received HAProxy 3.4.10, CrowdSec 1.8.3 and
