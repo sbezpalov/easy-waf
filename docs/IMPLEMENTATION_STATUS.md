@@ -35,6 +35,22 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
 
 ### Existing platform evidence
 
+**PVE edge upgrade on Ubuntu 26.04.1 (amd64).** The guest running the
+Easy WAF build from `3a674f6` received HAProxy 3.4.10, CrowdSec 1.8.3 and
+SPOA bouncer 0.4.1. Package hashes matched both the accepted ISO and the
+APT indexes. The appliance, MCP, edge configuration, CrowdSec database
+and rollback packages were backed up and checked before installation.
+After activation, running binaries matched the packages, configuration
+hashes were unchanged, and the bouncer resumed polling LAPI. Management
+HTTPS, MCP doctor and Home Assistant HTTPS and WebSocket checks passed.
+
+An initial mobile load hit one HTTP 429 on a JavaScript asset. The rate
+limit remained unchanged. After the operator reconnected mobile data,
+external webhook requests returned HTTPS 200 and WebSocket upgrades on
+`/api/websocket` returned 101 from the same source. No further 429s
+appeared during the follow-up. The logs alone cannot identify the device
+or establish why the earlier connection failed.
+
 **Next appliance platform.** The migration target is Ubuntu Server 26.04.1
 LTS (Resolute) with HAProxy 3.4 LTS. The `haproxy-34` CI job validates
 rendered configurations and live routing on amd64 and arm64 using the
