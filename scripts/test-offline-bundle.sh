@@ -79,7 +79,11 @@ fi
   # shellcheck disable=SC2317,SC2329
   easy_waf_apt_get_update() { :; }
   # shellcheck disable=SC2317,SC2329
-  apt-get() { printf '%s\n' "$@" >"$TEMP_DIR/base-packages"; return 42; }
+  apt-get() {
+    printf '%s\n' "$@" >"$TEMP_DIR/base-packages"
+    [[ "$(printenv SYSTEMD_BUS_TIMEOUT || true)" == "$expected_timeout" ]] || exit 94
+    return 42
+  }
   # shellcheck disable=SC2317,SC2329
   die() { exit 93; }
   # shellcheck disable=SC2317,SC2329
@@ -96,8 +100,11 @@ fi
   }
   for platform in 'ubuntu 24.04 1 skip haproxy' 'ubuntu 24.04 0 skip haproxy' \
     'ubuntu 26.04 1 skip haproxy=3.4.*' 'debian 26.04 0 skip haproxy' \
-    'ubuntu 26.04 0 ok haproxy=3.4.10-fixture' 'ubuntu 26.04 0 fail none'; do
-    read -r os os_release offline bootstrap expected <<<"$platform"
+    'ubuntu 26.04 0 ok haproxy=3.4.10-fixture 120s' \
+    'ubuntu 26.04 0 ok haproxy=3.4.10-fixture 45s 45s' 'ubuntu 26.04 0 fail none'; do
+    read -r os os_release offline bootstrap expected expected_timeout override <<<"$platform"
+    unset SYSTEMD_BUS_TIMEOUT
+    if [[ -n "$override" ]]; then export SYSTEMD_BUS_TIMEOUT="$override"; fi
     rm -f "$TEMP_DIR/base-packages" "$TEMP_DIR/bootstrap"
     status=0
     (ID="$os" VERSION_ID="$os_release" EASY_WAF_OFFLINE="$offline" EASY_WAF_INSTALL_OS_PACKAGES=1 \

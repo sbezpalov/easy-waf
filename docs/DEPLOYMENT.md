@@ -15,6 +15,15 @@ the release workflow identity and tag to authenticate the downloaded
 `SHA256SUMS` before checking the DEB. If you manage OS packages yourself,
 provide `cosign` and HAProxy 3.4 before starting the installer.
 
+For online OS provisioning on Ubuntu 26.04, the installer defaults
+[`SYSTEMD_BUS_TIMEOUT`](https://github.com/systemd/systemd/blob/v259/docs/ENVIRONMENT.md)
+to `120s` for its own processes. On slow emulated guests, CrowdSec setup
+can exceed the default systemd call timeout while listing service units.
+This setting preserves any value passed to the installer and leaves the
+host's systemd configuration unchanged. If discovery still fails, check
+`systemctl list-unit-files --type=service` with the same timeout and
+review the first error from `cscli setup unattended` before retrying.
+
 On Ubuntu 26.04, installing OS packages online enables the
 [HAProxy 3.4 PPA](https://ppa.launchpadcontent.net/vbernat/haproxy-3.4/ubuntu/)
 for subsequent APT updates. Review this third-party source before running

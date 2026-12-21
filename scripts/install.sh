@@ -1023,6 +1023,10 @@ install_os_packages() {
       local haproxy_package=haproxy
       local -a verification_packages=()
       if [[ ${EASY_WAF_OFFLINE:-0} != 1 && ${ID:-} == ubuntu && ${VERSION_ID:-} == 26.04 ]]; then
+        # CrowdSec's postinst enumerates systemd units, which can take over
+        # a minute under emulation. A pending postinst can run on the first
+        # APT install of a retry, before the CrowdSec step itself.
+        export SYSTEMD_BUS_TIMEOUT="${SYSTEMD_BUS_TIMEOUT-120s}"
         log "Configuring the signed HAProxy 3.4 PPA for Ubuntu 26.04"
         haproxy_package="$(bash "${SCRIPT_DIR}/lib/haproxy-34.sh")" || die "HAProxy 3.4 repository setup failed"
         export EASY_WAF_APT_UPDATED=1
