@@ -2,6 +2,37 @@
 
 **Tree version:** root [`VERSION`](../VERSION) (**1.7.0**); the installer uses it when fetching release artifacts. `main` can be ahead of the latest published GitHub Release, so use a release tag or set `EASY_WAF_RELEASE_VERSION` when installing a published version. Artifacts are checked against `SHA256SUMS` from the same release before anything is unpacked — see [SECURITY.md](SECURITY.md#supply-chain).
 
+## Online Ubuntu 26.04.1 candidate
+
+Use a clean amd64 or arm64 test guest with a snapshot and the candidate
+checkout. Run `sudo bash scripts/install.sh`. The published v1.7.0 media
+still target Ubuntu 24.04. On 24.04 the installer keeps the distribution
+HAProxy package. Offline installations use only their local repository.
+
+Keep Ubuntu's `universe` component enabled. With the default online settings
+on 26.04, the installer installs Ubuntu's `cosign` if it is missing. It uses
+the release workflow identity and tag to authenticate the downloaded
+`SHA256SUMS` before checking the DEB. If you manage OS packages yourself,
+provide `cosign` and HAProxy 3.4 before starting the installer.
+
+On Ubuntu 26.04, installing OS packages online enables the
+[HAProxy 3.4 PPA](https://ppa.launchpadcontent.net/vbernat/haproxy-3.4/ubuntu/)
+for subsequent APT updates. Review this third-party source before running
+the installer. The installer checks the primary fingerprint
+`3D653970FBAB0A890E4E4E9A0F14D8B0CF4EFE96` and scopes the key to the source
+with `Signed-By`. APT preferences give HAProxy priority 990 and other packages
+from this PPA priority -1. Each install refreshes indexes and requires a
+3.4 candidate listed by the PPA. Verify with `apt-cache policy haproxy` and
+`haproxy -v`. Review the proposed version before routine APT upgrades.
+
+The installer reuses matching files and stops on conflicting content in
+`/etc/apt/sources.list.d/haproxy-34.sources`, `/etc/apt/preferences.d/haproxy-34`
+or an unexpected key in `/etc/apt/keyrings/haproxy-34.asc`. Check for
+duplicate PPA entries under other names before installation. If an index
+refresh fails, the repository files can remain in place. Resolve the error
+and rerun, or restore the snapshot to roll back both packages and APT policy.
+Removing the source alone leaves the installed version in place.
+
 ## Development (Windows) vs deployment (Linux)
 
 Typical workflow for this project:

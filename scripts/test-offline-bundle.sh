@@ -82,13 +82,43 @@ fi
   apt-get() { printf '%s\n' "$@" >"$TEMP_DIR/base-packages"; return 42; }
   # shellcheck disable=SC2317,SC2329
   die() { exit 93; }
-  for platform in '24.04 1 haproxy' '26.04 1 haproxy=3.4.*' '26.04 0 haproxy'; do
-    read -r os_release offline expected <<<"$platform"
+  # shellcheck disable=SC2317,SC2329
+  command() {
+    [[ "$*" != "-v cosign" ]] && builtin command "$@"
+  }
+  export EASY_WAF_SKIP_BINARY_FETCH=0
+  # shellcheck disable=SC2317,SC2329
+  bash() {
+    [[ "$1" == "$SCRIPT_DIR/lib/haproxy-34.sh" ]] || return 41
+    touch "$TEMP_DIR/bootstrap"
+    [[ "$bootstrap" == ok ]] || return 42
+    echo haproxy=3.4.10-fixture
+  }
+  for platform in 'ubuntu 24.04 1 skip haproxy' 'ubuntu 24.04 0 skip haproxy' \
+    'ubuntu 26.04 1 skip haproxy=3.4.*' 'debian 26.04 0 skip haproxy' \
+    'ubuntu 26.04 0 ok haproxy=3.4.10-fixture' 'ubuntu 26.04 0 fail none'; do
+    read -r os os_release offline bootstrap expected <<<"$platform"
+    rm -f "$TEMP_DIR/base-packages" "$TEMP_DIR/bootstrap"
     status=0
-    (VERSION_ID="$os_release" EASY_WAF_OFFLINE="$offline" EASY_WAF_INSTALL_OS_PACKAGES=1 \
+    (ID="$os" VERSION_ID="$os_release" EASY_WAF_OFFLINE="$offline" EASY_WAF_INSTALL_OS_PACKAGES=1 \
       EASY_WAF_PKG_MGR=apt install_os_packages) || status=$?
+    if [[ "$bootstrap" == skip ]]; then
+      [[ ! -e "$TEMP_DIR/bootstrap" ]]
+    else
+      [[ -e "$TEMP_DIR/bootstrap" ]]
+    fi
+    if [[ "$bootstrap" == fail ]]; then
+      [[ "$status" == 93 && ! -e "$TEMP_DIR/base-packages" ]]
+      continue
+    fi
+    if [[ "$bootstrap" == ok ]]; then
+      grep -Fxq cosign "$TEMP_DIR/base-packages"
+    elif grep -Fxq cosign "$TEMP_DIR/base-packages"; then
+      echo "test-offline-bundle: unexpected cosign dependency for $platform" >&2
+      exit 1
+    fi
     if [[ "$status" != 93 ]] || ! grep -Fxq -- "$expected" "$TEMP_DIR/base-packages"; then
-      echo "test-offline-bundle: installer expected $expected on Ubuntu $os_release (offline=$offline)" >&2
+      echo "test-offline-bundle: installer expected $expected on $os $os_release (offline=$offline)" >&2
       exit 1
     fi
   done

@@ -1,35 +1,41 @@
 #!/usr/bin/env bash
-# Installs the candidate edge in a disposable Ubuntu CI container.
+# Exercise the online installer's repository policy in a disposable CI container.
 set -euo pipefail
-# shellcheck source=/dev/null
-. /etc/os-release
-[[ $ID == ubuntu && $VERSION_ID == 26.04 ]]
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y --no-install-recommends ca-certificates curl gnupg
-fingerprint=3D653970FBAB0A890E4E4E9A0F14D8B0CF4EFE96
-key=$(mktemp)
-trap 'rm -f "$key"' EXIT
-curl -fsSL --retry 3 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$fingerprint" -o "$key"
-actual=$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1=="pub"{primary=1;next} primary && $1=="fpr"{print $10;primary=0}')
-[[ $actual == "$fingerprint" ]]
-install -m 0644 "$key" /etc/apt/keyrings/haproxy-34.asc
-cat >/etc/apt/sources.list.d/haproxy-34.sources <<'EOF'
-Types: deb
-URIs: https://ppa.launchpadcontent.net/vbernat/haproxy-3.4/ubuntu
-Suites: resolute
-Components: main
-Signed-By: /etc/apt/keyrings/haproxy-34.asc
-EOF
-cat >/etc/apt/preferences.d/haproxy-34 <<'EOF'
-Package: haproxy
-Pin: release o=LP-PPA-vbernat-haproxy-3.4
-Pin-Priority: 990
-
-Package: *
-Pin: release o=LP-PPA-vbernat-haproxy-3.4
-Pin-Priority: -1
-EOF
-apt-get update -qq
-apt-get install -y --no-install-recommends 'haproxy=3.4.*'
+here="$(cd "$(dirname "$0")" && pwd)"
+package="$(bash "$here/../lib/haproxy-34.sh")"
+# Check the online verification dependency on both native architectures
+# without adding it to the offline builder's installed packages.
+apt-get -s --no-install-recommends install "$package" cosign >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$package"
+[[ "$(dpkg-query -W -f='${Version}' haproxy)" == "${package#haproxy=}" ]]
 haproxy -v
+
+# Reuse the installed key and files. Exercise failure paths without editing
+# system sources, poisoning the real indexes or reaching another repository.
+(
+  # Exported stubs run in the bootstrap subprocess.
+  # shellcheck disable=SC2317,SC2329
+  apt-get() {
+    [[ "$*" == 'update -qq --error-on=any' && "$scenario" != stale ]]
+  }
+  # shellcheck disable=SC2317,SC2329
+  apt-cache() {
+    local version=3.4.10-fixture uri=https://ppa.launchpadcontent.net/vbernat/haproxy-3.4/ubuntu
+    if [[ "$scenario" == branch ]]; then version=3.2.9-fixture; fi
+    if [[ "$scenario" == origin ]]; then uri=https://other.example.test/ubuntu; fi
+    case "$1" in
+      policy) echo "Candidate: $version" ;;
+      madison) echo "haproxy | $version | $uri resolute/main $(dpkg --print-architecture) Packages" ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f apt-get apt-cache
+  export scenario=valid
+  [[ "$(bash "$here/../lib/haproxy-34.sh")" == haproxy=3.4.10-fixture ]]
+  for scenario in stale branch origin; do
+    if bash "$here/../lib/haproxy-34.sh"; then
+      echo "Unexpected HAProxy selection for $scenario" >&2
+      exit 1
+    fi
+  done
+)

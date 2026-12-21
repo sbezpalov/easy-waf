@@ -23,10 +23,10 @@ comes from different revisions. The published v1.7.0 ISOs target Ubuntu 24.04.
    [earlier failures and local fixes](release-evidence/1.7.0-ubuntu-26.04-0085098.md#offline-lifecycle-checks)
    as regression cases. The [CI candidates](OFFLINE_BUNDLE.md#ubuntu-2604-candidates)
    are unsigned and have a different build identity from a future release.
-3. **Align online provisioning.** The 3.4 PPA setup currently belongs to the
-   CI builder. The online installer requests the distribution's HAProxy package.
-   Define and test the supported repository and upgrade policy for online
-   installations before claiming the same 3.4 baseline there.
+3. **Verify online provisioning.** The online installer and both native CI
+   builders share the [signed HAProxy 3.4 repository policy](DEPLOYMENT.md#online-ubuntu-26041-candidate).
+   Confirm full installation on both architectures with the final release
+   inputs, including CrowdSec, routing and the management API.
 4. **Publish separately versioned media.** Extend the release workflow and
    publication checks to require both 26.04 architectures alongside 24.04,
    with distinct names, matching DEBs, SHA-256 files and exact-tag signatures.

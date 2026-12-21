@@ -1020,16 +1020,28 @@ install_os_packages() {
 
   case "${EASY_WAF_PKG_MGR:-}" in
     apt)
-      easy_waf_apt_get_update || die "could not refresh APT package indexes"
-      log "Installing base OS packages via apt (Ubuntu)..."
       local haproxy_package=haproxy
+      local -a verification_packages=()
+      if [[ ${EASY_WAF_OFFLINE:-0} != 1 && ${ID:-} == ubuntu && ${VERSION_ID:-} == 26.04 ]]; then
+        log "Configuring the signed HAProxy 3.4 PPA for Ubuntu 26.04"
+        haproxy_package="$(bash "${SCRIPT_DIR}/lib/haproxy-34.sh")" || die "HAProxy 3.4 repository setup failed"
+        export EASY_WAF_APT_UPDATED=1
+        # A clean guest needs the verifier before fetching the signed release.
+        if [[ ${EASY_WAF_SKIP_BINARY_FETCH:-0} != 1 ]] && ! command -v cosign >/dev/null; then
+          verification_packages+=(cosign)
+        fi
+      else
+        easy_waf_apt_get_update || die "could not refresh APT package indexes"
+      fi
       if [[ "${EASY_WAF_OFFLINE:-0}" == 1 ]]; then
         # shellcheck source=lib/offline-apt.sh
         source "${SCRIPT_DIR}/lib/offline-apt.sh"
         haproxy_package="$(offline_haproxy_package "${VERSION_ID:-}")"
       fi
+      log "Installing base OS packages via apt (Ubuntu)..."
       local -a base_pkgs=(
         "$haproxy_package"
+        "${verification_packages[@]}"
         nftables
         ca-certificates
         curl
