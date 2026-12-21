@@ -10,7 +10,11 @@ CROWDSEC_APT_KEY_FPR="6A89E3C2303A901A889971D3376ED5326E93CD0C"
 crowdsec_add_apt_repo() {
   local key fpr keyring="/etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg"
   key="$(mktemp)"
-  if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$key" "https://packagecloud.io/crowdsec/crowdsec/gpgkey"; then
+  # A CDN redirect can drop the TLS connection. Retry only the public GET
+  # into a regular file so curl can discard a partial response between tries.
+  if ! curl -q -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 \
+    --retry 3 --retry-all-errors --retry-max-time 75 \
+    -o "$key" "https://packagecloud.io/crowdsec/crowdsec/gpgkey"; then
     rm -f "$key"
     echo "[easy-waf] CrowdSec: could not fetch the repository key" >&2
     return 1
@@ -28,7 +32,7 @@ crowdsec_add_apt_repo() {
   # CrowdSec publishes its stable DEBs for Debian and Ubuntu in the any suite.
   printf 'deb [signed-by=%s] https://packagecloud.io/crowdsec/crowdsec/any any main\n' \
     "$keyring" >/etc/apt/sources.list.d/crowdsec_crowdsec.list
-  apt-get update -qq
+  apt-get -o Acquire::Retries=3 update -qq --error-on=any
 }
 
 crowdsec_add_packagecloud_repo() {

@@ -15,6 +15,38 @@ source "$ROOT/scripts/install.sh"
 # shellcheck source=lib/crowdsec-install.sh
 source "$SOURCE_DIR/lib/crowdsec-install.sh"
 
+# Simulate an interrupted GET and a wrong key. Neither may reach APT.
+(
+  export TMPDIR="$ROOT/key-download"
+  mkdir "$TMPDIR"
+  mkdir() { exit 90; }
+  curl() {
+    [[ "$1" == -q && " $* " == *' --proto =https --tlsv1.2 '* &&
+      " $* " == *' --connect-timeout 10 --max-time 30 '* &&
+      " $* " == *' --retry 3 --retry-all-errors --retry-max-time 75 '* ]] || exit 91
+    touch "$ROOT/download"
+    [[ "$result" == wrong-key ]] || return 35
+  }
+  gpg() {
+    [[ "$result" == wrong-key && "$1" == --show-keys ]] || exit 92
+    touch "$ROOT/checked"
+    echo 'fpr:::::::::WRONG:'
+  }
+  apt-get() { exit 93; }
+  for result in interrupted wrong-key; do
+    rm -f "$ROOT/download"
+    if crowdsec_add_apt_repo 2>"$ROOT/error"; then exit 94; fi
+    [[ -f "$ROOT/download" && -z "$(ls -A "$TMPDIR")" ]]
+    if [[ "$result" == interrupted ]]; then
+      grep -q 'could not fetch' "$ROOT/error"
+      [[ ! -e "$ROOT/checked" ]]
+    else
+      grep -q 'fingerprint WRONG' "$ROOT/error"
+      [[ -f "$ROOT/checked" ]]
+    fi
+  done
+)
+
 # This test can run without root privileges.
 easy_waf_secure_env_file() { :; }
 sleep() { :; }
